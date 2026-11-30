@@ -971,6 +971,21 @@ body.saver-dragging-active{user-select:none; -webkit-user-select:none;}
 @keyframes holdFill{to{transform:scaleX(1);}}
 .tpl-overflow-btn{font-size:.9rem; line-height:1;}
 .tpl-overflow-btn.set{color:var(--gold);}
+.tpl-auto-btn{font-size:.9rem; line-height:1;}
+.tpl-auto-btn.set{color:var(--credit);}
+/* A template row carries three controls (auto-transfer, overflow cap, delete) where the shared
+   leaf grid allows 66px for two - the delete was being squeezed to half width and half a hit
+   target. The width comes out of the AMOUNT column, not the name: taking it from the name cost
+   exactly enough to start truncating ("Holiday fund" stopped fitting, measured), while template
+   amounts are short numbers with room to spare. The category header moves with the rows, or the
+   amount column stops lining up with them. */
+.template-cats .lrow.leaf{grid-template-columns:18px 1fr 92px 84px;}
+.template-cats .grow{grid-template-columns:24px 1fr 92px 84px;}
+.template-cats .del-cell{gap:2px;}
+@media (min-width:1700px){
+  .template-cats .lrow.leaf{grid-template-columns:18px 1fr 122px 88px;}
+  .template-cats .grow{grid-template-columns:24px 1fr 122px 88px;}
+}
 .tpl-pay-target-btn.set{color:var(--credit);}
 .overflow-panel{max-height:320px; overflow-y:auto; min-width:210px;}
 .overflow-panel-hdr{padding:6px 10px 4px; font-size:.64rem; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-faint);}
@@ -3547,6 +3562,11 @@ function monthSweepFigure(){
   // Sweeping this out is precisely what would break smoothing: the surplus from a 3-pay month is
   // not spare, it is the next few months' evenness sitting in the account.
   const reserve = p.effectiveBalance == null ? 0 : smoothingReserve();
+  // Held back so there is money to live on between the 1st and the month's first pay - see
+  // spendRunwayInfo(). Not gated on the period being closed, unlike heldRemaining: this is money
+  // for days that are still ahead whichever month is on screen, so it is held back all month.
+  const runwayInfo = p.effectiveBalance == null ? null : spendRunwayInfo();
+  const runway = runwayInfo ? runwayInfo.amount : 0;
   // The goal is deliberately NOT deducted here any more. It is money that leaves the spending
   // account like everything else - it just has a destination of its own (the house saver), so it
   // belongs in the split below rather than being held back from the total.
@@ -3554,12 +3574,12 @@ function monthSweepFigure(){
     ...p,
     balanceCounted: p.effectiveBalance != null,
     periodIsCurrent: isCurrentPeriod(settings.currentMonth),
-    laterCredits, reserve, heldRemaining,
+    laterCredits, reserve, heldRemaining, runway, runwayInfo,
     // unreceivedIncome is deliberately NOT added. It belongs in the Budget tab's projection -
     // "how will this month end up" - but this figure is money about to leave a real account, and
     // income that has not arrived cannot be transferred. Counting it overdrew the account by
     // exactly the amount still expected.
-    amount: Math.round((bal - heldRemaining - laterCredits - reserve) * 100) / 100
+    amount: Math.round((bal - heldRemaining - laterCredits - reserve - runway) * 100) / 100
   };
 }
 // Transactions the app considers part of the month being closed. periodKeyForTx is the same
@@ -3588,6 +3608,18 @@ function monthCloseChecks(){
   }
   if(fig.totals.unreceivedIncome > 0){
     out.push({level:'ok', key:'duein', text:`${money(fig.totals.unreceivedIncome)} of income has not arrived yet`, detail:'Left out of the figure above rather than added to it — it is not in the account, so it cannot be transferred. It will be there to sweep once it lands.'});
+  }
+  // Names the pay date and the daily rate it used, for the same reason the reserve names its
+  // month: a bare "kept back $1,240" cannot be checked, while "11 days at $113 a day, to 12 May"
+  // is wrong on sight if either half is wrong.
+  if(fig.runway > 0 && fig.runwayInfo){
+    const r = fig.runwayInfo;
+    const when = r.firstPay ? r.firstPay.toLocaleDateString('en-AU', {day:'numeric', month:'long'}) : 'your next pay';
+    out.push({level:'ok', key:'runway', text:`${money(fig.runway)} kept back to reach your next pay`,
+      detail:`${r.days} day${r.days===1?'':'s'} to ${when} at ${money(r.rate)} a day, plus ${money(r.cushion)} spare. The daily rate is ${monthLabel(r.nextKey)}'s budget${r.autoTransferred > 0 ? ` less the ${money(r.autoTransferred)} of lines that auto-transfer to savers on the 1st` : ''}, over its days.`});
+  } else if(fig.balanceCounted && fig.runwayInfo && !fig.runwayInfo.firstPay){
+    out.push({level:'warn', key:'runway', text:'Nothing kept back to reach your next pay',
+      detail:'No upcoming pay date is known, so the days to cover cannot be worked out. Check the pay schedule on the Template tab.'});
   }
   if(fig.reserve > 0){
     // Names the month it carries you to, so a reserve built on a wrong pay schedule is obvious
@@ -3690,7 +3722,8 @@ function closeFigureNow(rec){
   // what the EDIT did, so every other term has to be held at what it was.
   const later = Number(b.laterCredits) || 0;
   const reserve = Number(b.reserve) || 0;
-  return Math.round((bal - heldBackRemaining(rec.monthKey, t.remaining) - later - reserve) * 100) / 100;
+  const runway = Number(b.runway) || 0;
+  return Math.round((bal - heldBackRemaining(rec.monthKey, t.remaining) - later - reserve - runway) * 100) / 100;
 }
 // A dot on the button when something still needs doing before the figure can be trusted.
 // Computed on a debounce and patched in afterwards, NOT inside renderMonthCloseBar, because that
@@ -3838,10 +3871,12 @@ function renderMonthClosePanel(){
   const checks = monthCloseChecks();
   const warns = checks.filter(c => c.level === 'warn').length;
   const dests = sweepDestinations(fig);
-  const stays = Math.round((fig.heldRemaining + fig.reserve) * 100) / 100;
-  const staysWhy = fig.heldRemaining > 0
-    ? (fig.reserve > 0 ? 'Not-yet-paid items, and next months’ levelling' : 'Not-yet-paid items')
-    : 'Next months’ levelling';
+  const stays = Math.round((fig.heldRemaining + fig.reserve + fig.runway) * 100) / 100;
+  const staysWhy = [
+    fig.heldRemaining > 0 ? 'not-yet-paid items' : '',
+    fig.runway > 0 ? 'everyday spending until your next pay' : '',
+    fig.reserve > 0 ? 'next months’ levelling' : '',
+  ].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase());
   const past = closesFor(settings.currentMonth);
 
   const terms = [
@@ -3853,6 +3888,7 @@ function renderMonthClosePanel(){
   // Only shown when there is any, so an ordinary month's derivation stays four lines.
   if(fig.laterCredits > 0) terms.push(['Already received for a later period', '−' + money(fig.laterCredits)]);
   if(fig.reserve > 0) terms.push(['Kept back to keep next months level', '−' + money(fig.reserve)]);
+  if(fig.runway > 0) terms.push([`Kept back to reach ${fig.runwayInfo && fig.runwayInfo.firstPay ? 'your next pay' : 'the next pay'}`, '−' + money(fig.runway)]);
 
   body.innerHTML = `
     <div class="mc-figure">
@@ -3892,7 +3928,7 @@ function monthCloseRecordHtml(r){
   const moved = edited && Math.abs(nowFig - (Number(r.amount)||0)) > 0.005;
   return `<div class="mc-rec">
     <div class="mc-rec-hdr"><span>${escapeAttr(when)}</span><span>${money(r.amount)}</span></div>
-    <div class="mc-rec-line">Balance ${b.balance == null ? '—' : money(b.balance)}${b.balanceSource?` (${escapeAttr(b.balanceSource)})`:''} · income due ${money(b.incomeStillToCome)} · uncrossed ${money(b.uncrossed)} · goal ${money(b.goal)}${b.goalAlreadyTransferred ? ' (already transferred)' : ''}${Number(b.laterCredits) > 0 ? ` · held for a later period ${money(b.laterCredits)}` : ''}</div>
+    <div class="mc-rec-line">Balance ${b.balance == null ? '—' : money(b.balance)}${b.balanceSource?` (${escapeAttr(b.balanceSource)})`:''} · income due ${money(b.incomeStillToCome)} · uncrossed ${money(b.uncrossed)} · goal ${money(b.goal)}${b.goalAlreadyTransferred ? ' (already transferred)' : ''}${Number(b.laterCredits) > 0 ? ` · held for a later period ${money(b.laterCredits)}` : ''}${Number(b.runway) > 0 ? ` · runway to next pay ${money(b.runway)} (${b.runwayDays} day${Number(b.runwayDays)===1?'':'s'} + ${money(b.runwayCushion)} spare)` : ''}</div>
     ${(r.destinations||[]).length ? `<div class="mc-rec-line">Sent: ${(r.destinations||[]).filter(d => d.amount > 0).map(d => `${escapeAttr(d.name)} ${money(d.amount)}`).join(' · ') || 'nothing'}</div>` : (transfers > 0 ? `<div class="mc-rec-line">Template transfers ${money(transfers)}</div>` : '')}
     ${warns ? `<div class="mc-rec-line">Closed with: ${warns}</div>` : ''}
     ${edited ? `<div class="mc-rec-line"${moved ? ' style="color:var(--debit);"' : ''}>This month has been edited since${moved ? ` — the same balance would now give ${money(nowFig)}` : ', but not in a way that moves the figure'}</div>` : ''}
@@ -3912,7 +3948,10 @@ async function commitMonthClose(){
       periodIsCurrent: fig.periodIsCurrent, incomeStillToCome: t.unreceivedIncome, uncrossed: t.remaining,
       heldRemaining: fig.heldRemaining,
       goal: fig.goal, goalAlreadyTransferred: !!(monthData && monthData.goalTransferred),
-      laterCredits: fig.laterCredits, reserve: fig.reserve
+      laterCredits: fig.laterCredits, reserve: fig.reserve,
+      runway: fig.runway, runwayDays: fig.runwayInfo ? fig.runwayInfo.days : 0,
+      runwayCushion: fig.runwayInfo ? fig.runwayInfo.cushion : 0,
+      autoTransferred: fig.runwayInfo ? fig.runwayInfo.autoTransferred : 0
     },
     totals: {income: t.income, cost: t.cost, charged: t.charged, goal: fig.goal},
     snapshot: monthCloseSnapshot(),
@@ -3922,7 +3961,7 @@ async function commitMonthClose(){
     // panel as a record, but nothing is being sent to it at this close, and the receipt is a
     // list of what moves.
     destinations: sweepDestinations(fig).map(d => ({name: d.name, why: d.why, amount: d.claimed != null ? d.claimed : d.amount})),
-    staysInSpending: Math.round((fig.heldRemaining + fig.reserve) * 100) / 100,
+    staysInSpending: Math.round((fig.heldRemaining + fig.reserve + fig.runway) * 100) / 100,
     // Kept on the record even though the panel no longer shows them per saver: the receipt costs
     // nothing to keep complete, and "which saver" is a question you can still want answered later.
     splits: Object.entries(sweepSuggestions().amounts)
@@ -5920,7 +5959,7 @@ function tplLeafRowHtml(catId, item){
     <span class="grip-handle"></span>
     <div class="leaf-name"><input class="name-input" type="text" placeholder="e.g. rent" value="${escapeAttr(item.name)}" data-tpl-cat="${catId}" data-tpl-item="${item.id}" data-tpl-field="name"></div>
     <div class="gcell">${source ? `<button class="tpl-source-link" data-jump-source="${source}" data-tip="Open the ${sourceDisplayLabel(source)} table">${LINK_SVG}</button>` : ''}<div class="amt-wrap"><span class="sign"></span><input class="amt-input" type="number" step="0.01" inputmode="decimal" value="${item.amount===0?'0':(item.amount||'')}" data-tpl-cat="${catId}" data-tpl-item="${item.id}" data-tpl-field="amount" ${source?'readonly':''}></div></div>
-    <div class="del-cell">${overflowBtnHtml(catId, item)}<button data-tpl-cat="${catId}" data-tpl-item="${item.id}" class="tpl-item-del" title="Remove">${X_SVG}</button></div>
+    <div class="del-cell">${autoTransferBtnHtml(catId, item)}${overflowBtnHtml(catId, item)}<button data-tpl-cat="${catId}" data-tpl-item="${item.id}" class="tpl-item-del" title="Remove">${X_SVG}</button></div>
   </div>`;
 }
 let tplOverflowTarget = null;
@@ -5955,6 +5994,14 @@ document.getElementById('tplOverflowList').addEventListener('click', (e) => {
 });
 // Lives on the Template tab because the cap it works off IS the template amount - setting it
 // next to any other number would be setting it away from the thing it depends on.
+// Marks a line whose money leaves the spending account to a saver by standing order on the 1st,
+// rather than being spent from the account over the month. Only the month-close runway uses it,
+// but it belongs here for the same reason the overflow cap does: it is a fact about the template
+// amount. Stored on the template item, which is JSONB - so no migration, same as overflowTo.
+function autoTransferBtnHtml(catId, item){
+  if(catId === 'income') return '';
+  return `<button class="item-menu-toggle month-actions-gear tpl-auto-btn${item.autoTransfer?' set':''}" data-tpl-auto="${catId}:${item.id}" data-tip="${item.autoTransfer?'Auto-transferred to a saver on the 1st — not spent from your account day to day. Click to unset':'Mark this as auto-transferred to a saver on the 1st'}">↗</button>`;
+}
 function overflowBtnHtml(catId, item){
   if(catId === 'income') return '';
   const to = item.overflowTo && item.overflowTo.itemName ? item.overflowTo.itemName : null;
@@ -6074,6 +6121,10 @@ function computePayScheduleForYear(){
   Object.keys(freq).map(Number).sort((a, b) => a - b).forEach(c => { if(freq[c] > best){ best = freq[c]; typical = c; } });
   return {
     ...base, enough: true, months: list, horizon, typical,
+    // The dates themselves, not just the per-month counts: spendRunwayInfo() needs to know WHEN
+    // the next month's first pay lands, which is a calendar question about cash arriving rather
+    // than a budgeting one about which period it funds.
+    dates: dates.slice().sort((a, b) => a - b),
     extraMonths: list.filter(m => m.count > typical)
   };
 }
@@ -6095,6 +6146,53 @@ function smoothedMonthlyIncome(){
 // Without this the month-end close would sweep the surplus from a 3-pay month straight out, and
 // the following months would be short by exactly the amount that was supposed to even them out.
 function smoothingReserve(){ return smoothingReserveInfo().amount; }
+// Spare left in the account on top of the runway, so a slightly-off estimate or an unplanned
+// dinner doesn't need thinking about. Hardcoded for the same reason as CLOSE_HISTORY_START and
+// LATE_PAY_DAYS: one number for this household, and a column would be a migration for something
+// that changes about never. Change it here.
+const SPEND_CUSHION = 300;
+// Template lines whose money leaves the spending account to a saver on the 1st by standing order,
+// rather than being spent from the account over the month. They are marked on the Template tab.
+function templateAutoTransferTotal(){
+  if(!monthTemplate) return 0;
+  return Math.round((monthTemplate.categories || []).reduce((s, c) =>
+    s + (c.items || []).reduce((t, i) => t + (i.autoTransfer ? (Number(i.amount) || 0) : 0), 0), 0) * 100) / 100;
+}
+// What the coming month actually spends OUT OF the spending account: its budget less the lines
+// that auto-transfer away on the 1st. Those are spent from their savers, so counting them here
+// would reserve the same money twice - once in the saver and once as everyday spending.
+function everydayTemplateCost(){
+  if(!monthTemplate) return 0;
+  const total = (monthTemplate.categories || []).reduce((s, c) =>
+    s + (c.items || []).reduce((t, i) => t + (Number(i.amount) || 0), 0), 0);
+  return Math.round(Math.max(0, total - templateAutoTransferTotal()) * 100) / 100;
+}
+// How much has to stay in the account at a close so there is money to live on until the next pay.
+// The close happens on the 1st, and on a fortnightly cadence a month's first pay can fall as late
+// as the 14th - so sweeping the balance flat leaves up to a fortnight with nothing coming in. The
+// levelling reserve does not cover this: it is about income timing ACROSS months, and is $0 in
+// most of them.
+// The rate comes from the coming month's budget rather than from observed spending, by choice -
+// the ledger's own numbers, no transaction walk. The pay day itself is counted among the days to
+// cover, since a pay lands at some point during that day rather than at the start of it.
+function spendRunwayInfo(){
+  const s = payScheduleForYear();
+  const nextKey = addMonths(settings.currentMonth, 1);
+  const start = keyToDate(nextKey);
+  const first = (s.dates || []).map(t => new Date(t)).find(d => d >= start);
+  const everyday = everydayTemplateCost();
+  const auto = templateAutoTransferTotal();
+  if(!first || !everyday) return {days: 0, firstPay: null, rate: 0, runway: 0, cushion: SPEND_CUSHION, amount: 0, autoTransferred: auto, nextKey};
+  // Both ends snapped to local midnight before subtracting: a projected pay carries the time of
+  // day of the pay it was projected from, so a raw difference is a fraction of a day out and
+  // rounds up to an extra day. A pay on the 9th means days 1-9 to cover, inclusive.
+  const payDay = new Date(first.getFullYear(), first.getMonth(), first.getDate());
+  const days = Math.max(1, Math.round((payDay - start) / DAY_MS) + 1);
+  const rate = everyday / daysInMonth(nextKey);
+  const runway = Math.round(rate * days * 100) / 100;
+  return {days, firstPay: first, rate, runway, cushion: SPEND_CUSHION,
+    amount: Math.round((runway + SPEND_CUSHION) * 100) / 100, autoTransferred: auto, nextKey};
+}
 // The same walk, but keeping WHICH month the high-water mark falls on. A bare reserve figure is
 // impossible to sanity-check - a wrong one looks exactly like a right one - whereas "covers you
 // until June" is instantly recognisable as right or wrong by anyone who knows their own payday.
@@ -6491,6 +6589,22 @@ document.getElementById('templateCard').addEventListener('click', async (e) => {
     updateAllTplItemNameWidths();
     toast(on ? `Pays from your income source will go to “${item.name || 'this line'}”` : 'Pays won’t be assigned automatically');
     if(on) renderUpTxList();
+    return;
+  }
+  const autoBtn = e.target.closest('[data-tpl-auto]');
+  if(autoBtn){
+    const [catId, itemId] = autoBtn.dataset.tplAuto.split(':');
+    const cat = monthTemplate.categories.find(c => c.id === catId);
+    const item = cat && (cat.items||[]).find(i => i.id === itemId);
+    if(!item) return;
+    if(item.autoTransfer) delete item.autoTransfer; else item.autoTransfer = true;
+    scheduleTemplateSave();
+    const container = document.querySelector(`[data-tpl-cat-rows="${catId}"]`);
+    if(container) container.innerHTML = cat.items.map(i => tplLeafRowHtml(catId, i)).join('');
+    updateAllTplItemNameWidths();
+    toast(item.autoTransfer
+      ? `“${item.name || 'This line'}” auto-transfers out on the 1st — left out of the month-close runway`
+      : `“${item.name || 'This line'}” counts as everyday spending again`);
     return;
   }
   const ovBtn = e.target.closest('[data-tpl-overflow]');

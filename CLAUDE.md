@@ -1569,3 +1569,42 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     **Generalise**: a swallowed error plus delete-then-insert is silent data loss, not a failed
     save — and "it didn't save" is worth testing with a fake db that has real latency, because a
     synchronous in-memory one cannot show either of these.
+
+78. **The close keeps back a runway to the next pay.** Asked for directly: "I want the close figure
+    to leave enough in there to make it to the next pay with a few hundred dollars at least to
+    spare". Nothing did. Measured over the real fortnightly schedule, the close is on the 1st and a
+    month's first pay falls anywhere from the 1st to the 14th — **Apr 2027 is 14 days, Oct 2027 is
+    13** — so sweeping the balance flat left up to a fortnight with nothing coming in. The levelling
+    reserve (item 66) does not cover it: that is income timing ACROSS months and is $0 in most of
+    them. The two other terms were confirmed by the user as deliberately doing nothing here —
+    uncrossed items are already zeroed on a closed period (item 73), and `laterCredits` is
+    structurally $0 on a fortnightly cadence since the late-pay rule only fires for monthly pay
+    (item 75).
+    `spendRunwayInfo()` = (coming month's budget ÷ its days) × days to its first pay, + `SPEND_CUSHION`
+    ($300, hardcoded for the CLOSE_HISTORY_START reason: one number for this household). The rate is
+    budget-derived by the user's choice over observed spending. `payScheduleForYear()` now also
+    returns `dates`, because this is a question about WHEN cash arrives, not which period it funds.
+    **The pay day itself counts** among the days to cover, and both ends are snapped to local
+    midnight before subtracting — a projected pay carries the time of day of the pay it was
+    projected from, so a raw difference is a fraction of a day out and rounds up to a spurious extra
+    day (it read 10 days to 9 December instead of 9).
+    **`autoTransfer` on a template item is the other half, and it is not optional.** The user's
+    savers are fed by standing orders that move the month's amounts out on the 1st, so those lines
+    are NOT spent from the spending account over the month and counting them in the daily rate
+    reserves the same money twice. Marked with the `↗` button on the Template tab, stored on the
+    template item (JSONB, no migration, same as `overflowTo`). Verified: $5,700 of template cost
+    with $1,500 marked drops a 9-day runway from $1,654.84 to $1,219.35.
+    Confirmed by the user that the standing orders have already fired by the time they close, so
+    there is deliberately **no transfer term** in the figure — the balance being closed against is
+    already net of them.
+    The check names the day count, the date, the daily rate and the excluded total, for the reason
+    item 68 gives: a bare held-back figure cannot be sanity-checked, and a wrong one looks exactly
+    like a right one. No known pay ahead is a **warn**, not a silent $0.
+    **A third button did not fit the row, and the fix is where the width came from.** `.lrow.leaf`
+    gives the last column 66px, enough for two 24px buttons; the delete was silently squeezed to
+    12px. Widening that column took the space from the name and "Holiday fund" stopped fitting
+    (measured, not guessed — `scrollWidth > clientWidth`). The width comes out of the AMOUNT column
+    instead, which holds short numbers: `.template-cats` rows and their category header both go to
+    `1fr 92px 84px`. **Move the header with the rows** or the amount column stops lining up. Note
+    the 8px offset between a header's `.gcell` and a row's is PRE-EXISTING — measured before and
+    after, identical — so don't go chasing it.
