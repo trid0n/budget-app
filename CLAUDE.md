@@ -298,7 +298,16 @@ Roughly the last ~25 commits, grouped by theme (see `git log` for exact messages
 
 ## Known open items
 
-- **No outstanding schema migrations.** `months.goal_transferred` (item 76) was **verified from this
+- **One outstanding migration: `monthly_costs.round_to`** — `supabase/repair-monthly-costs-round-to.sql`.
+  Declared in schema.sql since 2026-07-27 and never applied; found 2026-11-30 (item 77). Until it is
+  run, a monthly cost's rounding choice doesn't persist (the rows themselves now do).
+- **Every other declared column was checked, not assumed, 2026-11-30.** All 134 column names
+  `supabase/schema.sql` declares, across all 17 tables, were probed with the anonymous REST select
+  below; `round_to` was the only one missing, and an invented `zzq_invented_control` correctly
+  answered `400 42703`, which is what makes the 133 passes mean anything. That sweep is cheap —
+  parse the create-table blocks out of schema.sql and loop — and it is worth doing whole rather than
+  one column at a time, since the thing you don't suspect is exactly what this finds.
+- `months.goal_transferred` (item 76) was **verified from this
   machine 2026-11-28**, not taken on report: `200 []` against the `goal` and `income_emoji` controls,
   and an invented `zzq_invented_control` correctly answering `400 42703`, which is what makes the
   passes mean anything.
@@ -1532,3 +1541,29 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     two values off the panel's surface, so it was invisible but for its border. That rule went with
     the tick, but the trap is worth remembering for the next small control. Verified at 1280 and at
     375, in both themes.
+
+77. **"Monthly costs are not saving when I update totals" — two causes, both in the same path.**
+    (a) **`monthly_costs.round_to` has never existed in the live database**, though schema.sql has
+    declared it since 2026-07-27. `saveMonthlyCosts` is DELETE-all then INSERT-all, so the delete
+    succeeded and the insert was rejected `PGRST204`, swallowed by `saveMonthlyCosts`'s empty catch:
+    **every edit emptied the table**, and the next load fell through to `loadEverything`'s default
+    single "Public Transport $20" row. Found by the REST probe, not by reading — and found only
+    because the whole schema was swept rather than the column anyone suspected.
+    The retry that `saveTechItems` already had for exactly this (item 50) is now
+    `insertDroppingUnknownColumns(table, rows)`, used by both: it drops the column PostgREST names
+    and re-inserts, so the rows survive and only the unmigrated field is lost. The repair SQL is
+    `supabase/repair-monthly-costs-round-to.sql`.
+    (b) **The per-keystroke saves raced each other**, and this one survives the migration.
+    These tables are saved on every `input` event with nothing serialising them, so two saves
+    overlap: both DELETE before either INSERTs, and the later insert then fails on duplicate ids —
+    leaving the table holding the EARLIER keystroke's value. Reproduced in the harness: typing
+    "120" left **12** on the server. There is also a window in between where the table is empty, so
+    a refresh there loses everything (the item-30 shape again, in a different table).
+    `queueTableSave(table, run)` chains each table's saves and lets a save queued behind an
+    in-flight one replace any other waiting one — safe because the callback reads live state, so
+    the last write always sends what is on screen and intermediate keystrokes cost nothing. Applied
+    to all five record tables, since they share the shape exactly; typing "120" now issues two
+    writes, strictly serial, and lands 120.
+    **Generalise**: a swallowed error plus delete-then-insert is silent data loss, not a failed
+    save — and "it didn't save" is worth testing with a fake db that has real latency, because a
+    synchronous in-memory one cannot show either of these.

@@ -2356,6 +2356,21 @@ function waitForAuth(){
 }
 
 /* ===================== Supabase persistence layer ===================== */
+// The record tables are all saved delete-then-insert, so an insert rejected for a column the
+// database lacks leaves the table EMPTY rather than merely losing that one field. Drop the
+// column PostgREST names and retry, so the rows survive and only the unmigrated field is lost.
+// This has now bitten twice (tech_items.last_purchased, monthly_costs.round_to).
+async function insertDroppingUnknownColumns(table, rows){
+  for(let attempt = 0; attempt < 4; attempt++){
+    const { error } = await sb.from(table).insert(rows);
+    if(!error) return;
+    const missing = error.code === 'PGRST204' && (String(error.message).match(/'([^']+)' column/) || [])[1];
+    if(!missing || !(missing in rows[0])) throw error;
+    rows.forEach(r => { delete r[missing]; });
+    console.warn(`[budget] ${table} has no "${missing}" column — that field won't persist until the migration in supabase/schema.sql is run.`);
+  }
+  throw new Error(`${table} save failed after dropping unknown columns`);
+}
 const db = {
   async loadSettings(){
     const { data, error } = await sb.from('user_settings').select('*').eq('user_id', authUserId).maybeSingle();
@@ -2490,17 +2505,7 @@ const db = {
     if(delErr) throw delErr;
     if(items.length){
       const rows = items.map((t, idx) => ({ id: t.id, user_id: authUserId, name: t.name, cost: Number(t.cost)||0, lifespan: t.lifespan==null ? null : Number(t.lifespan), last_purchased: t.lastPurchased || null, sort_order: idx }));
-      // This runs AFTER the delete, so a column the database lacks (last_purchased before its
-      // migration) would otherwise leave the table empty. Drop the named column and retry.
-      for(let attempt = 0; attempt < 4; attempt++){
-        const { error } = await sb.from('tech_items').insert(rows);
-        if(!error) return;
-        const missing = error.code === 'PGRST204' && (String(error.message).match(/'([^']+)' column/) || [])[1];
-        if(!missing || !(missing in rows[0])) throw error;
-        rows.forEach(r => { delete r[missing]; });
-        console.warn(`[budget] tech_items has no "${missing}" column — that field won't persist until the migration in supabase/schema.sql is run.`);
-      }
-      throw new Error('tech_items save failed after dropping unknown columns');
+      await insertDroppingUnknownColumns('tech_items', rows);
     }
   },
   async loadGrocery(){
@@ -2558,8 +2563,7 @@ const db = {
     if(delErr) throw delErr;
     if(items.length){
       const rows = items.map((it, idx) => ({ id: it.id, user_id: authUserId, name: it.name, cost: Number(it.cost)||0, round_to: Number(it.roundTo)||0, sort_order: idx }));
-      const { error } = await sb.from('monthly_costs').insert(rows);
-      if(error) throw error;
+      await insertDroppingUnknownColumns('monthly_costs', rows);
     }
   },
   // Paged, because Supabase caps a REST response at 1000 rows by default. A plain select()
@@ -3234,10 +3238,37 @@ document.addEventListener('visibilitychange', () => {
 async function saveMonthIncomeEmoji(){ if(!monthData) return; try{ await db.saveMonthIncomeEmoji(settings.currentMonth, monthData.incomeEmoji); }catch(e){} }
 async function saveGoalTransferred(){ if(!monthData) return; try{ await db.saveMonthGoalTransferred(settings.currentMonth, monthData.goalTransferred); }catch(e){} }
 async function saveTemplateIncomeEmoji(){ if(!monthTemplate) return; try{ await db.saveTemplateIncomeEmoji(monthTemplate.incomeEmoji); }catch(e){} }
-async function saveTech(){ try{ await db.saveTechItems(techItems); }catch(e){} }
-async function saveGrocery(){ try{ await db.saveGrocery(grocery); }catch(e){} }
-async function saveRecurringCosts(){ try{ await db.saveRecurringCosts(recurringCosts.items); }catch(e){} }
-async function saveMtg(){ try{ await db.saveMtg(mtg); }catch(e){} }
+// Every record table below is written DELETE-all then INSERT-all, and saved on every
+// keystroke. Two saves therefore overlap: both can DELETE before either INSERTs, and the
+// later insert then fails on duplicate ids - so the table keeps the EARLIER keystroke's
+// value. Proven in the harness: typing "120" into a monthly cost left 12 on the server, and
+// there is a window in between where the table is empty, so a refresh there loses the lot.
+// Chaining each table's saves removes the overlap. A save queued while one is in flight
+// replaces any other waiting one, which is safe because the callback reads live state - so
+// the final write always sends what is on screen, and intermediate keystrokes cost nothing.
+const tableSaveChains = new Map();
+function queueTableSave(table, run){
+  const st = tableSaveChains.get(table) || {};
+  tableSaveChains.set(table, st);
+  st.next = run;
+  if(st.busy) return st.busy;
+  st.busy = (async () => {
+    let firstErr = null;
+    try{
+      while(st.next){
+        const fn = st.next; st.next = null;
+        // Caught per save so a failed one can't drop a newer save already waiting behind it.
+        try{ await fn(); }catch(e){ firstErr = firstErr || e; }
+      }
+    } finally { st.busy = null; }
+    if(firstErr) throw firstErr;
+  })();
+  return st.busy;
+}
+async function saveTech(){ try{ await queueTableSave('tech_items', () => db.saveTechItems(techItems)); }catch(e){} }
+async function saveGrocery(){ try{ await queueTableSave('grocery', () => db.saveGrocery(grocery)); }catch(e){} }
+async function saveRecurringCosts(){ try{ await queueTableSave('recurring_costs', () => db.saveRecurringCosts(recurringCosts.items)); }catch(e){} }
+async function saveMtg(){ try{ await queueTableSave('mtg_rows', () => db.saveMtg(mtg)); }catch(e){} }
 
 function monthRowToData(row){
   return row ? withIds({ income: row.income, categories: row.categories, notes: row.notes, goal: Number(row.goal)||0, goalTransferred: row.goal_transferred === true, ...(row.income_emoji!=null?{incomeEmoji:row.income_emoji}:{}) }) : null;
@@ -12202,7 +12233,7 @@ function syncMonthlyCostsToTemplate(){
     syncAmountEverywhere(n => n.trim().toLowerCase() === name, monthlyCostEffective(mc));
   });
 }
-async function saveMonthlyCosts(){ try{ await db.saveMonthlyCosts(monthlyCosts.items); }catch(e){} }
+async function saveMonthlyCosts(){ try{ await queueTableSave('monthly_costs', () => db.saveMonthlyCosts(monthlyCosts.items)); }catch(e){} }
 function addMonthlyCostRow(){ pushUndo('monthlyCosts', monthlyCosts); monthlyCosts.items.push({id:uid('mc'), name:'', cost:0}); renderMonthlyCostRows(); saveMonthlyCosts(); renderOtherRecordsBudgetSummary(); syncMonthlyCostsToTemplate(); focusLastInput('monthlyCostRows'); }
 document.getElementById('addMonthlyCostRowBtn').addEventListener('click', addMonthlyCostRow);
 document.body.addEventListener('keydown', (e) => { if(e.key==='Enter' && e.target.matches('input') && e.target.dataset.mc){ e.preventDefault(); addMonthlyCostRow(); } });
