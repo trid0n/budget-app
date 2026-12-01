@@ -1680,3 +1680,55 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     `grocery*`, `mtg_rows`, `monthly_costs`, `recurring_costs`, `tx_rules`, `up_transfer_rules`,
     `price_change_notes`. **Per-row or partial (a stale writer only loses its own field)** —
     `tx_assignments`, `user_settings`, `month_closes`, `up_income_source`.
+
+81. **Close panel: cross off on open, icons per check, and file a transaction into another month.**
+    Four asks, plus two real bugs the testing turned up.
+    (a) **Opening the panel offers to cross off every outstanding COST.** Income is deliberately
+    left alone — an income line is crossed when the pay lands, a different fact about a different
+    thing. Asked once per month per session (`closeCrossOffAsked`), because `returnToMonthClose()`
+    reopens the panel after every trip to the Up tab and a prompt on each of those is a nag.
+    Fires after `.show`, so the question arrives over a panel already on screen. Pushes undo.
+    (b) **Per-check icons** (`MC_IC`, stroke SVG in `currentColor`): ledger for "all N
+    transactions assigned", calendar for "not the current period", an out-tray arrow for "goal
+    already transferred", a padlock for both kept-back lines, a clock for "income not arrived
+    yet". `.mc-check-ic.glyph` drops the 16px filled disc — a 15px drawing inside it is a smudge.
+    The checks that are there EVERY month are the ones that get a picture; the occasional ones
+    keep the ✓/! so an unusual row still stands out.
+    The explanation text is gone from period / goal-transferred / income-not-arrived (asked for:
+    once you know what the line means, a paragraph restating it is noise), and the two kept-back
+    details are now itemised fragments rather than prose — `9 days to 9 Dec · $23.23 a day ·
+    $300.00 spare`, `covers each month to February 2027 · next extra pay March 2027`.
+    (c) **A transaction can be filed into another month.** `#txAssignMonthLbl` became
+    `#txAssignMonthPick`, listing every existing month plus the one either side of the one on
+    screen (`assignableMonthKeys`), so a late arrival can go forward into a period not started
+    yet. It has **two meanings on purpose**: on a transaction already attributed, changing the
+    month IS the action — move and close, one click; on one not yet assigned there is nothing to
+    move, so the choice waits and applies when a line is picked. Either way the assignment is
+    made in the month on screen and then MOVED, via `moveTxsToMonth` →
+    `refileAssignmentsToCurrentMode(..., {createMissing:true})`, which already knows how to take
+    the amount off one month's line, add it to the other's, create a missing line or month from
+    the template, and save both. A month picked by hand beats `refileLatePayIfNeeded` — that rule
+    is a guess about where a pay belongs and this is someone saying where it belongs. A bulk
+    selection moves with it (read before `applyBulkAssignIfSelected` clears the selection).
+    Verified: Nov → Dec moved $150 off November's line and onto December's, an unassigned one
+    stayed open until a line was picked, and a pay moved into a non-existent October built it
+    from the template with the pay already in it.
+    (d) **`smoothingReserveInfo()` returned 0 for any month that had already ended.** The horizon
+    starts at `todaysEffectiveMonthKey`, so `months.findIndex(key)` never found a finished month
+    and the function bailed — meaning the levelling reserve was **silently $0 at exactly the
+    moment it is used, on the 1st, closing the month just gone**. Measured on a real fortnightly
+    seed: $0 where it should be $2,000.01. It now walks the whole horizon when the month on
+    screen is before it, which asks the same question (what do the months after this one need);
+    a month past the END of the horizon still returns 0, since it genuinely has nothing ahead.
+    (e) **The epsilon in that peak-finder was a hundred times too small.** The levelled figure is
+    rounded to cents, so twelve of it do not add up to the annual income exactly and the running
+    total creeps ~4c a year. Over a 24-month horizon that beat the `+0.005` tolerance, so each
+    later recurrence of the same peak displaced the first and the check read "covers each month
+    to February 2028" beside "next extra pay March 2027" — self-contradictory, which is the exact
+    failure item 68 added the epsilon to prevent. Now `+1`: sub-dollar differences cannot matter,
+    the reserve is floored at a dollar anyway.
+    **Testing trap, seen again (item 58's):** `up_income_source.key` must be what
+    `extractMerchantKey` produces (`acme__in`), not the bare payer (`acme`). Seeded wrong,
+    `isIncomeSourceTx` is false for every transaction, so no pay dates are known, the schedule is
+    empty and runway, reserve and the late-pay rule all silently do nothing while the app looks
+    perfectly healthy.
