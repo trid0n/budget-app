@@ -3420,11 +3420,12 @@ function leftOverParts(){
     : typeof lastKnownUpBalance === 'number' ? lastKnownUpBalance
     : null;
   const goal = Number(monthData.goal)||0;
-  // The live/manual balance is a snapshot of right now - it only makes sense to fold
-  // into "left over" for whichever month is currently the active budgeting period.
-  // Browsing a past or future month still shows the balance for context (below), but
-  // doesn't let today's number distort that month's own numbers.
-  const applyBalanceToTotal = effectiveBalance != null && isCurrentPeriod(settings.currentMonth);
+  // The live/manual balance is a snapshot of right now, so it only belongs to the month still
+  // being worked on - see balanceCountsFor(), which is the current period plus any finished
+  // month still waiting to be closed. Browsing a month that is genuinely done still shows the
+  // balance for context (below), but doesn't let today's number distort that month's own
+  // numbers.
+  const applyBalanceToTotal = effectiveBalance != null && balanceCountsFor(settings.currentMonth);
   const rawProjected = applyBalanceToTotal ? (effectiveBalance + t.unreceivedIncome - t.remaining) : (t.unreceivedIncome - t.remaining);
   return {
     totals: t, goal, effectiveBalance, usingManual, usingRememberedUp, applyBalanceToTotal,
@@ -3439,17 +3440,17 @@ function updateSummary(){
   document.getElementById('miniIncome').textContent = money(t.unreceivedIncome);
   document.getElementById('miniCost').textContent = money(t.remaining);
   const { usingManual, usingRememberedUp, effectiveBalance, goal, applyBalanceToTotal, inHand } = parts;
-  // On the current period the headline answers the question that actually gets acted on: what
-  // ends up in the misc saver once the month is closed. Only there - on a past or future month
-  // today's balance is not part of that month's story, which is the same reason the balance bar
-  // says "not counted" on one.
+  // While a month is still being worked on, the headline answers the question that actually gets
+  // acted on: what ends up in the misc saver once it is closed. It rides on applyBalanceToTotal
+  // so it follows the same rule as the balance itself - a month already closed, or one you are
+  // merely browsing, goes back to the plain "left over" figure.
   const showingSweep = applyBalanceToTotal && !!excessSaverAccountId;
   const headline = showingSweep ? (sweepDestinations(monthSweepFigure()).find(d => d.key === 'excess') || {amount: 0}).amount : inHand;
   document.getElementById('rtaAmt').textContent = money(headline);
   const anyChargedNow = t.charged > 0 || t.receivedIncome > 0;
   document.getElementById('miniUncrossWrap').innerHTML = anyChargedNow ? `<button class="uncross-all-btn" id="uncrossAllBtn">Uncross all</button>` : '';
 
-  document.getElementById('balanceBar').classList.toggle('current-period', isCurrentPeriod(settings.currentMonth));
+  document.getElementById('balanceBar').classList.toggle('current-period', balanceCountsFor(settings.currentMonth));
   const balAmtEl = document.getElementById('balanceBarAmt');
   const balSubEl = document.getElementById('balanceBarSub');
   if(effectiveBalance != null){
@@ -3458,7 +3459,11 @@ function updateSummary(){
     // which matters more than where the balance came from. Previously it was the last branch,
     // so it only ever appeared for a live Up balance - with a manual or a remembered one the
     // bar showed a balance on a closed period with nothing saying it wasn't in the total.
-    balSubEl.textContent = !isCurrentPeriod(settings.currentMonth) ? 'Not counted — viewing a different period'
+    // "Not counted" comes with the reason, since there are now two of them: the month is done
+    // (closed), or it is one you are not on. Without that, an unclosed November counting the
+    // balance while a closed one doesn't looks arbitrary rather than like the rule it is.
+    balSubEl.textContent = !balanceCountsFor(settings.currentMonth)
+        ? (latestCloseFor(settings.currentMonth) ? 'Not counted — this month is closed' : 'Not counted — viewing a different period')
       : (usingManual ? 'Entered manually' : (usingRememberedUp ? 'Last known balance — reconnecting…' : ''));
   } else {
     balAmtEl.textContent = '—';
@@ -3792,6 +3797,21 @@ const CLOSE_PROMPT_KEY = 'closePrompted';
 // for it would be a migration for something that changes never.
 const CLOSE_HISTORY_START = '2026-11';
 function closeInScope(key){ return !!key && key >= CLOSE_HISTORY_START; }
+// A month is finished when it has been CLOSED, not merely when the calendar has moved past it -
+// the user's own definition, since closing is when the sweep actually happens. So a month the
+// calendar has ended but the close hasn't is still being worked on.
+// Needs data to qualify: a month nobody ever entered anything into has nothing to close, which is
+// the same test maybePromptPreviousMonthClose uses before offering. And with no month_closes table
+// nothing can ever read as closed, so this would make every month qualify forever - fall back to
+// the plain current-period rule there.
+function awaitingClose(key){
+  return monthClosesAvailable && closeInScope(key) && isClosedPeriod(key)
+    && existingMonths.includes(key) && !latestCloseFor(key);
+}
+// Whether today's balance belongs to the month on screen. Once every finished month has been
+// closed this is exactly the old "current period only" rule; before that it also covers the
+// months still waiting, so their figures don't go inert while they are still being settled.
+function balanceCountsFor(key){ return isCurrentPeriod(key) || awaitingClose(key); }
 async function maybePromptPreviousMonthClose(){
   if(!monthClosesAvailable || !todaysEffectiveMonthKey) return;
   const prev = addMonths(todaysEffectiveMonthKey, -1);

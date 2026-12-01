@@ -1608,3 +1608,29 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     `1fr 92px 84px`. **Move the header with the rows** or the amount column stops lining up. Note
     the 8px offset between a header's `.gcell` and a row's is PRE-EXISTING — measured before and
     after, identical — so don't go chasing it.
+
+79. **A month is "done" when it is CLOSED, not when the calendar passes it.** Asked for as "the
+    whole active balance only showing for the current month should only take effect after I have
+    closed off all finished months". Before this, the balance stopped counting the moment
+    `todaysEffectiveMonthKey` moved on — so on the 1st, the November you were still settling went
+    inert (headline fell back to "left over", balance bar said "not counted", and on mobile the bar
+    hid itself) at exactly the moment you opened it to close it.
+    `balanceCountsFor(key)` = `isCurrentPeriod(key) || awaitingClose(key)`, and `awaitingClose` is
+    in scope + a closed period + has data + no close record. Three call sites: `leftOverParts`'s
+    `applyBalanceToTotal`, the `current-period` class on the bar, and the bar's caption. The
+    headline and the misc-saver label ride on `applyBalanceToTotal` already, so they follow for
+    free. **Once every finished month has a record this is byte-for-byte the old rule**, which is
+    what makes it safe — it only ever relaxes while something is outstanding.
+    Two guards worth keeping: `existingMonths.includes(key)` (a month nobody entered anything into
+    has nothing to close — the same test `maybePromptPreviousMonthClose` uses), and
+    `monthClosesAvailable`, because with no `month_closes` table nothing can ever read as closed
+    and every month in scope would qualify forever.
+    The caption now gives the REASON — "this month is closed" vs "viewing a different period" —
+    since with two different rules in play an unclosed November counting the balance while a closed
+    one doesn't otherwise looks arbitrary.
+    `heldBackRemaining` deliberately still keys on `isClosedPeriod`, not on this: an item not
+    crossed off by the 1st will not now be paid out of that month's budget, which is a fact about
+    the calendar rather than about whether the close has been recorded.
+    Verified on 2026-12-01 with Oct/Nov/Dec seeded: December counts, November counts while
+    unclosed, October (before `CLOSE_HISTORY_START`) does not, and closing November flips it to
+    "Not counted — this month is closed" with the headline reverting to the plain left-over figure.
