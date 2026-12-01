@@ -1634,3 +1634,49 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     Verified on 2026-12-01 with Oct/Nov/Dec seeded: December counts, November counts while
     unclosed, October (before `CLOSE_HISTORY_START`) does not, and closing November flips it to
     "Not counted — this month is closed" with the headline reverting to the plain left-over figure.
+
+80. **Two devices now agree: the stash only carries pending work, and a returning tab re-reads.**
+    Reported as "I uncrossed everything on the app and that wasn't reflected on the browser on my
+    desktop… desktop and phone don't always line up". Audited rather than guessed at, and there
+    were two separate causes, both proven in the harness.
+    (a) **`loadEverything()` runs exactly once, at init.** Nothing else ever re-reads the database
+    — only `refreshUpSpendingBalance()` repeats, and that is the bank balance alone. A desktop tab
+    left open showed whatever was true when it was opened, and the first edit made there wrote its
+    whole stale month back over the phone's work, because `months` and `month_template` are
+    whole-row JSONB upserts.
+    (b) **The stash was a stale-write machine.** `stashUnsavedState()` wrote a blanket copy of
+    `monthData` + `monthTemplate` + `txAssignments` on EVERY visibilitychange→hidden, whether or
+    not anything was unsaved, and `replayStashedSave()` then wrote it to the server before the
+    next load. So **nothing had to be edited on the desktop for it to clobber the phone** — merely
+    backgrounding the tab and reopening it was enough. Proven with a control: forcing the old
+    unconditional stash put `Food:CROSSED` back over the phone's uncross; with the gate it
+    survived.
+    `monthDirty` / `templateDirty` / `txDirty` are set when a write is scheduled or starts and
+    cleared only when one lands. The stash now writes **only the dirty parts, omitting the others
+    entirely** rather than nulling them — `replayStashedSave` tests truthiness, and `{}` would
+    still replay. No stash at all is written when nothing is pending.
+    `clearSaveStashIfClean()` replaces the bare `clearSaveStash()` on every success path: the
+    month and the assignments are protected together, so clearing when one half lands would drop
+    the net while the other is still in flight or has failed. That also means `saveTxAssignments`
+    can clear it now, which it deliberately could not before.
+    `refreshFromServerOnReturn()` is (a)'s half: flush pending saves **awaited first** (the read
+    replaces all three wholesale, so anything inside its 500ms debounce would be discarded rather
+    than merged), then `loadEverything()`, then re-render. Three guards, each for a real failure:
+    `appReady` (set at the very end of init, after the two confirm dialogs — a reload underneath
+    one of those), a **15s minimum hidden time** (a two-second alt-tab cannot have picked up
+    someone else's edit, and the re-render would throw the caret out of whatever was being typed),
+    and `.modal-overlay.show` (a decision half made must not have its numbers changed underneath
+    it). Also on `pageshow` with `persisted`, since a bfcache restore — the usual way a
+    backgrounded phone browser comes back — does not reliably fire visibilitychange.
+    **`settings.currentMonth` must be restored after the load**: it is the OTHER device's view,
+    so without that, coming back to the tab drags this one to whatever month the phone last had
+    open. Verified it stays on December while the phone sits on November.
+    **Not fixed, and known**: this is refresh-on-return, not live sync — two tabs open side by
+    side still diverge until one is backgrounded. And `finishLoadMonth()` ends with
+    `scheduleSave()`, so a month load marks it dirty for ~500ms; harmless, since what it would
+    stash in that window is exactly what it just read.
+    Write-granularity map from the audit, worth keeping: **whole-row or delete-all+insert-all
+    (so a stale writer overwrites everything)** — `months`, `month_template`, `tech_items`,
+    `grocery*`, `mtg_rows`, `monthly_costs`, `recurring_costs`, `tx_rules`, `up_transfer_rules`,
+    `price_change_notes`. **Per-row or partial (a stale writer only loses its own field)** —
+    `tx_assignments`, `user_settings`, `month_closes`, `up_income_source`.

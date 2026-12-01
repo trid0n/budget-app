@@ -2790,6 +2790,12 @@ let todaysEffectiveMonthKey = DEFAULT_MONTH;
 let existingMonths = [];
 let monthData = null;
 let saveTimer = null;
+// Which of the three things the save stash protects actually has work the server hasn't got.
+// Set when a write is scheduled or starts, cleared only when one lands. The stash used to be a
+// blanket copy of memory written on every visibilitychange, so a tab merely backgrounded for a
+// day replayed its stale month over whatever the other device had done since - a two-device
+// household losing work with nobody having edited anything. See stashUnsavedState().
+let monthDirty = false, templateDirty = false, txDirty = false;
 let techItems = [];
 let txAssignments = {};
 let monthCloses = [];
@@ -3108,14 +3114,15 @@ function findRawGuessForTx(desc, amt, tx){
   }
   return null;
 }
-// Deliberately does NOT clear the save stash on success. The stash protects the month data and
-// the assignments together, and every path that assigns also calls scheduleSave() - so clearing
-// it here, when only half the pair is on the server, would drop the safety net while the month
-// write is still pending or has failed. saveCurrentMonth() clears it once that lands.
+// The stash is only cleared once NOTHING is pending - the month data and the assignments are
+// protected together, and every path that assigns also calls scheduleSave(), so clearing it the
+// moment one half lands would drop the safety net while the other is still in flight or has
+// failed. clearSaveStashIfClean() is that test.
 async function saveTxAssignments(){
   const n = Object.keys(txAssignments).length;
   saveLog('tx.save.start', {n});
-  try{ await db.saveTxAssignments(txAssignments); saveLog('tx.save.ok', {n}); }
+  txDirty = true;
+  try{ await db.saveTxAssignments(txAssignments); txDirty = false; clearSaveStashIfClean(); saveLog('tx.save.ok', {n}); }
   catch(e){ saveLog('tx.save.FAILED', {n, err: String(e && e.message || e)}); }
 }
 let priceChangeNotes = {};
@@ -3180,13 +3187,14 @@ async function saveCurrentMonth(){
     await db.saveMonth(settings.currentMonth, monthData);
     saveLog('month.save.ok', {key, keyAtFinish: settings.currentMonth});
     if(!existingMonths.includes(settings.currentMonth)){ existingMonths.push(settings.currentMonth); existingMonths.sort(); }
+    monthDirty = false;
     // The stash only exists to cover a save that didn't finish. One that did makes it stale,
     // and a stale stash replayed on the next load would undo whatever came after it.
-    clearSaveStash();
+    clearSaveStashIfClean();
     setSyncStatus('Saved just now');
   }catch(e){ saveLog('month.save.FAILED', {key, err: String(e && e.message || e)}); setSyncStatus('Save failed', true); }
 }
-function scheduleSave(){ clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = null; saveCurrentMonth(); }, 500); }
+function scheduleSave(){ monthDirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = null; saveCurrentMonth(); }, 500); }
 // Nothing used to flush pending work when the page went away, so refreshing within the 500ms
 // debounce silently threw away whatever had just been done - which is exactly the rhythm of
 // categorising a few transactions and reloading to check them.
@@ -3201,18 +3209,26 @@ function scheduleSave(){ clearTimeout(saveTimer); saveTimer = setTimeout(() => {
 // interrupted), then replay it against the server on the next load. That also covers a crash,
 // a killed tab, or a flat battery, none of which any unload-time request would have survived.
 const SAVE_STASH_KEY = 'pendingSave';
+// Only the parts with work the server hasn't got. A blanket copy of memory is a stale-write
+// machine on a second device: nothing has to be edited for it to fire, only backgrounded and
+// reopened. Keys are OMITTED rather than nulled, because replayStashedSave() tests their
+// truthiness and an empty object would still be replayed.
 function stashUnsavedState(){
   if(!authUserId){ saveLog('stash.skipped', {reason:'no authUserId'}); return; }
+  if(!monthDirty && !templateDirty && !txDirty){ saveLog('stash.skipped', {reason:'nothing pending'}); return; }
   try{
     const payload = JSON.stringify({
       v: 1, userId: authUserId, monthKey: settings.currentMonth, savedAt: Date.now(),
-      month: monthData || null, template: monthTemplate || null, txAssignments
+      ...(monthDirty && monthData ? {month: monthData} : {}),
+      ...(templateDirty && monthTemplate ? {template: monthTemplate} : {}),
+      ...(txDirty ? {txAssignments} : {})
     });
     localStorage.setItem(SAVE_STASH_KEY, payload);
-    saveLog('stash.written', {bytes: payload.length, n: Object.keys(txAssignments).length, key: settings.currentMonth});
+    saveLog('stash.written', {bytes: payload.length, month: monthDirty, template: templateDirty, tx: txDirty, n: Object.keys(txAssignments).length, key: settings.currentMonth});
   }catch(e){ saveLog('stash.FAILED', {err: String(e && e.message || e)}); }
 }
 function clearSaveStash(){ try{ localStorage.removeItem(SAVE_STASH_KEY); }catch(e){} }
+function clearSaveStashIfClean(){ if(!monthDirty && !templateDirty && !txDirty) clearSaveStash(); }
 // Replayed before loadEverything() so the server is correct by the time anything reads it,
 // rather than having to reconcile a stash against already-loaded state.
 async function replayStashedSave(){
@@ -3240,7 +3256,7 @@ function flushPendingSaves(){
   if(saveTimer){ clearTimeout(saveTimer); saveTimer = null; saveCurrentMonth(); }
   if(templateSaveTimer){
     clearTimeout(templateSaveTimer); templateSaveTimer = null;
-    if(monthTemplate) db.saveMonthTemplate(monthTemplate).catch(()=>{});
+    if(monthTemplate) db.saveMonthTemplate(monthTemplate).then(() => { templateDirty = false; }).catch(()=>{});
   }
 }
 // pagehide rather than beforeunload: beforeunload is unreliable on mobile Safari and blocks
@@ -3248,8 +3264,57 @@ function flushPendingSaves(){
 // without pagehide ever running.
 window.addEventListener('pagehide', () => { saveLog('pagehide', {pendingMonthSave: !!saveTimer}); flushPendingSaves(); });
 document.addEventListener('visibilitychange', () => {
-  if(document.visibilityState === 'hidden'){ saveLog('hidden', {pendingMonthSave: !!saveTimer}); flushPendingSaves(); }
+  if(document.visibilityState === 'hidden'){ hiddenSince = Date.now(); saveLog('hidden', {pendingMonthSave: !!saveTimer}); flushPendingSaves(); }
+  else refreshFromServerOnReturn();
 });
+// bfcache restore (the usual way a backgrounded phone browser comes back) doesn't always fire
+// visibilitychange, but always fires this.
+window.addEventListener('pageshow', (e) => { if(e.persisted) refreshFromServerOnReturn(); });
+// loadEverything() runs exactly once, at init, and nothing else ever re-reads the database - so
+// a tab left open on the desktop showed whatever was true when it was opened, however long ago.
+// A change made on the phone was invisible there until a manual reload, and the first edit on
+// the stale tab wrote its whole month back over it (months/month_template are whole-row upserts).
+// Re-reading on the way back in is what makes two devices agree.
+// A re-render replaces the ledger's nodes, so it must not fire on a two-second alt-tab: the
+// other device cannot plausibly have changed anything, and the caret would be thrown out of
+// whatever was being typed. Long enough to be someone else's edit, short enough to catch
+// picking the phone up and putting it down.
+const REFRESH_AFTER_HIDDEN_MS = 15000;
+let appReady = false, refreshOnReturnBusy = false, hiddenSince = 0;
+async function refreshFromServerOnReturn(){
+  if(!appReady || refreshOnReturnBusy || !authUserId) return;
+  if(Date.now() - hiddenSince < REFRESH_AFTER_HIDDEN_MS) return;
+  // A modal is a decision half made - reloading the data underneath one would either answer it
+  // with different numbers or leave it pointing at a row that no longer exists.
+  if(document.querySelector('.modal-overlay.show')) return;
+  hiddenSince = Date.now();   // also throttles two visible events arriving without a hidden between them
+  refreshOnReturnBusy = true;
+  try{
+    // Flushed first, and awaited: the read below replaces monthData, monthTemplate and
+    // txAssignments wholesale, so anything still inside its 500ms debounce would be discarded
+    // rather than merged.
+    if(saveTimer){ clearTimeout(saveTimer); saveTimer = null; await saveCurrentMonth(); }
+    if(templateSaveTimer){
+      clearTimeout(templateSaveTimer); templateSaveTimer = null;
+      if(monthTemplate){ try{ await db.saveMonthTemplate(monthTemplate); templateDirty = false; }catch(e){} }
+    }
+    // user_settings.current_month is whichever month the OTHER device last looked at, so
+    // loadEverything() would otherwise drag this one there just for coming back to the tab.
+    const viewing = settings.currentMonth;
+    await loadEverything();
+    if(existingMonths.includes(viewing)) settings.currentMonth = viewing;
+    saveLog('refresh.return', {key: settings.currentMonth});
+    applyTheme();
+    refreshAllFeatureVisibility();
+    await switchToMonth(settings.currentMonth);
+    renderTemplateEditor();
+    renderTechRows(); renderGroceryRows(); renderMtgRows(); renderMonthlyCostRows();
+    const ge = document.getElementById('groceryEatOut'); if(ge) ge.value = grocery.eatOut || 0;
+    renderDashboard(); renderInsights();
+    if(upTransactions.length) renderUpTxList();
+  }catch(e){ console.warn('[budget] could not refresh from the server on return:', e); }
+  finally{ refreshOnReturnBusy = false; }
+}
 async function saveMonthIncomeEmoji(){ if(!monthData) return; try{ await db.saveMonthIncomeEmoji(settings.currentMonth, monthData.incomeEmoji); }catch(e){} }
 async function saveGoalTransferred(){ if(!monthData) return; try{ await db.saveMonthGoalTransferred(settings.currentMonth, monthData.goalTransferred); }catch(e){} }
 async function saveTemplateIncomeEmoji(){ if(!monthTemplate) return; try{ await db.saveTemplateIncomeEmoji(monthTemplate.incomeEmoji); }catch(e){} }
@@ -5914,10 +5979,11 @@ async function seedStarterDataIfNewAccount(currentMonthKey){
 }
 let templateSaveTimer = null;
 function scheduleTemplateSave(){
+  templateDirty = true;
   clearTimeout(templateSaveTimer);
   templateSaveTimer = setTimeout(async () => {
     templateSaveTimer = null;
-    try{ await db.saveMonthTemplate(monthTemplate); updateTemplateStatus(); }catch(e){}
+    try{ await db.saveMonthTemplate(monthTemplate); templateDirty = false; clearSaveStashIfClean(); updateTemplateStatus(); }catch(e){}
   }, 500);
 }
 // What the job's pay line SHOULD say, from the annual income and cadence - 0 when that can't be
@@ -12610,6 +12676,9 @@ document.getElementById('acctSaveBtn').addEventListener('click', async () => {
   // look hung. Awaited rather than fired, so the rest of init isn't racing the dialog.
   await offerLatePayRuleRefileOnce();
   await maybePromptPreviousMonthClose();
+  // Only now: a refresh-on-return firing while init is still loading, or behind one of the
+  // dialogs above, would reload underneath it.
+  appReady = true;
   setInterval(() => {
     if(!upToken) return;
     // Only the lightweight balance check runs automatically — refreshUpData() rebuilds
