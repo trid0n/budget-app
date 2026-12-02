@@ -498,7 +498,10 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 .month-close-edited{font-size:.74rem; color:var(--debit); background:var(--debit-bg); border-radius:999px; padding:2px 10px;}
 .month-close-box{max-width:560px; width:94%; display:flex; flex-direction:column; gap:10px; position:relative; max-height:calc(100vh - 48px); overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--rule) var(--paper-dim);}
 .mc-exit-btn{position:absolute; top:10px; right:10px;}
-.mc-figure{background:var(--paper-dim); border-radius:12px; padding:14px 16px; margin-top:4px;}
+/* The whole panel is centred, so a row's own contents are centred as a GROUP (justify-content)
+   rather than each cell being pinned to an edge of a full-width row. */
+#monthCloseTitle{text-align:center;}
+.mc-figure{background:var(--paper-dim); border-radius:12px; padding:14px 16px; margin-top:4px; text-align:center;}
 .mc-figure-amt{font-size:1.9rem; font-weight:800; color:var(--gold); font-variant-numeric:tabular-nums; line-height:1.1; margin-top:7px;}
 /* A negative figure means commitments exceed the balance, so it must not read as an amount to
    send anywhere - the label changes with it, and so does its pill. */
@@ -508,11 +511,13 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 .mc-terms{margin-top:11px; display:flex; flex-direction:column; gap:4px;}
 /* A bordered tile, not a bare --surface fill: in dark mode --surface sits two values off the
    figure block's own --paper-dim, so the pill would be invisible without its edge (item 64). */
-.mc-term{display:flex; align-items:center; gap:8px; font-size:.78rem; background:var(--surface); border:1px solid var(--rule); border-radius:9px; padding:6px 10px;}
-.mc-term-lbl{flex:1; min-width:0; color:var(--ink-soft);}
+.mc-term{display:flex; align-items:center; justify-content:center; gap:8px; font-size:.78rem; background:var(--surface); border:1px solid var(--rule); border-radius:9px; padding:6px 10px;}
+.mc-term-lbl{flex:0 1 auto; min-width:0; color:var(--ink-soft);}
 .mc-term-val{flex:none; font-variant-numeric:tabular-nums; font-weight:700;}
 .mc-term-val.neg{color:var(--debit);}
-.mc-sec-lbl{font-size:.72rem; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft); font-weight:700; margin-top:14px;}
+/* A heading, not the small-caps eyebrow it used to be: at .72rem uppercase it read as a label
+   belonging to the row under it rather than as the name of the section. */
+.mc-sec-lbl{text-align:center; font-size:1rem; color:var(--ink); font-weight:800; margin:22px 0 11px;}
 .mc-list{border:1px solid var(--rule); border-radius:10px; overflow:hidden;}
 /* The checks are separate tinted cards, not rows in one bordered box: the tint IS the verdict,
    so each one has to end somewhere for its colour to read as being about that check alone. */
@@ -530,19 +535,19 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 /* One line per destination. The second line is kept for the one caption that still exists - the
    goal's shortfall - which gets the full row width rather than a ~110px column beside the picker. */
 .mc-dest{padding:9px 12px; border-bottom:1px solid var(--rule); font-size:.8rem;}
-.mc-dest-top{display:flex; align-items:center; gap:8px;}
+.mc-dest-top{display:flex; align-items:center; justify-content:center; gap:8px;}
 .mc-dest:last-child{border-bottom:none;}
 /* Truncates rather than wrapping: a saver name is a label, so a second line of it buys nothing,
    and the row's own height is what the section is trying to keep down. */
-.mc-dest-name{flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-.mc-dest-why{display:flex; align-items:center; gap:6px; color:var(--ink-faint); font-size:.72rem; margin-top:3px;}
+.mc-dest-name{flex:0 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.mc-dest-why{display:flex; align-items:center; justify-content:center; gap:6px; color:var(--ink-faint); font-size:.72rem; margin-top:3px;}
 .mc-dest-amt{font-variant-numeric:tabular-nums; font-weight:700; flex:none;}
 .mc-dest-amt.done{color:var(--ink-faint); text-decoration:line-through;}
 /* Shrinks before the label does: the picker's own text is already clipped by the browser, where a
    clipped label costs the row the one thing that says which destination it is. */
 .mc-dest-pick{flex:0 1 130px; min-width:0; padding:3px 6px; font-size:.72rem; border:1px solid var(--rule); border-radius:7px; background:var(--paper-dim); color:var(--ink);}
 .tx-only-banner{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:var(--gold-bg); border:1px solid var(--gold); border-radius:10px; padding:8px 12px; margin-bottom:10px; font-size:.8rem; color:var(--gold); font-weight:700;}
-.mc-note{font-size:.74rem; color:var(--ink-faint); margin-top:10px; line-height:1.5;}
+.mc-note{text-align:center; font-size:.74rem; color:var(--ink-faint); margin-top:10px; line-height:1.5;}
 .mc-dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--debit); margin-left:7px; vertical-align:middle;}
 /* ---- income smoothing (Template tab) ---- */
 .smooth-card{background:var(--surface); border:1px solid var(--rule); border-radius:14px; padding:18px 20px 20px; margin-top:18px;}
@@ -595,8 +600,8 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 .tpl-levelled[data-tip]::before{left:auto; right:0; text-transform:none; letter-spacing:normal;}
 .smooth-empty{font-size:.8rem; color:var(--ink-soft); line-height:1.6; background:var(--paper-dim); border-radius:10px; padding:12px 14px;}
 .mc-rec{border:1px solid var(--rule); border-radius:10px; padding:10px 12px; font-size:.78rem; margin-top:8px;}
-.mc-rec-hdr{display:flex; justify-content:space-between; gap:10px; font-weight:700;}
-.mc-rec-line{color:var(--ink-soft); margin-top:3px;}
+.mc-rec-hdr{display:flex; justify-content:center; gap:10px; font-weight:700;}
+.mc-rec-line{text-align:center; color:var(--ink-soft); margin-top:3px;}
 .month-close-box .modal-actions{align-items:center; gap:12px;}
 .month-close-box .modal-actions .mini-btn{white-space:nowrap; flex:none;}
 .notes-box-hdr{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; position:relative;}
@@ -4041,7 +4046,7 @@ function renderMonthClosePanel(){
     </div>
     ${monthClosesAvailable ? '' : `<div class="mc-note" style="color:var(--debit);">The <code>month_closes</code> table does not exist yet, so this cannot be recorded. The figure and the checks above still work — run the SQL from <code>supabase/schema.sql</code> to turn the record on.</div>`}
     <div class="mc-note">Recorded closes cannot be edited — re-closing adds a new one.</div>
-    <div class="modal-actions" style="margin-top:6px; justify-content:flex-end;">
+    <div class="modal-actions" style="margin-top:6px; justify-content:center;">
       <button class="mini-btn gold" id="monthCloseCommitBtn"${monthClosesAvailable?'':' disabled'}>${warns ? `Record with ${warns} warning${warns===1?'':'s'}` : 'Record the close'}</button>
     </div>
     ${past.length ? `<div class="mc-sec-lbl">Record</div>${past.slice().reverse().map(r => monthCloseRecordHtml(r)).join('')}` : ''}

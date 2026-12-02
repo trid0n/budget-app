@@ -1796,3 +1796,14 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
       labels fit with room spare and the picker beside them names the saver anyway.
       **Generalise**: when three things plus a select will not fit a phone row, shorten the text
       rather than re-tuning the flex — the flex was never the thing that was wrong.
+    - **Everything on the panel is centred** (asked for right after): the title, the figure block,
+      the derivation terms, the destination rows, the notes, the Record button and the stored
+      record's lines. A row's contents are centred as a GROUP (`justify-content:center` with the
+      cells at `flex:0 1 auto`) rather than each cell pinned to an edge of a full-width row — the
+      side effect is that the amounts no longer line up in a column, which is inherent to centring
+      and was the explicit ask.
+      `#monthCloseTitle`, not `.tx-assign-hdr`: that class is shared with the assign-transaction
+      modal, which is not centred.
+    - **`.mc-sec-lbl` is a heading now**, centred, 1rem, `--ink`, weight 800, with `22px 0 11px` of
+      margin. At .72rem uppercase `--ink-soft` it read as a label belonging to the row beneath it
+      rather than as the name of a section.
