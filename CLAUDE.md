@@ -1768,15 +1768,22 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
       tick's job. Measured on the row's own ground in both themes — light rgb(234,240,254) behind
       rgb(59,111,224), dark rgb(30,42,70) behind rgb(111,147,232).
 
-83. **Close panel, third pass — tinted cards, no icons at all, and a one-line split.** Item 82's
-    presentation is superseded; the figures and checks beneath it are unchanged.
-    - **Each check is its own tinted card**, `--credit-bg` / `--debit-bg` with a same-hue border at
-      26–30%, text centred, and **no icons** — the ✓/! disc, the subject tile and the three
-      derivation-term icons are all gone, and `MC_IC` with them. The tint IS the verdict, which is
-      why `.mc-list.checks` drops the shared bordered container: as rows in one box, a green and a
-      red block run together and read as one striped surface rather than as two verdicts.
-      Detail chips went `--chip` → `--surface`: grey on a tint goes muddy, where a cut-out of the
-      panel's own ground stays clean in both themes.
+83. **Close panel, third pass — a one-line split, and the whole panel centred.** Item 82's checks
+    are unchanged; this is "Where it goes" plus alignment.
+    **A rejected experiment first, kept because the reasoning is worth having.** Asked to see the
+    checks with centred text, no icons and a green/red tinted card each, it was built, shown and
+    then reverted on request (`287d91e` → reverted in this commit; the before/after is in git if it
+    ever comes up again). What it looked like: each check its own `--credit-bg` / `--debit-bg` card
+    with a same-hue border, the ✓/! disc and subject tiles gone. Two things that were right about
+    it and would apply to any retry — tinted rows must be SEPARATE cards, because in one bordered
+    box a green and a red block run together and read as a striped surface rather than two
+    verdicts; and chips on a tint have to go `--chip` → `--surface`, since grey on a tint goes
+    muddy. Two things that were wrong: with five of seven checks green it reads as a wall of colour
+    where the exceptions used to stand out, and green already means "under budget" elsewhere in
+    this app. **The ask was to SEE it, not to ship it** — "let me see what it might look like"
+    bought a screenshot, and the follow-up asks ("get rid of the reminder text", "center everything
+    else") were about the same screen, not approval of the experiment under it. Build those into
+    the working tree, screenshot, and wait to be told.
     - **"Where it goes" lost its captions.** "Everyday spending until your next pay", "This
       month's goal" and "Everything else" were reminders of things the panel says elsewhere. The
       only one kept is the goal's shortfall — a bare $0.00 against a goal of $1,000 reads as a
@@ -1807,3 +1814,6 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     - **`.mc-sec-lbl` is a heading now**, centred, 1rem, `--ink`, weight 800, with `22px 0 11px` of
       margin. At .72rem uppercase `--ink-soft` it read as a label belonging to the row beneath it
       rather than as the name of a section.
+      The checks themselves are the one thing left-aligned, which is a consequence of the revert
+      above rather than a choice: their rows carry a tick on one edge and an icon tile on the other,
+      so there is nothing to centre.
