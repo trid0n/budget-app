@@ -1732,3 +1732,30 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     `isIncomeSourceTx` is false for every transaction, so no pay dates are known, the schedule is
     empty and runway, reserve and the late-pay rule all silently do nothing while the app looks
     perfectly healthy.
+
+82. **Close panel restyled, and the ordinary close stopped reading as a fault.**
+    - **Tick left, subject icon right.** The per-check icons from item 81 moved to a neutral
+      `.mc-check-tile` (26px rounded, `--chip` ground, `--ink-soft` stroke) on the far side of the
+      row, and the ✓/! disc is back on the left for every check. The reason is division of
+      labour: the tick carries the VERDICT, so a coloured subject icon sitting beside it competed
+      for that job and a row read as having two marks about the same thing.
+    - **Detail fragments are chips.** A check can now carry `bits: []` instead of prose `detail`
+      (`.mc-chips`/`.mc-chip`), which is what the runway and reserve lines wanted all along — they
+      were already ` · `-joined fragments pretending to be a sentence. "Budgeted above its
+      transactions" uses it for the item names, capped at 6 plus a `+N more` chip.
+    - **The figure block reads as a sum.** Its label is a pill (gold, or `--debit` when the figure
+      is negative), and each derivation term is its own bordered tile carrying the SAME icon as
+      the check that explains it, so the two halves of the panel are visibly one thing.
+      `.mc-term` is `--surface` **with a border**, not a bare fill: in dark mode `--surface`
+      (#181B22) sits two values off the figure block's `--paper-dim` (#1A1D24) and the tile would
+      otherwise be invisible — the item-64 trap, now avoided by design rather than discovered
+      again. Measured in dark: tile rgb(24,27,34) on rgb(26,29,36), edge rgb(42,46,56).
+    - **"<Month> is not the current period" is no longer a warning when it is the month just
+      gone.** The user closes on the 1st of the following month, every time, so the one case the
+      screen exists for was contributing to "Record with N warnings" and to the red dot. Keyed on
+      `settings.currentMonth === addMonths(todaysEffectiveMonthKey, -1)` → `ok` and reworded to
+      "Closing November 2026, the month just gone"; **any other** non-current month still warns,
+      because reaching back several months or closing one that hasn't finished is not routine.
+      Verified both branches off the same seed.
+    Verified at 1280 and 375 in both themes: no horizontal overflow, chips wrap, tiles hold the
+    right edge.
