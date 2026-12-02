@@ -1767,3 +1767,32 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
       colour: it says what the row is about, never whether the row is good or bad, which is the
       tick's job. Measured on the row's own ground in both themes — light rgb(234,240,254) behind
       rgb(59,111,224), dark rgb(30,42,70) behind rgb(111,147,232).
+
+83. **Close panel, third pass — tinted cards, no icons at all, and a one-line split.** Item 82's
+    presentation is superseded; the figures and checks beneath it are unchanged.
+    - **Each check is its own tinted card**, `--credit-bg` / `--debit-bg` with a same-hue border at
+      26–30%, text centred, and **no icons** — the ✓/! disc, the subject tile and the three
+      derivation-term icons are all gone, and `MC_IC` with them. The tint IS the verdict, which is
+      why `.mc-list.checks` drops the shared bordered container: as rows in one box, a green and a
+      red block run together and read as one striped surface rather than as two verdicts.
+      Detail chips went `--chip` → `--surface`: grey on a tint goes muddy, where a cut-out of the
+      panel's own ground stays clean in both themes.
+    - **"Where it goes" lost its captions.** "Everyday spending until your next pay", "This
+      month's goal" and "Everything else" were reminders of things the panel says elsewhere. The
+      only one kept is the goal's shortfall — a bare $0.00 against a goal of $1,000 reads as a
+      broken figure, and nothing else carries that fact, where "already transferred" has both the
+      struck-through figure and a check of its own.
+    - **`role` vs `name` on a destination.** With the captions gone, two rows each showed a saver
+      name, a picker and a figure with nothing saying which was the goal — and the saver name was
+      printed TWICE per row, once as the label and again inside its own picker. `role` ("Goal",
+      "Leftover") is what the panel shows; `name` stays the saver and is what the record keeps, so
+      the receipt still reads "Sent: House $1,000.00 · Misc $1,490.96". Verified against a stored
+      record, not assumed.
+    - **One line per row.** `.mc-dest-name` truncates rather than wrapping. **Why the labels are
+      two words, not sentences**: at 375 the row has ~313px for label + 130px picker + figure, so
+      "This month's goal" clipped to "This mont…" however the flex was tuned. Letting the picker
+      shrink first (`flex:0 1 130px; min-width:0` with the name on a content basis) recovered
+      ~30px and still wasn't enough — measured, `scrollWidth 108` into `clientWidth 78`. Short
+      labels fit with room spare and the picker beside them names the saver anyway.
+      **Generalise**: when three things plus a select will not fit a phone row, shorten the text
+      rather than re-tuning the flex — the flex was never the thing that was wrong.
