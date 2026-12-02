@@ -537,17 +537,28 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 /* One line per destination. The second line is kept for the one caption that still exists - the
    goal's shortfall - which gets the full row width rather than a ~110px column beside the picker. */
 .mc-dest{padding:9px 12px; border-bottom:1px solid var(--rule); font-size:.8rem;}
-.mc-dest-top{display:flex; align-items:center; justify-content:center; gap:8px;}
+/* FIXED tracks, centred as a block. Each row is its own grid, so a track sized from content or
+   from free space resolves per row and the pickers then start at a different x in each - which is
+   exactly what a centred flex row did. Only fixed widths line the columns up without putting every
+   row in one shared grid. The label is right-aligned into its track so it butts against the
+   picker; the labels themselves are deliberately not aligned with each other.
+   The widths are measured, not chosen: the panel is ~360px wide at EVERY size (the box is a
+   percentage of the pager, not of the window, so max-width:560px is never reached), leaving the
+   row 262px at 375 and 274px on a desktop pane. 52 fits "Leftover" at 50, 92 fits a five-figure
+   "$12,345.67" at 92, and the picker takes what is left. Overshoot it and .mc-list's
+   overflow:hidden silently cuts the end off the amount. */
+.mc-dest-top{display:grid; grid-template-columns:52px 104px 92px; gap:6px; align-items:center; justify-content:center;}
 .mc-dest:last-child{border-bottom:none;}
 /* Truncates rather than wrapping: a saver name is a label, so a second line of it buys nothing,
    and the row's own height is what the section is trying to keep down. */
-.mc-dest-name{flex:0 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.mc-dest-name{min-width:0; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+/* No picker, so the name takes that track too - 70px would otherwise clip "Stays in spending",
+   and its figure still has to sit in the same column as the savers'. */
+.mc-dest-top.no-pick .mc-dest-name{grid-column:1 / 3;}
 .mc-dest-why{display:flex; align-items:center; justify-content:center; gap:6px; color:var(--ink-faint); font-size:.72rem; margin-top:3px;}
-.mc-dest-amt{font-variant-numeric:tabular-nums; font-weight:700; flex:none;}
+.mc-dest-amt{font-variant-numeric:tabular-nums; font-weight:700; text-align:right;}
 .mc-dest-amt.done{color:var(--ink-faint); text-decoration:line-through;}
-/* Shrinks before the label does: the picker's own text is already clipped by the browser, where a
-   clipped label costs the row the one thing that says which destination it is. */
-.mc-dest-pick{flex:0 1 130px; min-width:0; padding:3px 6px; font-size:.72rem; border:1px solid var(--rule); border-radius:7px; background:var(--paper-dim); color:var(--ink);}
+.mc-dest-pick{width:100%; min-width:0; padding:3px 4px; font-size:.72rem; border:1px solid var(--rule); border-radius:7px; background:var(--paper-dim); color:var(--ink);}
 .tx-only-banner{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:var(--gold-bg); border:1px solid var(--gold); border-radius:10px; padding:8px 12px; margin-bottom:10px; font-size:.8rem; color:var(--gold); font-weight:700;}
 .mc-note{text-align:center; font-size:.74rem; color:var(--ink-faint); margin-top:10px; line-height:1.5;}
 .mc-dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--debit); margin-left:7px; vertical-align:middle;}
@@ -4047,7 +4058,7 @@ function renderMonthClosePanel(){
     <div class="mc-list">${checks.map((c, i) => `<div class="mc-check ${c.level}"><span class="mc-check-ic">${c.level==='ok'?'✓':'!'}</span><span class="mc-check-main">${escapeAttr(c.text)}${c.detail?`<span class="mc-check-detail">${escapeAttr(c.detail)}</span>`:''}${(c.bits||[]).length?`<span class="mc-chips">${c.bits.map(b => `<span class="mc-chip">${escapeAttr(b)}</span>`).join('')}</span>`:''}</span>${c.action === 'assign' ? `<button class="mini-btn mc-check-btn" data-mc-assign="${i}">Assign ${c.txs.length === 1 ? 'it' : 'them'}</button>` : ''}${c.icon ? `<span class="mc-check-tile">${c.icon}</span>` : ''}</div>`).join('')}</div>
     <div class="mc-sec-lbl">Where it goes</div>
     <div class="mc-list">
-      ${stays > 0 ? `<div class="mc-dest"><div class="mc-dest-top"><span class="mc-dest-name">Stays in spending</span><span class="mc-dest-amt">${money(stays)}</span></div></div>` : ''}
+      ${stays > 0 ? `<div class="mc-dest"><div class="mc-dest-top no-pick"><span class="mc-dest-name">Stays in spending</span><span class="mc-dest-amt">${money(stays)}</span></div></div>` : ''}
       ${dests.map(d => `<div class="mc-dest">
         <div class="mc-dest-top">
           <span class="mc-dest-name">${escapeAttr(d.role || d.name)}</span>

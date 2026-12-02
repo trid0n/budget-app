@@ -1817,3 +1817,22 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
       The checks themselves are the one thing left-aligned, which is a consequence of the revert
       above rather than a choice: their rows carry a tick on one edge and an icon tile on the other,
       so there is nothing to centre.
+    - **The destination columns line up** (reported from a screenshot: the two pickers started at a
+      different x and the amounts with them, because a centred flex row is only as wide as its own
+      contents and "Goal" is shorter than "Leftover"). `.mc-dest-top` is a grid of **fixed** tracks
+      — `52px 104px 92px`, gap 6 — centred as a block. Fixed is the point: each row is its own grid,
+      so an `auto`/`max-content` track or an `fr` sharing free space resolves per row and the
+      columns drift again; only fixed widths align them without putting every row in one shared
+      grid (or subgrid, whose track lines ignore the row's own padding). The label is right-aligned
+      into its track so it butts against the picker, and the labels are deliberately NOT aligned
+      with each other — that was the explicit ask.
+      `.no-pick` on the "Stays in spending" row spans its name across tracks 1–2, since 52px would
+      clip it and its figure still has to sit in the savers' column.
+      **The widths are measured, not chosen.** The panel is ~360px wide at EVERY size — the box is
+      a percentage of the pager, not of the window, so its `max-width:560px` is never reached —
+      leaving the row 262px at 375 and 274px on a desktop pane. Measured at the row's own font:
+      "Leftover" 50, "Stays in spending" 108, "$2,509.04" 82, "$12,345.67" 92. A first cut at
+      `70 126 84` overflowed 262 by 34px and `.mc-list`'s `overflow:hidden` **silently cut the end
+      off the amount** — the figure read "$2,509.0" with no other sign anything was wrong.
+      **Generalise**: a fixed-track grid inside an `overflow:hidden` box fails by truncating
+      content rather than by scrolling, so measure the container before picking the numbers.
