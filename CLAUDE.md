@@ -1759,3 +1759,11 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
       Verified both branches off the same seed.
     Verified at 1280 and 375 in both themes: no horizontal overflow, chips wrap, tiles hold the
     right edge.
+    - **The icons are blue, not grey** (asked for straight after). `.mc-check-tile` is
+      `--gold-bg`/`--gold` and `.mc-term-ic` is `--gold`, the same pair the figure label's pill
+      already uses, so the panel reads as one blue system rather than a grey chrome layer.
+      The detail chips stay `--chip`/`--ink-soft` — they are text, not icons, and colouring them
+      too would leave nothing quiet on the row. The subject icon is deliberately NOT a level
+      colour: it says what the row is about, never whether the row is good or bad, which is the
+      tick's job. Measured on the row's own ground in both themes — light rgb(234,240,254) behind
+      rgb(59,111,224), dark rgb(30,42,70) behind rgb(111,147,232).

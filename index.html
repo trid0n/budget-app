@@ -509,7 +509,7 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 /* A bordered tile, not a bare --surface fill: in dark mode --surface sits two values off the
    figure block's own --paper-dim, so the pill would be invisible without its edge (item 64). */
 .mc-term{display:flex; align-items:center; gap:8px; font-size:.78rem; background:var(--surface); border:1px solid var(--rule); border-radius:9px; padding:6px 10px;}
-.mc-term-ic{flex:none; display:flex; align-items:center; color:var(--ink-faint);}
+.mc-term-ic{flex:none; display:flex; align-items:center; color:var(--gold);}
 .mc-term-lbl{flex:1; min-width:0; color:var(--ink-soft);}
 .mc-term-val{flex:none; font-variant-numeric:tabular-nums; font-weight:700;}
 .mc-term-val.neg{color:var(--debit);}
@@ -522,8 +522,9 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 .mc-check.warn .mc-check-ic{background:var(--debit-bg); color:var(--debit);}
 .mc-check-main{flex:1; min-width:0;}
 /* The tick carries the verdict, so the subject icon must not compete with it for that job -
-   hence a neutral tile on the far side rather than a second coloured mark beside it. */
-.mc-check-tile{flex:none; width:26px; height:26px; border-radius:8px; background:var(--chip); color:var(--ink-soft); display:flex; align-items:center; justify-content:center;}
+   hence a tile on the far side rather than a second mark beside it, and --gold rather than a
+   level colour: it says what the row is about, never whether the row is good or bad. */
+.mc-check-tile{flex:none; width:26px; height:26px; border-radius:8px; background:var(--gold-bg); color:var(--gold); display:flex; align-items:center; justify-content:center;}
 .mc-check-detail{display:block; color:var(--ink-faint); font-size:.74rem; margin-top:2px;}
 .mc-chips{display:flex; flex-wrap:wrap; gap:4px; margin-top:5px;}
 .mc-chip{font-size:.7rem; color:var(--ink-soft); background:var(--chip); border-radius:999px; padding:2px 8px; white-space:nowrap;}
