@@ -620,7 +620,11 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 .tpl-levelled[data-tip]::before{left:auto; right:0; text-transform:none; letter-spacing:normal;}
 .smooth-empty{font-size:.8rem; color:var(--ink-soft); line-height:1.6; background:var(--paper-dim); border-radius:10px; padding:12px 14px;}
 .mc-rec{border:1px solid var(--rule); border-radius:10px; padding:10px 12px; font-size:.78rem; margin-top:8px;}
-.mc-rec-hdr{display:flex; justify-content:center; gap:10px; font-weight:700;}
+.mc-rec-hdr{display:flex; align-items:center; justify-content:center; gap:10px; font-weight:700;}
+/* Not in .del-cell, so it does not inherit that 24px icon-button rule - but the same lesson:
+   a destructive control has to look like one without wearing another control's clothes. */
+.mc-rec-del{flex:0 0 auto; width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; padding:0; border:1px solid var(--rule); border-radius:50%; background:none; color:var(--ink-faint); font-size:.72rem; line-height:1; cursor:pointer; transition:background .15s, color .15s, border-color .15s;}
+.mc-rec-del:hover{background:var(--debit); border-color:var(--debit); color:#fff;}
 .mc-rec-line{text-align:center; color:var(--ink-soft); margin-top:3px;}
 .month-close-box .modal-actions{align-items:center; gap:12px;}
 .month-close-box .modal-actions .mini-btn{white-space:nowrap; flex:none;}
@@ -2849,6 +2853,14 @@ const db = {
     }
     return out;
   },
+  // Deleting a close is allowed; EDITING one still isn't. Asked for directly, and the two are
+  // not the same promise: a record you can quietly alter answers nothing, because the figure it
+  // shows is no longer the figure that was acted on. Removing one takes the whole thing away in
+  // plain sight, and re-closing writes a fresh row with its own timestamp.
+  async deleteMonthClose(id){
+    const { error } = await sb.from('month_closes').delete().eq('id', id).eq('user_id', authUserId);
+    if(error) throw error;
+  },
   async saveMonthClose(rec){
     const { error } = await sb.from('month_closes').insert({
       id: rec.id, user_id: authUserId, month_key: rec.monthKey, closed_at: rec.closedAt,
@@ -3682,6 +3694,12 @@ function leftOverParts(){
     : typeof lastKnownUpBalance === 'number' ? lastKnownUpBalance
     : null;
   const goal = Number(monthData.goal)||0;
+  // Every other term here is what is still OUTSTANDING - income not yet received, costs not yet
+  // charged. The goal was the one exception: subtracted whether or not it had already been
+  // moved. So a finished month with everything crossed off and the goal ticked as sent came out
+  // at exactly -goal, i.e. red and "over budget", for money that had already gone where it was
+  // meant to go. Exactly the double-count sweepDestinations had to drop (item 76).
+  const goalOutstanding = monthData.goalTransferred === true ? 0 : goal;
   // The live/manual balance is a snapshot of right now, so it only belongs to the month still
   // being worked on - see balanceCountsFor(), which is the current period plus any finished
   // month still waiting to be closed. Browsing a month that is genuinely done still shows the
@@ -3690,8 +3708,9 @@ function leftOverParts(){
   const applyBalanceToTotal = effectiveBalance != null && balanceCountsFor(settings.currentMonth);
   const rawProjected = applyBalanceToTotal ? (effectiveBalance + t.unreceivedIncome - t.remaining) : (t.unreceivedIncome - t.remaining);
   return {
-    totals: t, goal, effectiveBalance, usingManual, usingRememberedUp, applyBalanceToTotal,
-    inHand: rawProjected - goal,
+    totals: t, goal, goalSent: monthData.goalTransferred === true && goal > 0,
+    effectiveBalance, usingManual, usingRememberedUp, applyBalanceToTotal,
+    inHand: rawProjected - goalOutstanding,
     balanceSource: effectiveBalance == null ? 'none' : (usingManual ? 'manual' : (usingRememberedUp ? 'remembered' : 'live'))
   };
 }
@@ -3701,7 +3720,7 @@ function updateSummary(){
   const t = parts.totals;
   document.getElementById('miniIncome').textContent = money(t.unreceivedIncome);
   document.getElementById('miniCost').textContent = money(t.remaining);
-  const { usingManual, usingRememberedUp, effectiveBalance, goal, applyBalanceToTotal, inHand } = parts;
+  const { usingManual, usingRememberedUp, effectiveBalance, goal, goalSent, applyBalanceToTotal, inHand } = parts;
   // While a month is still being worked on, the headline answers the question that actually gets
   // acted on: what ends up in the misc saver once it is closed. It rides on applyBalanceToTotal
   // so it follows the same rule as the balance itself - a month already closed, or one you are
@@ -3741,6 +3760,13 @@ function updateSummary(){
     else if(headline < 0.5){ card.classList.add('zero'); lbl.textContent = `Nothing spare for ${saver}`; }
     else lbl.textContent = `Heading for ${saver} at month end`;
   }
+  // A goal that has been ticked as sent is done, so the card stays green rather than falling to
+  // the grey break-even state the moment the month empties out. Green here means the goal was
+  // met, not that there is money spare - which is why it says so in words. Genuinely over
+  // (below -0.5) still goes red: a met goal doesn't make an overspent month fine.
+  // The amount is deliberately not repeated here - the goal row sits directly beneath with
+  // "Goal: $1,000" on it, and the card is 230px wide, so spelling it out again costs a line.
+  else if(goalSent && inHand > -0.5){ lbl.textContent = inHand > 0.5 ? 'Left over \u2014 goal already sent' : 'Goal sent \u2014 nothing left over'; }
   else if(Math.abs(inHand) < 0.5){ card.classList.add('zero'); lbl.textContent = applyBalanceToTotal ? 'Projected to break even (after your goal)' : 'Spent exactly what you\u2019ve earned, after your goal'; }
   else if(inHand < 0){ card.classList.add('over'); lbl.textContent = applyBalanceToTotal ? 'Projected to go over, after your goal' : 'Over budget once your goal is set aside'; }
   else { lbl.textContent = goal > 0 ? 'Left over after your goal' : 'Left over right now'; }
@@ -4247,7 +4273,7 @@ function renderMonthClosePanel(){
       <div class="mc-err-detail">${escapeAttr(monthCloseError.code)} · ${escapeAttr(monthCloseError.detail)}</div>
       ${monthCloseError.sql ? `<pre class="mc-err-sql">${escapeAttr(monthCloseError.sql)}</pre><div class="mc-err-detail">Recording a close stays dead until that runs in the Supabase SQL Editor. Everything else on this screen still works.</div>` : ''}
     </div>` : ''}
-    <div class="mc-note">Recorded closes cannot be edited — re-closing adds a new one.</div>
+    <div class="mc-note">Recorded closes cannot be edited — re-closing adds another, and ✕ removes one.</div>
     <div class="modal-actions" style="margin-top:6px; justify-content:center;">
       <button class="mini-btn gold" id="monthCloseCommitBtn"${monthClosesAvailable?'':' disabled'}>${warns ? `Record with ${warns} warning${warns===1?'':'s'}` : 'Record the close'}</button>
     </div>
@@ -4263,7 +4289,7 @@ function monthCloseRecordHtml(r){
   const nowFig = edited ? closeFigureNow(r) : 0;
   const moved = edited && Math.abs(nowFig - (Number(r.amount)||0)) > 0.005;
   return `<div class="mc-rec">
-    <div class="mc-rec-hdr"><span>${escapeAttr(when)}</span><span>${money(r.amount)}</span></div>
+    <div class="mc-rec-hdr"><span>${escapeAttr(when)}</span><span>${money(r.amount)}</span><button class="mc-rec-del" data-mc-del="${escapeAttr(r.id)}" title="Delete this record">✕</button></div>
     <div class="mc-rec-line">Balance ${b.balance == null ? '—' : money(b.balance)}${b.balanceSource?` (${escapeAttr(b.balanceSource)})`:''} · income due ${money(b.incomeStillToCome)} · uncrossed ${money(b.uncrossed)} · goal ${money(b.goal)}${b.goalAlreadyTransferred ? ' (already transferred)' : ''}${Number(b.laterCredits) > 0 ? ` · held for a later period ${money(b.laterCredits)}` : ''}${Number(b.runway) > 0 ? ` · runway to next pay ${money(b.runway)} (${b.runwayDays} day${Number(b.runwayDays)===1?'':'s'} + ${money(b.runwayCushion)} spare)` : ''}</div>
     ${(r.destinations||[]).length ? `<div class="mc-rec-line">Sent: ${(r.destinations||[]).filter(d => d.amount > 0).map(d => `${escapeAttr(d.name)} ${money(d.amount)}`).join(' · ') || 'nothing'}</div>` : (transfers > 0 ? `<div class="mc-rec-line">Template transfers ${money(transfers)}</div>` : '')}
     ${warns ? `<div class="mc-rec-line">Closed with: ${warns}</div>` : ''}
@@ -4325,6 +4351,31 @@ async function commitMonthClose(){
   renderMonthClosePanel();
   renderMonthCloseBar();
 }
+// Confirmed, and the confirmation names the figure and the date rather than asking about "this
+// record": with several closes on one month they are told apart by exactly those two things.
+// Removed from monthCloses only after the delete lands, the mirror of commitMonthClose pushing
+// only after the insert lands - the panel never shows a state the database doesn't have.
+async function deleteMonthCloseRecord(id){
+  const rec = monthCloses.find(c => c.id === id);
+  if(!rec) return;
+  const when = new Date(rec.closedAt).toLocaleString('en-AU', {day:'numeric', month:'short', hour:'numeric', minute:'2-digit'});
+  if(!await customConfirm(`Delete the ${money(rec.amount)} close recorded ${when}? This cannot be undone — nothing else about ${monthLabel(rec.monthKey)} changes.`)) return;
+  toast('Deleting…', {loading: true});
+  try{
+    await writeWithSession(() => db.deleteMonthClose(id));
+  }catch(e){
+    dismissToast();
+    const info = describeDbError(e, 'month_closes');
+    toast(`Not deleted — ${info.short}.`, {error: true});
+    console.warn('[budget] month close delete failed', info.code, info.detail, e);
+    return;
+  }
+  monthCloses = monthCloses.filter(c => c.id !== id);
+  dismissToast();
+  toast('Close record deleted');
+  renderMonthClosePanel();
+  renderMonthCloseBar();
+}
 // Delegated at document level: #monthCloseBar's button is replaced on every render, and the
 // panel's rows are rebuilt whenever a figure changes.
 document.addEventListener('click', e => {
@@ -4332,6 +4383,8 @@ document.addEventListener('click', e => {
   if(e.target.closest('#monthCloseCommitBtn')){ commitMonthClose(); return; }
   // Delegated: the smoothing card replaces its body on every render.
   if(e.target.closest('#smoothMatchBtn')){ matchTemplatePayLine(); return; }
+  const delBtn = e.target.closest('[data-mc-del]');
+  if(delBtn){ deleteMonthCloseRecord(delBtn.getAttribute('data-mc-del')); return; }
   const assignBtn = e.target.closest('[data-mc-assign]');
   if(assignBtn){
     const check = monthCloseChecks()[Number(assignBtn.getAttribute('data-mc-assign'))];

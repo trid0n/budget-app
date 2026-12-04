@@ -1979,3 +1979,33 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     **Generalise**: a diagnosis that survives the evidence against it is worse than no diagnosis.
     The code already knew the session was fine — it had just refreshed it — and still said
     otherwise, because the error code was being read without the context of what had been tried.
+
+88. **Closes can be deleted (not edited), and a sent goal keeps the card green.** Both asked for
+    directly, once closes started recording.
+    (a) **`db.deleteMonthClose(id)` + a ✕ on each record.** This relaxes item 56's append-only
+    rule deliberately, and only half of it: there is still no `updateMonthClose`, because the two
+    are not the same promise. A record you can quietly ALTER answers nothing — the figure it shows
+    is no longer the figure that was acted on. Removing one takes the whole thing away in plain
+    sight, and re-closing writes a fresh row with its own timestamp. Re-closing to add a second
+    record is unchanged and still wanted.
+    Confirmed with the figure AND the time in the question, since several closes on one month are
+    told apart by exactly those two. Removed from `monthCloses` only after the delete lands, the
+    mirror of `commitMonthClose` pushing only after the insert does, and through
+    `writeWithSession` like every other write (item 86).
+    **Deleting the only record un-closes the month**, and that cascade is correct, not a surprise:
+    `awaitingClose`/`balanceCountsFor` (item 79) key on whether a record exists, so the bar goes
+    back to "Closing totals" and the balance starts counting again. Verified end to end.
+    (b) **`inHand` stopped subtracting a goal already marked as sent.** Every other term in
+    `leftOverParts` is what is still OUTSTANDING — income not yet received, costs not yet charged
+    — and the goal was the one exception, subtracted whatever its state. So a finished month with
+    everything crossed off and the goal ticked came out at exactly `-goal`: **red, "over budget",
+    for money that had already gone where it was meant to go.** Precisely the double-count
+    `sweepDestinations` had to drop in item 76, in the other figure that reads the goal.
+    Measured on a closed November: ticked → `$0.00` green, unticked → `-$1,000.00` red. The
+    untick is what makes that a proof rather than a coincidence — the green comes from the tick,
+    not from having stopped counting the goal at all.
+    A fourth card state was NOT added: a sent goal simply skips the grey `zero` branch, so the
+    card stays green and says `Goal sent — nothing left over`. Green here means the goal was met,
+    not that money is spare, hence saying so in words. Genuinely over still goes red — a met goal
+    does not make an overspent month fine. The label does not repeat the amount: the goal row
+    sits ~20px beneath it carrying `Goal: $1,000`, and the card is 230px wide.
