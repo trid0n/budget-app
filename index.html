@@ -2462,9 +2462,17 @@ async function writeWithSession(run){
   try{ return await run(); }
   catch(e){
     if(!isAuthError(e)) throw e;
-    if(await ensureFreshSession()) return await run();
-    noteAuthLost();
-    throw e;
+    if(!(await ensureFreshSession())){ noteAuthLost(); throw e; }
+    try{ return await run(); }
+    catch(e2){
+      // Refused a second time on a session that has just refreshed cleanly. That is NOT the
+      // sign-in - saying so sends you off to fix the one thing demonstrably working - it is the
+      // table's own row-level policy refusing the row. RLS enabled with no policy reads exactly
+      // like this: selects return no rows rather than erroring, so the app loads normally and
+      // only the insert is refused. See describeDbError's afterRefresh branch.
+      if(isAuthError(e2)) e2.afterRefresh = true;
+      throw e2;
+    }
   }
 }
 // A dead session cannot be saved by retrying, so say so once and put the sign-in box back up.
@@ -2530,6 +2538,21 @@ function describeDbError(err, table){
   if(code === '42P01' || code === 'PGRST205') return {short: `the ${table} table does not exist yet`, detail, code, sql: `-- run the create table block for public.${table} from supabase/schema.sql`};
   // An expired session falls back to the anon key, which every table's owner policy rejects - so
   // the app keeps working off state loaded at startup while every write silently fails.
+  // A 42501 that survived a successful session refresh is the table's policy, not the sign-in.
+  // The owner policy is created by a `do $$ … $$` loop over a list of table names in schema.sql,
+  // separate from the create table blocks - so a table added or re-run on its own gets RLS
+  // enabled and no policy, which denies everything including its owner. Nothing shows until a
+  // write: an unpolicied select returns no rows rather than an error.
+  if(err && err.afterRefresh) return {
+    short: `${table} has no row-level security policy, so it is refusing even your own rows`,
+    detail, code: code || String(status),
+    sql: `-- check first (compare against a table that works, e.g. months):\n`
+       + `select tablename, policyname, cmd from pg_policies where schemaname = 'public' order by tablename;\n\n`
+       + `-- repair - the same owner policy every other table has:\n`
+       + `alter table public.${table} enable row level security;\n`
+       + `drop policy if exists ${table}_owner on public.${table};\n`
+       + `create policy ${table}_owner on public.${table} for all using (auth.uid() = user_id) with check (auth.uid() = user_id);`
+  };
   // "sign in again", not "reload and sign in": by the time this is read, noteAuthLost has
   // usually put the sign-in box up already, and signing in there reloads by itself.
   if(code === '42501' || status === 401 || status === 403) return {short: 'your sign-in is no longer valid (sign in again to carry on)', detail, code: code || String(status)};

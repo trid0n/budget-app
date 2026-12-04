@@ -1950,3 +1950,32 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     refresh token (specific toast + panel line + sign-in box, nothing recorded, one listener
     however many times it fails), refused-once, non-auth error, and a healthy close. The error
     toast is readable over the sign-in box in both themes (z 1100 over the overlay's 1000).
+
+87. **It was never the sign-in — `month_closes` has RLS on and no policy.** Item 86 shipped with a
+    message that was wrong, and the user rightly rejected it: "of course I'm signed in, I can see
+    all my data". Two separate things were wrong with that reply.
+    Seeing your data proves nothing on its own — `loadEverything()` runs once at init (item 80), so
+    the whole screen is memory. **But the screenshot settles it anyway, and this is the useful
+    part**: the sign-in box was NOT up, and `writeWithSession` only reaches `noteAuthLost()` when
+    `ensureFreshSession()` has FAILED. So the session refreshed cleanly and the insert was refused
+    `42501` regardless. The session was fine. The row is being refused.
+    **A signed-in owner refused by `42501` on one table, while every other table writes normally,
+    is RLS enabled with no policy on that table.** Deny-all applies to the owner too. Nothing shows
+    until a write, because an unpolicied SELECT returns no rows rather than an error — which is
+    also why `loadMonthCloses()` succeeds and `monthClosesAvailable` is true. `month_closes` has
+    never recorded a row (closes start at 2026-11, item 60), so this has been broken since the
+    table was made. The cause fits the two SQL Editor traps already recorded under "Schema
+    migrations": the owner policies come from a single `do $$ … $$` loop SEPARATE from the create
+    table blocks, and this table's first migration silently rolled back and was re-run on its own.
+    **The item-85 probe cannot see this, and the note there saying the owner policy "is on and
+    correct" was overclaiming.** An anonymous SELECT returns `200 []` and an anonymous POST returns
+    `42501` whether the policy exists or does not exist at all — identical answers, so the control
+    tables prove only that RLS is ENABLED. **Nothing reachable without a logged-in session can tell
+    the two apart**; `pg_policies` in the SQL Editor is the only check, and
+    `supabase/repair-month-closes-policy.sql` holds it in separately runnable blocks.
+    So `writeWithSession` now tags a second refusal (`e2.afterRefresh`) and `describeDbError` has a
+    branch for it that names the policy and hands over the `create policy` SQL. The plain
+    "sign in again" message is kept for the case it is actually true: a refresh that failed.
+    **Generalise**: a diagnosis that survives the evidence against it is worse than no diagnosis.
+    The code already knew the session was fine — it had just refreshed it — and still said
+    otherwise, because the error code was being read without the context of what had been tried.
