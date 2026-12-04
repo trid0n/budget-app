@@ -2391,6 +2391,9 @@ document.getElementById('authForm').addEventListener('submit', async (e) => {
 });
 
 async function performLogout(){
+  // Or signOut's own SIGNED_OUT reads as the session dying under us, and the sign-in box goes
+  // back up for the half-second before the reload.
+  loggingOut = true;
   try{ await sb.auth.signOut(); }catch(e){}
   location.reload();
 }
@@ -2413,6 +2416,68 @@ function waitForAuth(){
         if(session){ captureAuthUser(session); sub.subscription.unsubscribe(); hideAuthOverlay(); resolve(session); }
       });
     });
+  });
+}
+/* ---- keeping the session alive across a write -------------------------------------------
+   waitForAuth runs once, at init, and unsubscribes the moment it resolves - so nothing after
+   that point ever notices the session dying. supabase-js does refresh on a timer and on tab
+   focus, but a laptop that slept through the window, or a refresh that failed while nobody was
+   looking, leaves a stale token. The write then goes out under the publishable key, is refused
+   42501 as an anonymous request, and because nothing re-reads after init (see the two-device
+   audit, item 80) the app carries on looking perfectly healthy. That is the shape the failed
+   November close fits.
+   Checked before a deliberate write rather than on a timer: getSession() is a local read unless
+   the token is actually near expiry, so the ordinary case costs no round trip. */
+const SESSION_MARGIN_MS = 60000;
+let authLost = false;
+let loggingOut = false;
+function isAuthError(err){
+  const code = (err && err.code) || '';
+  const status = Number(err && (err.status || err.statusCode)) || 0;
+  return code === '42501' || code === 'PGRST301' || status === 401 || status === 403;
+}
+async function ensureFreshSession(){
+  try{
+    const { data, error } = await sb.auth.getSession();
+    if(error) throw error;
+    const session = data && data.session;
+    const expiresAt = session && session.expires_at ? session.expires_at * 1000 : 0;
+    if(session && expiresAt - Date.now() > SESSION_MARGIN_MS) return true;
+    const r = await sb.auth.refreshSession();
+    if(r.error || !r.data || !r.data.session) throw (r.error || new Error('no session after refresh'));
+    captureAuthUser(r.data.session);
+    return true;
+  }catch(e){
+    console.warn('[budget] session refresh failed', e);
+    return false;
+  }
+}
+// A write refused on auth is retried ONCE behind a refresh, and only then read as being signed
+// out. Without that retry a merely stale token - the common case, and a recoverable one - puts
+// the sign-in box up over a session that was perfectly fine; caught in testing, where a month
+// save raised it a second before the very next write refreshed and succeeded.
+// Retrying is safe precisely because an auth refusal means nothing was written. A network
+// failure is not an auth error and is deliberately not retried here.
+async function writeWithSession(run){
+  try{ return await run(); }
+  catch(e){
+    if(!isAuthError(e)) throw e;
+    if(await ensureFreshSession()) return await run();
+    noteAuthLost();
+    throw e;
+  }
+}
+// A dead session cannot be saved by retrying, so say so once and put the sign-in box back up.
+// The reload is what makes signing in here lead anywhere: hideAuthOverlay is only ever called
+// from waitForAuth, which has long since unsubscribed. Pending work survives it - pagehide
+// stashes month, template and assignments, and the replay matches on userId (item 30/80).
+function noteAuthLost(){
+  if(authLost || loggingOut) return;
+  authLost = true;
+  toast('You have been signed out — sign in again, or nothing more will save.', {error: true});
+  showAuthOverlay();
+  const { data: sub } = sb.auth.onAuthStateChange((event, session) => {
+    if(session){ sub.subscription.unsubscribe(); location.reload(); }
   });
 }
 
@@ -2465,7 +2530,9 @@ function describeDbError(err, table){
   if(code === '42P01' || code === 'PGRST205') return {short: `the ${table} table does not exist yet`, detail, code, sql: `-- run the create table block for public.${table} from supabase/schema.sql`};
   // An expired session falls back to the anon key, which every table's owner policy rejects - so
   // the app keeps working off state loaded at startup while every write silently fails.
-  if(code === '42501' || status === 401 || status === 403) return {short: 'your sign-in is no longer valid (reload the page and sign in again)', detail, code: code || String(status)};
+  // "sign in again", not "reload and sign in": by the time this is read, noteAuthLost has
+  // usually put the sign-in box up already, and signing in there reloads by itself.
+  if(code === '42501' || status === 401 || status === 403) return {short: 'your sign-in is no longer valid (sign in again to carry on)', detail, code: code || String(status)};
   if(code === '23502') return {short: `"${(msg.match(/column "([^"]+)"/) || [])[1] || 'a required field'}" came out empty`, detail, code};
   if(code === '23505') return {short: 'a record with that id already exists', detail, code};
   if(/fetch|network|offline/i.test(msg) && !code) return {short: 'could not reach the database — check your connection', detail, code: 'network'};
@@ -3287,7 +3354,10 @@ async function saveCurrentMonth(){
   const key = settings.currentMonth;
   saveLog('month.save.start', {key, items: monthData.categories.reduce((s,c)=>s+c.items.length,0)});
   try{
-    await db.saveMonth(settings.currentMonth, monthData);
+    // `key`, not settings.currentMonth re-read here: writeWithSession can await a refresh
+    // between the attempt and the retry, and item 32 is what happens when a write's target is
+    // read from mutable global state at fire time instead of captured when it was scheduled.
+    await writeWithSession(() => db.saveMonth(key, monthData));
     saveLog('month.save.ok', {key, keyAtFinish: settings.currentMonth});
     if(!existingMonths.includes(settings.currentMonth)){ existingMonths.push(settings.currentMonth); existingMonths.sort(); }
     monthDirty = false;
@@ -4214,7 +4284,7 @@ async function commitMonthClose(){
   };
   toast('Recording the close…', {loading: true});
   try{
-    await db.saveMonthClose(rec);
+    await writeWithSession(() => db.saveMonthClose(rec));
   }catch(e){
     dismissToast();
     monthCloseError = describeDbError(e, 'month_closes');

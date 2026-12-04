@@ -1914,3 +1914,39 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     Verified in the harness (fake db with real latency, rejecting the insert with PostgREST-shaped
     errors) across PGRST204 / 42501 / 42P01 / 23502 / network / unknown, in both themes at 1280 and
     375, plus a successful retry clearing the panel error and recording the close.
+
+86. **Nothing noticed the session dying, and now a write refreshes it.** The follow-up to 85's
+    leading theory. `waitForAuth()` runs once at init and **unsubscribes its listener the moment
+    it resolves**, so after that point the app has no auth listener at all: `authUserId` stays
+    set, the sign-in box never comes back, and because nothing re-reads after init (item 80) a
+    dead session looks exactly like a healthy one while every write is refused `42501`.
+    `writeWithSession(run)` is the whole mechanism: run the write, and **only if it is refused on
+    auth**, refresh the session once and run it again; if the refresh fails too, `noteAuthLost()`.
+    Used by `commitMonthClose` and `saveCurrentMonth`.
+    **The retry has to come first, before declaring anything.** The first version refreshed
+    *before* each write and had `saveCurrentMonth` call `noteAuthLost()` straight from its catch.
+    Testing killed it: a month save put the sign-in box up over a session that was fine — the very
+    next write refreshed it and succeeded a second later. A stale token is the common case and a
+    recoverable one, so being signed out is what is left when a refresh has actually failed, not
+    what you say on a 42501.
+    Retrying is safe **because** an auth refusal means nothing was written — which matters most
+    for the close, whose insert is append-only and would otherwise risk two records of one close.
+    Verified: refused once then fine → 2 attempts, exactly 1 record. A non-auth error (PGRST204)
+    is not retried at all.
+    `ensureFreshSession()` returns early when `expires_at` is more than `SESSION_MARGIN_MS` (60s)
+    away, so it costs one local read; and since `writeWithSession` only reaches it after a
+    refusal, **a healthy close makes zero extra auth calls** — measured, not assumed.
+    `noteAuthLost()` fires once (`authLost`), says so in an error toast and calls
+    `showAuthOverlay()`. **The reload listener it registers is not optional**: `hideAuthOverlay`
+    is only ever called from `waitForAuth`, which unsubscribed long ago, so without it signing in
+    at that box leaves the box up forever. Pending work survives the reload — pagehide stashes
+    month, template and assignments, and the replay matches on userId (items 30/80).
+    `loggingOut` guards `performLogout`, or signOut's own `SIGNED_OUT` reads as the session dying
+    and flashes the sign-in box before the reload it was already doing.
+    `saveCurrentMonth` now passes the **captured** `key` rather than re-reading
+    `settings.currentMonth` — the retry adds an await between attempt and write, which is exactly
+    the shape item 32 is about.
+    Verified across: already-expired-but-refreshable (recovers, 1 refresh, no false alarm), dead
+    refresh token (specific toast + panel line + sign-in box, nothing recorded, one listener
+    however many times it fails), refused-once, non-auth error, and a healthy close. The error
+    toast is readable over the sign-in box in both themes (z 1100 over the overlay's 1000).
