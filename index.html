@@ -561,6 +561,13 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 .mc-dest-pick{width:100%; min-width:0; padding:3px 4px; font-size:.72rem; border:1px solid var(--rule); border-radius:7px; background:var(--paper-dim); color:var(--ink);}
 .tx-only-banner{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:var(--gold-bg); border:1px solid var(--gold); border-radius:10px; padding:8px 12px; margin-bottom:10px; font-size:.8rem; color:var(--gold); font-weight:700;}
 .mc-note{text-align:center; font-size:.74rem; color:var(--ink-faint); margin-top:10px; line-height:1.5;}
+/* The toast is gone in eleven seconds; this is the copy you read while typing the SQL into
+   another tab. --debit-bg carries its own --debit border for the item-82 reason - a bare tint is
+   only a value or two off the panel's ground in dark mode. */
+.mc-err{margin-top:14px; padding:12px 14px; border:1px solid var(--debit); border-radius:11px; background:var(--debit-bg); text-align:left;}
+.mc-err-hd{font-size:.82rem; font-weight:800; color:var(--debit); line-height:1.4;}
+.mc-err-detail{font-size:.72rem; color:var(--ink-soft); margin-top:6px; line-height:1.5; word-break:break-word;}
+.mc-err-sql{margin:8px 0 0; padding:9px 10px; border-radius:8px; background:var(--surface); border:1px solid var(--rule); font-family:ui-monospace, Menlo, Consolas, monospace; font-size:.7rem; color:var(--ink); white-space:pre-wrap; word-break:break-word; user-select:all;}
 .mc-dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--debit); margin-left:7px; vertical-align:middle;}
 /* ---- income smoothing (Template tab) ---- */
 .smooth-card{background:var(--surface); border:1px solid var(--rule); border-radius:14px; padding:18px 20px 20px; margin-top:18px;}
@@ -1282,7 +1289,18 @@ select.mini-select{font-family:'Inter',sans-serif; font-size:.78rem; border:1px 
 /* Rounded, shadowed and width-capped rather than the flat full-bleed rectangle this was - it
    read as a browser chrome element rather than part of the app. --ink/--paper invert with the
    theme, so it stays the opposite of the page in both. */
-.toast{position:fixed; bottom:22px; left:50%; transform:translateX(-50%) translateY(14px); min-width:180px; max-width:min(420px, calc(100vw - 32px)); background:var(--ink); color:var(--paper); padding:12px 18px; border-radius:13px; font-size:.82rem; font-weight:600; line-height:1.35; opacity:0; pointer-events:none; transition:opacity .22s cubic-bezier(.4,0,.2,1), transform .22s cubic-bezier(.4,0,.2,1); z-index:100; box-shadow:0 12px 32px rgba(0,0,0,.3), 0 2px 6px rgba(0,0,0,.18);}
+.toast{position:fixed; bottom:22px; left:50%; transform:translateX(-50%) translateY(14px); min-width:180px; max-width:min(420px, calc(100vw - 32px)); background:var(--ink); color:var(--paper); padding:12px 18px; border-radius:13px; font-size:.82rem; font-weight:600; line-height:1.35; opacity:0; pointer-events:none; transition:opacity .22s cubic-bezier(.4,0,.2,1), transform .22s cubic-bezier(.4,0,.2,1); z-index:1100; box-shadow:0 12px 32px rgba(0,0,0,.3), 0 2px 6px rgba(0,0,0,.18);}
+/* Above .modal-overlay (200) and .auth-overlay (1000), below #appSplash (9999). At 100 a toast
+   fired from inside a modal rendered BEHIND it, dimmed by the overlay's own scrim - which is
+   how "could not record the close" read as incidental grey chrome at the foot of the screen.
+   --paper for the error ink rather than a fixed #fff: --debit is a dark red in light mode and a
+   light pink in dark, so one fixed colour is unreadable in one of them and --paper inverts the
+   right way. pointer-events back on so it can be tapped away without waiting out the timeout.
+   An explicit width, not max-width: .toast is left:50% with no right, so its shrink-to-fit
+   containing block is only half the viewport - at 375 a long message wrapped into a 188px
+   column down the right-hand side. Harmless for the short ones, not for a sentence to act on. */
+.toast.err{background:var(--debit); color:var(--paper); font-size:.86rem; padding:14px 20px; width:min(460px, calc(100vw - 24px)); pointer-events:auto; cursor:pointer; box-shadow:0 16px 40px rgba(0,0,0,.45), 0 2px 8px rgba(0,0,0,.25);}
+.toast.err #toastMsg::before{content:'\26A0\FE0E'; margin-right:8px; font-size:1rem;}
 /* Indeterminate, because a re-file's cost is a network round trip of unknown length - a
    percentage bar would have to invent its own progress. Shown only while work is in flight. */
 .toast-bar{display:none; height:3px; margin-top:10px; border-radius:999px; background:rgba(128,128,128,.28); overflow:hidden;}
@@ -2414,6 +2432,45 @@ async function insertDroppingUnknownColumns(table, rows){
   }
   throw new Error(`${table} save failed after dropping unknown columns`);
 }
+// Every column month_closes declares, with its type, so a rejected insert can hand over SQL that
+// actually runs rather than a shrug. Kept beside the one write that needs it; the generic
+// "run the migration" advice is useless when you are standing at the SQL Editor.
+const MONTH_CLOSE_COL_SQL = {
+  id: 'text', user_id: 'uuid', month_key: 'text', closed_at: 'timestamptz not null default now()',
+  amount: 'numeric not null default 0', breakdown: "jsonb not null default '{}'::jsonb",
+  totals: "jsonb not null default '{}'::jsonb", snapshot: "jsonb not null default '{}'::jsonb",
+  warnings: "jsonb not null default '[]'::jsonb", splits: "jsonb not null default '[]'::jsonb",
+  note: "text not null default ''"
+};
+// A write that fails has to say WHAT failed, in terms of what to do next. The three causes that
+// actually happen here each need a different action - run SQL, sign in again, check the
+// connection - and "could not save" is the one message that fits none of them. Returns
+// {short, detail, sql}: short goes in the toast, the rest onto the panel, where it stays put.
+function describeDbError(err, table){
+  const code = (err && err.code) || '';
+  const status = Number(err && (err.status || err.statusCode)) || 0;
+  const msg = String((err && err.message) || err || 'unknown error');
+  const detail = [msg, err && err.details, err && err.hint].filter(Boolean).join(' · ');
+  // PGRST204 is PostgREST's schema cache; 42703 is Postgres itself. Both mean the same thing.
+  const missing = (code === 'PGRST204' && (msg.match(/'([^']+)' column/) || [])[1])
+    || (code === '42703' && (msg.match(/column\s+"?(?:[A-Za-z0-9_]+\.)?([A-Za-z0-9_]+)"?/) || [])[1]);
+  if(missing){
+    const type = (table === 'month_closes' && MONTH_CLOSE_COL_SQL[missing]) || '<type - see supabase/schema.sql>';
+    return {
+      short: `the database has no "${missing}" column on ${table}`,
+      detail, code: code || 'PGRST204',
+      sql: `alter table public.${table} add column if not exists ${missing} ${type};\nnotify pgrst, 'reload schema';`
+    };
+  }
+  if(code === '42P01' || code === 'PGRST205') return {short: `the ${table} table does not exist yet`, detail, code, sql: `-- run the create table block for public.${table} from supabase/schema.sql`};
+  // An expired session falls back to the anon key, which every table's owner policy rejects - so
+  // the app keeps working off state loaded at startup while every write silently fails.
+  if(code === '42501' || status === 401 || status === 403) return {short: 'your sign-in is no longer valid (reload the page and sign in again)', detail, code: code || String(status)};
+  if(code === '23502') return {short: `"${(msg.match(/column "([^"]+)"/) || [])[1] || 'a required field'}" came out empty`, detail, code};
+  if(code === '23505') return {short: 'a record with that id already exists', detail, code};
+  if(/fetch|network|offline/i.test(msg) && !code) return {short: 'could not reach the database — check your connection', detail, code: 'network'};
+  return {short: msg, detail, code: code || String(status) || 'unknown'};
+}
 const db = {
   async loadSettings(){
     const { data, error } = await sb.from('user_settings').select('*').eq('user_id', authUserId).maybeSingle();
@@ -2763,21 +2820,27 @@ let toastTimer=null;
 // {loading:true} keeps it on screen with a progress bar until something replaces or dismisses
 // it. Deliberately no timeout in that case: auto-hiding partway through would say the work had
 // finished when it hadn't, which is worse than no feedback at all.
+// {error:true} colours it as a failure and holds it far longer: 2.4s is fine for "saved", but a
+// message you are meant to act on has to outlast a glance away from the screen.
 function toast(msg, opts){
   const el = document.getElementById('toast');
   document.getElementById('toastMsg').textContent = msg;
   const loading = !!(opts && opts.loading);
+  const error = !!(opts && opts.error);
   el.classList.toggle('loading', loading);
+  el.classList.toggle('err', error);
   el.classList.add('show');
   clearTimeout(toastTimer);
-  if(!loading) toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  if(!loading) toastTimer = setTimeout(() => el.classList.remove('show'), error ? 11000 : 2400);
 }
 function dismissToast(){
   clearTimeout(toastTimer);
   const el = document.getElementById('toast');
   el.classList.remove('loading');
+  el.classList.remove('err');
   el.classList.remove('show');
 }
+document.getElementById('toast').addEventListener('click', () => { if(document.getElementById('toast').classList.contains('err')) dismissToast(); });
 
 /* ===================== state ===================== */
 const DEFAULT_MONTH = dateToKey(new Date());
@@ -2836,6 +2899,9 @@ let txAssignmentsVersion = 0;
 function markTxAssignmentsChanged(){ txAssignmentsVersion++; }
 let monthCloses = [];
 let monthClosesAvailable = true;
+// The last failed close, kept so the panel can keep saying what went wrong. A toast is gone in
+// seconds and this is a message you have to act on - usually at a SQL Editor in another tab.
+let monthCloseError = null;
 let txRules = {};
 // Keyed by the Up account ID a savings transfer moves money INTO (relationships.
 // transferAccount.data.id), not a description - unlike merchant rules, transfer
@@ -4083,6 +4149,11 @@ function renderMonthClosePanel(){
       </div>`).join('')}
     </div>
     ${monthClosesAvailable ? '' : `<div class="mc-note" style="color:var(--debit);">The <code>month_closes</code> table does not exist yet, so this cannot be recorded. The figure and the checks above still work — run the SQL from <code>supabase/schema.sql</code> to turn the record on.</div>`}
+    ${monthCloseError ? `<div class="mc-err">
+      <div class="mc-err-hd">Nothing was saved — ${escapeAttr(monthCloseError.short)}</div>
+      <div class="mc-err-detail">${escapeAttr(monthCloseError.code)} · ${escapeAttr(monthCloseError.detail)}</div>
+      ${monthCloseError.sql ? `<pre class="mc-err-sql">${escapeAttr(monthCloseError.sql)}</pre><div class="mc-err-detail">Recording a close stays dead until that runs in the Supabase SQL Editor. Everything else on this screen still works.</div>` : ''}
+    </div>` : ''}
     <div class="mc-note">Recorded closes cannot be edited — re-closing adds a new one.</div>
     <div class="modal-actions" style="margin-top:6px; justify-content:center;">
       <button class="mini-btn gold" id="monthCloseCommitBtn"${monthClosesAvailable?'':' disabled'}>${warns ? `Record with ${warns} warning${warns===1?'':'s'}` : 'Record the close'}</button>
@@ -4146,13 +4217,16 @@ async function commitMonthClose(){
     await db.saveMonthClose(rec);
   }catch(e){
     dismissToast();
-    toast('Could not record the close — nothing was saved');
-    console.warn('[budget] month close failed', e);
+    monthCloseError = describeDbError(e, 'month_closes');
+    toast(`Close not recorded — ${monthCloseError.short}. Nothing was saved.`, {error: true});
+    console.warn('[budget] month close failed', monthCloseError.code, monthCloseError.detail, e);
+    renderMonthClosePanel();
     return;
   }
   // Pushed only after the write landed, so the panel never shows a record the database doesn't
   // have - the whole value of this thing is that what it shows is what was stored.
   monthCloses.push(rec);
+  monthCloseError = null;
   dismissToast();
   toast(`${monthLabel(settings.currentMonth)} closed at ${money(rec.amount)}`);
   renderMonthClosePanel();

@@ -1876,3 +1876,41 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     3-pay months off a 25 Nov anchor). Controls: unmark the pay line → warn; mark it but exclude
     the only assignment → warn; point the source at ANZ → same answer with
     `anchorFromPayLine:false`, i.e. the link still wins.
+
+85. **A failed close now says what failed, and the toast is no longer behind the panel.** Reported
+    as "Could not record the close — nothing was saved" on the real November close. The cause could
+    not be named from here, and that was the actual defect: `commitMonthClose`'s catch threw the
+    error into `console.warn` and showed one fixed sentence, so the one thing worth knowing never
+    reached the person who had to act on it.
+    **What was ruled out, by probe rather than by reading.** All 11 columns the insert sends
+    (`id, user_id, month_key, closed_at, amount, breakdown, totals, snapshot, warnings, splits,
+    note`) answer `200 []` to the anonymous REST select, with `zzq_invented_control` correctly
+    failing `400 42703` — so no missing column. An anonymous `POST {}` is rejected `42501` exactly
+    like `months` and `tx_assignments`, so the owner policy is on and correct. `rec` is built
+    before the "Recording…" toast, so a throw in `monthCloseSnapshot`/`sweepDestinations` could not
+    have produced this message, and every value in it is plain JSON. The remaining candidate the
+    code could not distinguish — and the one that fits a long-open tab — is an **expired session**:
+    supabase-js falls back to the publishable key, every write becomes anonymous and is refused
+    `42501`/401, while the app keeps working off state `loadEverything()` read once at init
+    (item 80). Nothing re-reads, so there is no second symptom.
+    `describeDbError(err, table)` turns a rejected write into `{short, detail, code, sql}`:
+    PGRST204/42703 → the column name plus a runnable `alter table … add column if not exists`
+    (types come from `MONTH_CLOSE_COL_SQL`, the table's own declaration — generic "run the
+    migration" advice is useless when you are already at the SQL Editor), 42P01/PGRST205 → the
+    table, 42501/401/403 → sign in again, 23502 → the column that came out empty, a bare fetch
+    failure → the connection. `monthCloseError` keeps it on the panel (`.mc-err`, with the SQL in
+    a `user-select:all` block) because a toast is gone long before you have finished reading it,
+    and clears on the next successful close.
+    **The toast was `z-index:100` under `.modal-overlay`'s 200**, which is why it rendered as a
+    grey bar through the overlay's own scrim at the foot of the screen — it was never a styling
+    accident, the toast was literally behind the panel. Now 1100 (above the auth overlay's 1000
+    too, below `#appSplash`'s 9999), with `{error:true}` → `.toast.err`: `--debit` ground,
+    **`--paper` ink** (fixed white is unreadable on dark mode's `#F0707A`), a ⚠ glyph, 11s rather
+    than 2.4s, and click-to-dismiss.
+    **`.toast.err` needs an explicit `width`, not `max-width`.** `.toast` is `left:50%` with no
+    `right`, so its shrink-to-fit containing block is only half the viewport — at 375 a long
+    message wrapped into a 188px column down the right-hand side. Invisible for the short toasts
+    this app had until now. Measured after: 343px of 375, no page overflow.
+    Verified in the harness (fake db with real latency, rejecting the insert with PostgREST-shaped
+    errors) across PGRST204 / 42501 / 42P01 / 23502 / network / unknown, in both themes at 1280 and
+    375, plus a successful retry clearing the panel error and recording the close.
