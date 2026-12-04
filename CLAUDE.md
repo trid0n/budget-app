@@ -1836,3 +1836,43 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
       off the amount** — the figure read "$2,509.0" with no other sign anything was wrong.
       **Generalise**: a fixed-track grid inside an `overflow:hidden` box fails by truncating
       content rather than by scrolling, so measure the container before picking the numbers.
+
+84. **The pay schedule falls back to the marked pay line when the income source goes quiet.**
+    Reported as a warning on the November close: "nothing kept back to reach your next pay because
+    it can't tell when I should get paid next". Cause: every pay date in this app comes from
+    `knownPayOccurrences()`, which is `getIncomeSourceOccurrences()` (gated on `upIncomeSourceKey`
+    AND `isIncomeSourceTx`, i.e. `payerName(desc) === upIncomeSourceLabel`) plus the localStorage
+    cache, which is keyed on that same label. **Change jobs and all of it goes to nothing at once**
+    — the new payer (ANZ) doesn't match the saved label, and the cache invalidates itself on the
+    label too. With no anchor `computePayScheduleForYear` returns no `dates` at all, so
+    `spendRunwayInfo()` finds no next pay, item 78's runway is $0 and item 66's levelling reserve
+    is $0 with it.
+    `payAnchorFromPayLine()` is the fallback: the most recent non-excluded transaction attributed
+    to the template's `$`-marked pay line. **Read out of `txAssignments`, not `upTransactions`**,
+    because `item_name` IS a column on `tx_assignments` — so it survives a reload and spans every
+    month, where a month's item id does not and the loaded timeframe may hold no pay at all.
+    Direction isn't checked: `txAmt` is stored absolute, and an assignment to an income line is a
+    credit by construction. **Nothing is assumed without the `$` mark** — there is no way to tell
+    the job's line from a parent's contribution, the same rule `incomeSourceTargetForTx` follows
+    (item 51) — so with no mark the warn still fires, and its text now says to set one.
+    Used **only when the income source has nothing to offer**, so a working link stays
+    authoritative. The cadence half of the ask needed no work: one anchor is the whole requirement
+    since item 63, and `payCadenceDays` projects the rest. The check carries a `dates from your
+    marked pay line` chip when the fallback is in play, for item 68's reason — a figure built on
+    the wrong pay schedule looks exactly like one built on the right one.
+    **The memo had to learn a new input.** `payScheduleForYear()`'s signature (item 70) had nothing
+    in it that moves when an assignment changes, and walking `txAssignments` per call is the hot-
+    path cost that memo exists to avoid — it holds a row per transaction and the signature is
+    computed on every render. Hence `txAssignmentsVersion` / `markTxAssignmentsChanged()`.
+    **Bumping it in `saveTxAssignments()` alone is NOT enough, and this was measured rather than
+    assumed**: the Up tab's exclude handler runs `scheduleSave(); renderIncome(); renderGroups();
+    updateSummary(); saveTxAssignments();` — the renders come BEFORE the save, so that render reads
+    a schedule built on the old anchor. It is also bumped in `excludeTx` and `assignTxToItem`, the
+    only two helpers that change what a transaction is attributed to. Verified: `excludeTx('t4')`
+    with no save and no await flips `enough` true→false immediately.
+    Verified in the harness against a stale source (`oldco__in` saved, the pay landing as `ANZ`):
+    closing November went from the warn to "$509.03 kept back · 9 days to 9 Dec · $23.23 a day",
+    the reserve came back at $2,000.01, and the Template tab's chart filled in (Mar/Sep 2027 the
+    3-pay months off a 25 Nov anchor). Controls: unmark the pay line → warn; mark it but exclude
+    the only assignment → warn; point the source at ANZ → same answer with
+    `anchorFromPayLine:false`, i.e. the link still wins.

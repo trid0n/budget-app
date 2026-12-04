@@ -2826,6 +2826,14 @@ let saveTimer = null;
 let monthDirty = false, templateDirty = false, txDirty = false;
 let techItems = [];
 let txAssignments = {};
+// Bumped whenever the assignments change, so payScheduleForYear()'s memo signature can notice
+// without walking the object - it holds a row per transaction and the signature is computed on
+// every render. Bumped from saveTxAssignments(), which every mutation path goes through, AND from
+// the two helpers that change what a transaction is attributed to: those are the only changes the
+// pay anchor can see, and the Up tab's handlers render before they save, so a save-time bump alone
+// would leave one render reading a schedule built on the old anchor.
+let txAssignmentsVersion = 0;
+function markTxAssignmentsChanged(){ txAssignmentsVersion++; }
 let monthCloses = [];
 let monthClosesAvailable = true;
 let txRules = {};
@@ -3149,6 +3157,7 @@ function findRawGuessForTx(desc, amt, tx){
 async function saveTxAssignments(){
   const n = Object.keys(txAssignments).length;
   saveLog('tx.save.start', {n});
+  markTxAssignmentsChanged();
   txDirty = true;
   try{ await db.saveTxAssignments(txAssignments); txDirty = false; clearSaveStashIfClean(); saveLog('tx.save.ok', {n}); }
   catch(e){ saveLog('tx.save.FAILED', {n, err: String(e && e.message || e)}); }
@@ -3491,6 +3500,7 @@ async function loadEverything(){
   monthlyCosts = { items: (monthlyCostItems && monthlyCostItems.length) ? monthlyCostItems : [{id:uid('mc'), name:'Public Transport', cost:20}] };
   monthTemplate = templateRow ? { income: templateRow.income, categories: templateRow.categories, goal: Number(templateRow.goal)||0, ...(templateRow.income_emoji!=null?{incomeEmoji:templateRow.income_emoji}:{}) } : null;
   txAssignments = txAssignmentsRes || {};
+  markTxAssignmentsChanged();
   txRules = txRulesRes || {};
   transferRules = transferRulesRes || {};
   upIncomeSourceKey = incomeSourceRow ? (incomeSourceRow.key || null) : null;
@@ -3726,10 +3736,14 @@ function monthCloseChecks(){
     const when = r.firstPay ? r.firstPay.toLocaleDateString('en-AU', {day:'numeric', month:'short'}) : 'your next pay';
     const bits = [`${r.days} day${r.days===1?'':'s'} to ${when}`, `${money(r.rate)} a day`, `${money(r.cushion)} spare`];
     if(r.autoTransferred > 0) bits.push(`${money(r.autoTransferred)} of auto-transfers left out`);
+    // Where the dates came from, when they came from the fallback anchor rather than a linked
+    // income source - same reasoning as the reserve's check below: a figure built on the wrong
+    // pay schedule looks exactly like one built on the right schedule.
+    if(payScheduleForYear().anchorFromPayLine) bits.push('dates from your marked pay line');
     out.push({level:'ok', key:'runway', icon: MC_IC.held, text:`${money(fig.runway)} kept back to reach your next pay`, bits});
   } else if(fig.balanceCounted && fig.runwayInfo && !fig.runwayInfo.firstPay){
     out.push({level:'warn', key:'runway', text:'Nothing kept back to reach your next pay',
-      detail:'No upcoming pay date is known, so the days to cover cannot be worked out. Check the pay schedule on the Template tab.'});
+      detail:'No pay date is known, so the days to cover cannot be worked out. Mark your pay line with the $ button on the Template tab, or link your income source on the Up tab, and the date comes from your last pay plus your pay cycle.'});
   }
   if(fig.reserve > 0){
     // Names the month it carries you to, so a reserve built on a wrong pay schedule is obvious
@@ -6218,11 +6232,36 @@ function PAYS_PER_YEAR(days){ return days === 30 ? 12 : Math.round(365.25 / days
 // moves one of these counts too.
 let payScheduleCache = {sig: null, val: null};
 function payScheduleForYear(){
-  const sig = `${upTransactions.length}|${cachedPayDates().length}|${annualIncome}|${payCadenceDays}|${todaysEffectiveMonthKey}|${upIncomeSourceKey}|${settings.periodMode}`;
+  const payLine = payTargetTemplateItem();
+  const sig = `${upTransactions.length}|${cachedPayDates().length}|${annualIncome}|${payCadenceDays}|${todaysEffectiveMonthKey}|${upIncomeSourceKey}|${settings.periodMode}|${txAssignmentsVersion}|${payLine ? payLine.name : ''}`;
   if(payScheduleCache.sig === sig) return payScheduleCache.val;
   const val = computePayScheduleForYear();
   payScheduleCache = {sig, val};
   return val;
+}
+// Fallback anchor for the pay run: the most recent transaction attributed to the template's marked
+// pay line. The ordinary anchor comes from the linked Up income source, which goes quiet the moment
+// the payer changes - a new job pays in under a different name, so isIncomeSourceTx matches nothing
+// and knownPayOccurrences() is empty. With no anchor the schedule has no dates at all, so the close
+// panel could not say when the next pay lands and kept nothing back for it.
+// Read out of txAssignments because item_name IS a column on that table: it survives a reload and
+// spans every month, unlike a month's item id. Assignments to an income line are credits by
+// construction, which is just as well - txAmt is stored absolute, so direction isn't recoverable.
+// Nothing is assumed without the $ mark: there is no way to tell the job's line from a parent's
+// contribution, the same rule incomeSourceTargetForTx already follows.
+function payAnchorFromPayLine(){
+  const line = payTargetTemplateItem();
+  const want = line ? (line.name || '').trim().toLowerCase() : '';
+  if(!want) return [];
+  let best = 0;
+  for(const id in txAssignments){
+    const a = txAssignments[id];
+    if(!a || a.excluded || !a.date) continue;
+    if((a.itemName || '').trim().toLowerCase() !== want) continue;
+    const t = new Date(a.date).getTime();
+    if(t > best) best = t;
+  }
+  return best ? [best] : [];
 }
 function computePayScheduleForYear(){
   const cadence = [7, 14, 28, 30].includes(payCadenceDays) ? payCadenceDays : 14;
@@ -6238,8 +6277,12 @@ function computePayScheduleForYear(){
 
   // One pay is the whole requirement: it anchors the run so the chart can say WHICH months carry
   // the extra. Without any, everything but that is still answerable.
-  const known = knownPayOccurrences().slice().sort((a, b) => a - b);
-  const base = {cadence, annualPays, perPay, stated: !!statedAnnual, observedCount: observed.length};
+  let known = knownPayOccurrences().slice().sort((a, b) => a - b);
+  // Only when the income source has nothing to offer, so a linked source stays authoritative.
+  const fromPayLine = known.length ? [] : payAnchorFromPayLine();
+  if(fromPayLine.length) known = fromPayLine;
+  const base = {cadence, annualPays, perPay, stated: !!statedAnnual, observedCount: observed.length,
+    anchorFromPayLine: !!fromPayLine.length};
   if(!known.length) return {...base, enough: false, knownCount: 0};
 
   const startKey = todaysEffectiveMonthKey || dateToKey(new Date());
@@ -9941,6 +9984,7 @@ function excludeTx(txId){
   const wasAssigned = txAssignments[txId] && !txAssignments[txId].excluded;
   if(wasAssigned) reverseTxAssignment(txId);
   txAssignments[txId] = {monthKey: settings.currentMonth, excluded: true};
+  markTxAssignmentsChanged();
 }
 // Deleting an item (or a category, which takes its items with it) used to leave any
 // transactions linked to it pointing at an id nothing answers to any more - they kept
@@ -9976,6 +10020,7 @@ function assignTxToItem(txId, amt, desc, date, catId, itemId, itemName){
   applyTxAmountToItem(catId, item, amt);
   const merchantKey = extractMerchantKey(desc, amt);
   txAssignments[txId] = {monthKey: settings.currentMonth, catId, itemId, itemName, categoryName: cat.name, merchantKey, txAmt: Math.abs(amt), desc, date};
+  markTxAssignmentsChanged();
   return true;
 }
 // Ctrl/Cmd-click a transaction row to add it to selectedTxIds (see the #upTxList click
