@@ -2083,3 +2083,37 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     the other direction: measure the child against its CONTAINER's right edge, not against itself.
     Found by screenshotting at 375. Chips are now fragments (96px, 126px into 270px), and a sweep
     of every chip in the panel confirms none of the others overflow their row.
+
+91. **The close panel and the Budget card contradicted each other about the same goal.** Reported
+    from a screenshot: the card read "Enough for your goal · $2,073.30 to Misc stuff at month end"
+    while the panel beside it read "NOTHING SAFE TO TRANSFER −$2,620.87" with "Goal $0.00 ·
+    $1,100.00 short of $1,100.00". Both off the same data, both correct by their own rule, which
+    is the worst kind of wrong. Asked as "is it not accounting for my live spending balance?" — it
+    was: `Spending balance $2,756.65`, live from Up, the first line of the sum.
+    Item 90 gave `monthSweepFigure` two answers (`amount`, cash now; `projected`, where the month
+    lands) and pointed only the Budget card at the second. The panel kept the first, so for the
+    whole of a running month the two screens disagreed by the income still to come.
+    **A month that has not finished cannot be closed**, so for one the panel is a preview and has
+    to answer the same question the card does. `projecting = !isClosedPeriod(key)` now selects the
+    figure, the split (`sweepDestinations(fig, projecting)`) and the wording throughout:
+    `Heading for <saver> at month end` / `Not on track to transfer anything` while it runs,
+    the existing `Safe to transfer out of spending` / `Nothing safe to transfer` once it is over.
+    The derivation gains `Income still to come +$7,800.00` with the clock icon, in the ordinary
+    ink rather than `--debit`, so the one positive term is visibly not a deduction.
+    **Item 69 is untouched on the only screen it was about.** On a closed period `incoming` is 0,
+    `projected === amount`, no income term is drawn, and the chip reads "not counted — only money
+    already in the account". Verified against a finished November holding $7,800 of deliberately
+    unreceived income: `SAFE TO TRANSFER OUT OF SPENDING $1,970.97`, identical figures, and a
+    recorded close replaying through `closeFigureNow` to the cent.
+    `commitMonthClose` records **whatever the panel showed** (`projecting ? projected : amount`),
+    because a receipt that disagrees with the screen it was taken from answers nothing — and
+    `closeFigureNow` gained the matching `incomingThisPeriod` term beside `heldBackRemaining`,
+    both recomputed from current totals since those are precisely what an edit moves.
+    **`projecting` and `incoming` go INSIDE `breakdown`**, not beside it: `db.saveMonthClose`
+    inserts named columns only and `breakdown` is the jsonb one, so a new top-level field would
+    have been dropped silently on the next load. Checked by reading it back out of the fake db.
+    **Harness trap, new one**: the Browser pane served a CACHED copy of `index-test.html` on a
+    fresh `preview_start` at the same URL and port, so a verified-wrong panel was really the
+    previous build. `Cache-Control: no-store` from the scratch server did not prevent it. The
+    tell was `grep` finding the new strings in the served file while the page did not have them.
+    Navigate to `?v=N` after rebuilding.

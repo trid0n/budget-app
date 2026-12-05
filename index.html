@@ -3965,13 +3965,12 @@ function monthCloseChecks(){
     out.push({level:'ok', key:'latercredits', text:`${money(fig.laterCredits)} in the balance belongs to a later period`, detail:'Already held back — a pay landing in the last week of a month funds the month after it, so it has been subtracted rather than swept.'});
   }
   if(fig.totals.unreceivedIncome > 0){
-    // Why the chip: this figure and the Budget tab's card now differ by exactly this amount while
-    // a period is still running, and a term that silently vanishes from one of two numbers is
-    // indistinguishable from a term nobody thought of.
+    // The figure counts this while the period is still running and does not once it has ended,
+    // and which of the two you are looking at changes what the figure means - so it says so.
+    // Fragments, not sentences: .mc-list is overflow:hidden, so a chip wider than the row is
+    // silently cut off rather than wrapped (item 83). The row is 286px at 375.
     out.push({level:'ok', key:'duein', icon: MC_IC.waiting, text:`${money(fig.totals.unreceivedIncome)} of income has not arrived yet`,
-      // Fragments, not sentences: .mc-list is overflow:hidden, so a chip wider than the row is
-      // silently cut off rather than wrapped (item 83). The row is 286px at 375.
-      bits: fig.incoming > 0 ? ['not in this figure', `Budget tab: ${money(fig.projected)}`] : []});
+      bits: fig.incoming > 0 ? ['counted — this is a month-end projection'] : ['not counted — only money already in the account']});
   }
   // Names the pay date and the daily rate it used, for the same reason the reserve names its
   // month: a bare "kept back $1,240" cannot be checked, while "11 days at $113 a day, to 12 May"
@@ -4100,7 +4099,11 @@ function closeFigureNow(rec){
   const later = Number(b.laterCredits) || 0;
   const reserve = Number(b.reserve) || 0;
   const runway = Number(b.runway) || 0;
-  return Math.round((bal - heldBackRemaining(rec.monthKey, t.remaining) - later - reserve - runway) * 100) / 100;
+  // Recomputed from the CURRENT totals, exactly like heldBackRemaining beside it: those two are
+  // the terms an edit moves, which is the whole point of this figure, while the balance and the
+  // kept-back amounts are held at what they were. Both are 0 on a finished month, so a record
+  // taken at a normal close replays byte-for-byte.
+  return Math.round((bal + incomingThisPeriod(rec.monthKey, t.unreceivedIncome) - heldBackRemaining(rec.monthKey, t.remaining) - later - reserve - runway) * 100) / 100;
 }
 // A dot on the button when something still needs doing before the figure can be trusted.
 // Computed on a debounce and patched in afterwards, NOT inside renderMonthCloseBar, because that
@@ -4292,7 +4295,14 @@ function renderMonthClosePanel(){
   const fig = monthSweepFigure();
   const checks = monthCloseChecks();
   const warns = checks.filter(c => c.level === 'warn').length;
-  const dests = sweepDestinations(fig);
+  // A month that hasn't finished cannot be closed, so for one the panel is a preview and has to
+  // answer the question the Budget card answers - where will this land - or the two screens
+  // contradict each other about the same goal: the card said "enough for your goal" while this
+  // said "$1,100.00 short of $1,100.00", off the same data. Once the period is closed `projected`
+  // IS `amount`, so the screen you actually close on is untouched.
+  const projecting = !isClosedPeriod(settings.currentMonth);
+  const figure = projecting ? fig.projected : fig.amount;
+  const dests = sweepDestinations(fig, projecting);
   const stays = Math.round((fig.heldRemaining + fig.reserve + fig.runway) * 100) / 100;
   const past = closesFor(settings.currentMonth);
 
@@ -4303,6 +4313,10 @@ function renderMonthClosePanel(){
   ];
   // Only a term while it is actually being held back - on a finished month it isn't, and a
   // −$0.00 line claiming otherwise is worse than no line.
+  // The other half of "not yet crossed off": while a period is still running both the costs it
+  // has left to pay and the income it has left to receive are ahead of it, and showing one
+  // without the other is what made an ordinary mid-month December read as a disaster.
+  if(projecting && fig.incoming > 0) terms.push({label:'Income still to come', value:'+' + money(fig.incoming), icon: MC_IC.waiting});
   if(fig.heldRemaining > 0) terms.push({label:'Not yet crossed off', value:'−' + money(fig.heldRemaining), icon: MC_IC.ledger, neg:true});
   // Only shown when there is any, so an ordinary month's derivation stays four lines.
   if(fig.laterCredits > 0) terms.push({label:'Already received for a later period', value:'−' + money(fig.laterCredits), icon: MC_IC.waiting, neg:true});
@@ -4311,8 +4325,10 @@ function renderMonthClosePanel(){
 
   body.innerHTML = `
     <div class="mc-figure">
-      <div><span class="mc-figure-lbl${fig.amount > 0 ? '' : ' short'}">${fig.amount > 0 ? 'Safe to transfer out of spending' : 'Nothing safe to transfer'}</span></div>
-      <div class="mc-figure-amt${fig.amount > 0 ? '' : ' short'}">${money(fig.amount)}</div>
+      <div><span class="mc-figure-lbl${figure > 0 ? '' : ' short'}">${figure > 0
+        ? (projecting ? `Heading for ${escapeAttr(saverNameById(excessSaverAccountId) || 'your savers')} at month end` : 'Safe to transfer out of spending')
+        : (projecting ? 'Not on track to transfer anything' : 'Nothing safe to transfer')}</span></div>
+      <div class="mc-figure-amt${figure > 0 ? '' : ' short'}">${money(figure)}</div>
       <div class="mc-terms">${terms.map(t => `<div class="mc-term"><span class="mc-term-ic">${t.icon || ''}</span><span class="mc-term-lbl">${escapeAttr(t.label)}</span><span class="mc-term-val${t.neg ? ' neg' : ''}">${t.value}</span></div>`).join('')}</div>
     </div>
     <div class="mc-sec-lbl">Before you transfer</div>
@@ -4362,12 +4378,19 @@ async function commitMonthClose(){
   if(!monthData || !monthClosesAvailable) return;
   const fig = monthSweepFigure();
   const t = fig.totals;
+  // Whatever the panel showed is what gets recorded, so the receipt can never disagree with the
+  // screen it was taken from. On a finished month - every month that is actually closed - the
+  // two are the same number.
+  const projecting = !isClosedPeriod(settings.currentMonth);
   const rec = {
     id: uid('close'),
     monthKey: settings.currentMonth,
     closedAt: new Date().toISOString(),
-    amount: fig.amount,
+    amount: projecting ? fig.projected : fig.amount,
     breakdown: {
+      // In the breakdown, not alongside it: only the columns db.saveMonthClose names are stored,
+      // and breakdown is the jsonb one, so a new top-level field would vanish on the next load.
+      projecting, incoming: fig.incoming,
       balance: fig.effectiveBalance, balanceSource: fig.balanceSource, balanceCounted: fig.balanceCounted,
       periodIsCurrent: fig.periodIsCurrent, incomeStillToCome: t.unreceivedIncome, uncrossed: t.remaining,
       heldRemaining: fig.heldRemaining,
@@ -4384,7 +4407,7 @@ async function commitMonthClose(){
     // `claimed`, not `amount`: a goal already transferred by hand still shows its figure in the
     // panel as a record, but nothing is being sent to it at this close, and the receipt is a
     // list of what moves.
-    destinations: sweepDestinations(fig).map(d => ({name: d.name, why: d.why || d.role, amount: d.claimed != null ? d.claimed : d.amount})),
+    destinations: sweepDestinations(fig, projecting).map(d => ({name: d.name, why: d.why || d.role, amount: d.claimed != null ? d.claimed : d.amount})),
     staysInSpending: Math.round((fig.heldRemaining + fig.reserve + fig.runway) * 100) / 100,
     // Kept on the record even though the panel no longer shows them per saver: the receipt costs
     // nothing to keep complete, and "which saver" is a question you can still want answered later.
