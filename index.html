@@ -3691,8 +3691,29 @@ async function loadEverything(){
 // Every term of the "left over" figure, in one place, so the Budget tab's headline and the
 // month-close panel can't drift apart - two different numbers for the same thing is exactly
 // what makes a sweep figure untrustworthy.
+// monthTotals treats an income line as received only once it is crossed off by hand, but nothing
+// crosses one off when its pay lands (applyTxAmountToItem deliberately leaves `charged` alone), so
+// a pay already sitting in the live balance was ALSO still counted as yet to come - the same dollar
+// twice, in the Budget headline and in the sweep figure it feeds. A transaction attributed to the
+// line is the app's own evidence the money arrived, so net it off. Current month only: getTxsForItem
+// is keyed on the open month, which is why this cannot live in monthTotals - the dashboard calls
+// that for other months. Per income line rather than in total, so a line whose amount was typed
+// back up above what landed still counts the difference as outstanding.
+function unreceivedIncomeNow(m){
+  let total = 0;
+  for(const i of m.income){
+    const amt = Number(i.amount) || 0;
+    if(amt <= 0 || i.charged) continue;
+    const landed = getTxsForItem('income', i.id).reduce((s, x) => s + (Number(x.amt) || 0), 0);
+    if(landed < amt) total += amt - landed;
+  }
+  return Math.round(total * 100) / 100;
+}
 function leftOverParts(){
   const t = monthTotals(monthData);
+  // receivedIncome is deliberately left as monthTotals computed it: its only reader asks whether
+  // anything has been crossed off by hand, which a landed transaction does not answer.
+  t.unreceivedIncome = unreceivedIncomeNow(monthData);
   const usingManual = settings.balanceMode === 'manual';
   const usingRememberedUp = !usingManual && typeof upSpendingBalance !== 'number' && typeof lastKnownUpBalance === 'number';
   const effectiveBalance = usingManual ? (Number(settings.manualBalance)||0)
@@ -4103,7 +4124,7 @@ function closeFigureNow(rec){
   // the terms an edit moves, which is the whole point of this figure, while the balance and the
   // kept-back amounts are held at what they were. Both are 0 on a finished month, so a record
   // taken at a normal close replays byte-for-byte.
-  return Math.round((bal + incomingThisPeriod(rec.monthKey, t.unreceivedIncome) - heldBackRemaining(rec.monthKey, t.remaining) - later - reserve - runway) * 100) / 100;
+  return Math.round((bal + incomingThisPeriod(rec.monthKey, unreceivedIncomeNow(monthData)) - heldBackRemaining(rec.monthKey, t.remaining) - later - reserve - runway) * 100) / 100;
 }
 // A dot on the button when something still needs doing before the figure can be trusted.
 // Computed on a debounce and patched in afterwards, NOT inside renderMonthCloseBar, because that

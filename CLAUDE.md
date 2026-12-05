@@ -2117,3 +2117,35 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     previous build. `Cache-Control: no-store` from the scratch server did not prevent it. The
     tell was `grep` finding the new strings in the served file while the page did not have them.
     Navigate to `?v=N` after rebuilding.
+
+92. **Income that had already landed was still counted as "still to come".** Reported as four
+    "Mums work" lines sitting uncrossed on December. They were not a template leftover and not a
+    bug in how lines are created — **nothing in this app ever crosses an income line off.**
+    `duplicateMonth` and the build-from-template path both set `charged:false` on every income
+    line; item 50 only crosses off a line a transaction CREATES; and `applyTxAmountToItem` sets an
+    income line's amount from its transactions while deliberately leaving `charged` alone. So
+    ticking an income line is purely manual, and `monthTotals.unreceivedIncome` — `income` minus
+    the ticked ones — means "lines I haven't ticked", not "money that hasn't arrived".
+    That term is then added to the live balance in `leftOverParts().inHand` and, since item 90, in
+    `monthSweepFigure().projected`. **A pay that has landed is in the balance AND in that term: the
+    same dollar twice.** Measured on a seed of their shape — balance $4,880.83 already containing
+    $4,294.17 of landed-but-unticked income — the card promised `$5,355.65 to Misc` where the
+    truthful figure is `$1,061.48`. Overstated by exactly the landed total.
+    `unreceivedIncomeNow(m)` nets it off per line: `amount − linked transactions`, floored at 0,
+    skipping lines already ticked. **Per line, not in total**, so an amount typed back up above
+    what landed still counts the difference ($3,600 landed against a hand-typed $4,000 → $400
+    outstanding). `leftOverParts` overrides `t.unreceivedIncome` with it.
+    **It cannot live in `monthTotals`**: `getTxsForItem` is keyed on the open month, and the
+    dashboard and insights call `monthTotals` for other months. `receivedIncome` is deliberately
+    left as it was — its only reader (`anyChargedNow`, the "Uncross all" button) asks whether
+    anything has been crossed off by hand, which a landed transaction does not answer, so the two
+    no longer sum to `income` on purpose.
+    The alternative — crossing an income line off automatically when its pay lands — was rejected:
+    it relitigates item 50's recorded decision, and it is wrong for a line only partly paid.
+    Verified: ticking the genuinely-due line by hand gives 0 rather than subtracting twice;
+    excluding a landed transaction puts it back to outstanding; and on a CLOSED November holding
+    $3,600 of landed-but-unticked pay, `incoming` is still 0 and `amount === projected`, so items
+    69 and 91 are untouched on the only screen a close is taken from.
+    **Generalise**: a figure named for a fact about the world ("not received") but computed from a
+    manual flag is only as true as the user's bookkeeping — and when it is added to a real balance,
+    the gap between the two is a double count, not a rounding error.
