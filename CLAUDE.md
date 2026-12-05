@@ -2198,3 +2198,27 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     split summing to the figure in both periods and the card's Misc figure equal to the Leftover
     row to the cent. Checked at 1280 and at 375 in dark — the pill wraps to two lines, as the old
     one did.
+
+95. **A close check names the income lines with nothing behind them.** The income-side mirror of
+    "budgeted above its transactions". "Income has not arrived yet" gives the money; this names the
+    LINES, which is what tells apart "it genuinely has not landed" from "it landed and was never
+    attributed" — and on an open month the figure ADDS that money, so which of the two it is
+    matters before a transfer.
+    **Deliberately carries no dollar figure**: it would be the `duein` total again in all but the
+    partly-linked case, and two rows showing one number read as two problems.
+    `warn` only once `isClosedPeriod` — a month still running simply has income that is not due
+    yet, the same routine-case rule item 82 gave the period check. Gated on `upToken`, since with
+    no bank connected nothing can be behind anything and every line would flag. Lines crossed off
+    by hand are left out: that tick is someone saying the money arrived, and a warning they could
+    only clear by linking a transaction that may not exist is pure noise.
+    **Found by screenshotting while verifying it, not by reading**: item 91's own chip,
+    `not counted — only money already in the account`, was 279px in a 282px `.mc-list` and rendered
+    as `…already in the accou`. Item 90 is the same bug and its rule was followed here — chips are
+    fragments now (`not counted` · `cash in the account only`, `counted` · `month-end projection`).
+    That one slipped through because it was measured against the chip's own `scrollWidth`, which
+    is exactly the trap item 90 recorded. **Measure every chip's right edge against `.mc-list`'s,
+    with the panel open, at the pane's real width** — the panel is ~360px whatever the window is,
+    so a desktop test is not the generous case.
+    Verified: no token → silent; open month with one unlinked line → ok, named; every line linked →
+    "Every income line has a transaction behind it"; a hand-ticked line → left alone; nine unlinked
+    → six names plus `+3 more`; closed November → warn with the explanation.
