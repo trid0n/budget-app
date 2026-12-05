@@ -2009,3 +2009,40 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     not that money is spare, hence saying so in words. Genuinely over still goes red — a met goal
     does not make an overspent month fine. The label does not repeat the amount: the goal row
     sits ~20px beneath it carrying `Goal: $1,000`, and the card is 230px wide.
+
+89. **The card is coloured by whether the goal is MET, and says what to transfer.** Asked for
+    directly. Before this, a month that could not cover its goal went GREY saying "nothing spare
+    for <saver>" — which answers a question nobody asked and reads as merely unremarkable, when a
+    commitment has in fact been missed. The red branch above it (`headline < -0.5`) was **dead
+    code**: the excess row is `Math.max(0, …)`, so the headline can never be negative while a
+    misc saver is picked. Removed with the rewrite.
+    Now, with a goal set: **short → red card, "Not enough for your goal" + `$819.35 short of
+    $1,000.00`**; **covered → green, "Enough for your goal" + `Transfer $1,680.65 to Misc`** (or
+    "Nothing spare for Misc" when the figure is zero — green still, since item 88's rule is that
+    green means the goal was met, not that money is spare); **already ticked sent → green, "Goal
+    already sent"** with the transfer line, the whole figure now flowing to the misc saver.
+    The sentence goes in `#goalStatus`, the line under the goal row, which had been an unused
+    empty element — the verdict is the label and the action is below it, so the two don't compete
+    for one line.
+    **Nothing new is computed.** `sweepDestinations(monthSweepFigure())` was already being called
+    in `updateSummary` for the headline; it is now called once and read twice (`goalDest` and the
+    excess row). So the shortfall is net of everything held back — items not crossed off, the
+    levelling reserve, the runway to the next pay — for free. **Gated on `showingSweep`, i.e. an
+    excess saver must be picked**, deliberately: without that gate `monthSweepFigure` would start
+    running on renders that currently skip it, and it calls `laterPeriodCreditsInBalance()`, which
+    walks every loaded transaction. Same hot-path rule as items 58 and 59.
+    **A third line of status would have been silently cut off, and this was measured, not
+    guessed.** `.assign-card` is a fixed 150px with `overflow:hidden` and centres its contents, so
+    overflow is clipped at BOTH ends — `scrollHeight` reports nothing wrong (it read 150 either
+    way). Measuring the inner div against the card's content box is what shows it: a long saver
+    name gives 143px of content into 130px. Every label that comes with a goal box is a single
+    short verdict, so `.assign-card.with-goal-status .lbl` drops the two-line reservation and
+    recovers 15px — 127 into 130. **Generalise**: `scrollHeight` is useless on an `overflow:hidden`
+    flex box that centres its child; measure the child.
+    Verified in the harness across short / covered / nothing-spare / already-sent / no-goal / no
+    balance / no excess saver, at 1280 and 375, both themes, with the `mark sent` button driven
+    for real (headline $1,680.65 → $2,680.65, label follows). Harness note: no Up data at all is
+    needed — a `$`-marked template income line plus one `txAssignments` row dated on a real payday
+    anchors the whole pay schedule through `payAnchorFromPayLine()`, and `balance_mode:'manual'`
+    supplies the balance. Seeded against the user's own numbers it reproduces their December
+    exactly: reserve $1,200 to Feb 2027, next extra pay Mar 2027, runway 6 days at $103.23.

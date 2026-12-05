@@ -208,6 +208,12 @@ header.mast.mast-empty{padding-bottom:0; margin-bottom:0; max-height:0; overflow
 .assign-card .amt{font-size:1.6rem; font-weight:800; letter-spacing:-0.01em; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;}
 .assign-card .lbl{font-size:.74rem; opacity:.9; line-height:1.3; min-height:2.6em; display:flex; align-items:center; justify-content:center;}
 .assign-card .goal-row{display:flex; align-items:center; justify-content:center; gap:6px; margin-top:10px; font-size:.72rem; opacity:.9;}
+/* The label reserves two lines so the card doesn't jump between states, but every label that
+   comes with a goal box below is a single short verdict ("Enough for your goal"), so that second
+   line is dead space exactly where the space is needed. The card is a fixed height with
+   overflow:hidden and centres its contents, so a status wrapping to a third line is cut off at
+   both ends rather than scrolled - measured: 143px of content into 130px. */
+.assign-card.with-goal-status .lbl{min-height:1.3em;}
 .goal-input-wrap{display:flex; align-items:center; background:rgba(255,255,255,.2); border-radius:6px; padding:2px 6px;}
 .goal-display{cursor:pointer; border-bottom:1px dashed rgba(255,255,255,.4); padding-bottom:1px; transition:border-color .15s, opacity .15s;}
 .goal-display:hover{border-color:rgba(255,255,255,.8); opacity:.9;}
@@ -3726,7 +3732,12 @@ function updateSummary(){
   // so it follows the same rule as the balance itself - a month already closed, or one you are
   // merely browsing, goes back to the plain "left over" figure.
   const showingSweep = applyBalanceToTotal && !!excessSaverAccountId;
-  const headline = showingSweep ? (sweepDestinations(monthSweepFigure()).find(d => d.key === 'excess') || {amount: 0}).amount : inHand;
+  // Worked out once and used twice - for the headline and for the goal box below it. The figure
+  // behind it walks every loaded transaction (laterPeriodCreditsInBalance), and this runs on
+  // every render including per keystroke, so it must not be computed per reader.
+  const dests = showingSweep ? sweepDestinations(monthSweepFigure()) : null;
+  const goalDest = dests ? dests.find(d => d.key === 'goal') : null;
+  const headline = dests ? (dests.find(d => d.key === 'excess') || {amount: 0}).amount : inHand;
   document.getElementById('rtaAmt').textContent = money(headline);
   const anyChargedNow = t.charged > 0 || t.receivedIncome > 0;
   document.getElementById('miniUncrossWrap').innerHTML = anyChargedNow ? `<button class="uncross-all-btn" id="uncrossAllBtn">Uncross all</button>` : '';
@@ -3753,11 +3764,32 @@ function updateSummary(){
 
   const card = document.getElementById('assignCard');
   const lbl = document.getElementById('rtaLabel');
+  const statusEl = document.getElementById('goalStatus');
   card.classList.remove('over','zero');
-  if(showingSweep){
+  statusEl.textContent = '';
+  // Once there is a goal, whether it is MET is what the card is coloured by. A month that could
+  // not cover it used to go grey saying "nothing spare for <saver>" - which answers a question
+  // nobody asked, and reads as merely unremarkable rather than as a commitment missed.
+  // The shortfall comes off sweepDestinations, so it is already net of everything held back:
+  // items not yet crossed off, the levelling reserve and the runway to the next pay.
+  if(goalDest){
     const saver = saverNameById(excessSaverAccountId) || 'your misc saver';
-    if(headline < -0.5){ card.classList.add('over'); lbl.textContent = `Short \u2014 nothing for ${saver}`; }
-    else if(headline < 0.5){ card.classList.add('zero'); lbl.textContent = `Nothing spare for ${saver}`; }
+    const short = goalDest.done ? 0 : Math.round((goal - goalDest.claimed) * 100) / 100;
+    if(short > 0.5){
+      card.classList.add('over');
+      lbl.textContent = 'Not enough for your goal';
+      statusEl.textContent = `${money(short)} short of ${money(goal)}`;
+    } else {
+      // Green with nothing spare is still green: the goal was met, which is what this card now
+      // answers. The amount goes on the line below rather than in the label so the verdict and
+      // the transfer to make are not competing for the same line.
+      lbl.textContent = goalDest.done ? 'Goal already sent' : 'Enough for your goal';
+      statusEl.textContent = headline > 0.5 ? `Transfer ${money(headline)} to ${saver}` : `Nothing spare for ${saver}`;
+    }
+  }
+  else if(showingSweep){
+    const saver = saverNameById(excessSaverAccountId) || 'your misc saver';
+    if(headline < 0.5){ card.classList.add('zero'); lbl.textContent = `Nothing spare for ${saver}`; }
     else lbl.textContent = `Heading for ${saver} at month end`;
   }
   // A goal that has been ticked as sent is done, so the card stays green rather than falling to
@@ -3770,6 +3802,7 @@ function updateSummary(){
   else if(Math.abs(inHand) < 0.5){ card.classList.add('zero'); lbl.textContent = applyBalanceToTotal ? 'Projected to break even (after your goal)' : 'Spent exactly what you\u2019ve earned, after your goal'; }
   else if(inHand < 0){ card.classList.add('over'); lbl.textContent = applyBalanceToTotal ? 'Projected to go over, after your goal' : 'Over budget once your goal is set aside'; }
   else { lbl.textContent = goal > 0 ? 'Left over after your goal' : 'Left over right now'; }
+  card.classList.toggle('with-goal-status', !!statusEl.textContent);
   const goalEl = document.getElementById('goalInput');
   const goalDisplayEl = document.getElementById('goalDisplay');
   if(document.activeElement !== goalEl) goalEl.value = monthData.goal ? monthData.goal : '';
@@ -3787,8 +3820,6 @@ function updateSummary(){
   sentBtn.title = sent
     ? 'Marked as already transferred — the close sends it to your misc saver instead. Tap to undo.'
     : 'Tick this once you have moved the goal to its saver yourself';
-  const statusEl = document.getElementById('goalStatus');
-  statusEl.textContent = '';
   renderMonthCloseBar();
   recalcTotalsInPlace();
 }
