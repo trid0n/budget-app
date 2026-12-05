@@ -2046,3 +2046,40 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     anchors the whole pay schedule through `payAnchorFromPayLine()`, and `balance_mode:'manual'`
     supplies the balance. Seeded against the user's own numbers it reproduces their December
     exactly: reserve $1,200 to Feb 2027, next extra pay Mar 2027, runway 6 days at $103.23.
+
+90. **The Budget card counted a whole month's costs against a balance its pay had not reached.**
+    Reported as "November's close asked me to leave an amount back and then in December I am
+    suddenly $1.1k short of my goal". Reproduced exactly in the harness on 5 December (pay not
+    landed, nothing crossed off, balance = only what November's close left behind): the card read
+    `$1,100.00 short of $1,100.00` on a month that was **$5,600 up** by `leftOverParts().inHand`.
+    **`monthSweepFigure` was unbalanced for an open period.** `heldRemaining` subtracts everything
+    the month has still to pay, but item 69 had removed `unreceivedIncome` — rightly, for the
+    close, where the figure is cash about to leave a real account. Item 70 then pointed the Budget
+    tab's headline at that same figure, and item 89 pointed the goal verdict at it too. So from
+    the 1st until the last pay of the month landed, the card was wrong by exactly the income still
+    to come. It is not a conservative figure, it is a half-projection: subtract the costs ahead,
+    ignore the income ahead.
+    `incomingThisPeriod(key, unreceived)` is the mirror of `heldBackRemaining`, **gated on the
+    same `isClosedPeriod` test** — so both terms are present together or absent together, and
+    `fig.amount` is untouched. `fig.projected` is the same sum with the income in, and only the
+    Budget card uses it (`sweepDestinations(fig, true)`). **On a closed period the two are the
+    identical number**, which is every month that actually gets closed — verified byte-for-byte
+    with $7,800 of unreceived income deliberately sitting on a finished November, and
+    `closeFigureNow()` still replays `amount` to the cent with no change of its own.
+    **Two figures, deliberately, against item 56's rule** — because they are not the same thing.
+    "What may leave the account now" and "where will this month land" differ only while a period
+    is running, and only the first moves money. The close panel's own check says the difference
+    out loud (`not in this figure` · `Budget tab: $4,580.65`), the same way items 69/73/76 announce
+    terms left out.
+    Wording follows the same split: `Transfer $X to <saver>` only on a closed period, where the
+    figure is cash; while the month runs it reads `$X to <saver> at month end`, because asking for
+    a transfer the month's pay has not all arrived for is the overdraw item 69 was about.
+    **The control that makes the fix meaningful**: an open December whose costs are raised to
+    $9,000 still goes red and still says `$1,100.00 short`. The fix adds the missing term; it does
+    not make everything green.
+    **A chip was clipped and the measurement said it wasn't.** `.mc-chip` reported
+    `scrollWidth === clientWidth` because the chip was not clipping its own text — `.mc-list`
+    (`overflow:hidden`) was clipping the 301px chip inside a 286px row. Item 83's trap again, in
+    the other direction: measure the child against its CONTAINER's right edge, not against itself.
+    Found by screenshotting at 375. Chips are now fragments (96px, 126px into 270px), and a sweep
+    of every chip in the panel confirms none of the others overflow their row.

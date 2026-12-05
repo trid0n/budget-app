@@ -3735,7 +3735,7 @@ function updateSummary(){
   // Worked out once and used twice - for the headline and for the goal box below it. The figure
   // behind it walks every loaded transaction (laterPeriodCreditsInBalance), and this runs on
   // every render including per keystroke, so it must not be computed per reader.
-  const dests = showingSweep ? sweepDestinations(monthSweepFigure()) : null;
+  const dests = showingSweep ? sweepDestinations(monthSweepFigure(), true) : null;
   const goalDest = dests ? dests.find(d => d.key === 'goal') : null;
   const headline = dests ? (dests.find(d => d.key === 'excess') || {amount: 0}).amount : inHand;
   document.getElementById('rtaAmt').textContent = money(headline);
@@ -3784,7 +3784,12 @@ function updateSummary(){
       // answers. The amount goes on the line below rather than in the label so the verdict and
       // the transfer to make are not competing for the same line.
       lbl.textContent = goalDest.done ? 'Goal already sent' : 'Enough for your goal';
-      statusEl.textContent = headline > 0.5 ? `Transfer ${money(headline)} to ${saver}` : `Nothing spare for ${saver}`;
+      // "Transfer" only once the period is over and the figure is cash in the account. While the
+      // month is still running this is where it is HEADING - saying transfer would be asking for
+      // money that this month's pay has not all landed for yet.
+      statusEl.textContent = headline <= 0.5 ? `Nothing spare for ${saver}`
+        : isClosedPeriod(settings.currentMonth) ? `Transfer ${money(headline)} to ${saver}`
+        : `${money(headline)} to ${saver} at month end`;
     }
   }
   else if(showingSweep){
@@ -3877,10 +3882,22 @@ function laterPeriodCreditsInBalance(){
 function heldBackRemaining(key, remaining){
   return isClosedPeriod(key) ? 0 : Math.round((Number(remaining)||0) * 100) / 100;
 }
+// The mirror of heldBackRemaining, on exactly the same test, and it exists because subtracting
+// the costs a period has still to pay while ignoring the income it has still to receive is not a
+// conservative figure, it is an unbalanced one. Mid-December that read $1,100 short of a $1,100
+// goal on a month that was $5,600 up, because the whole month's costs were counted against a
+// balance the month's pay had not reached yet.
+// It feeds `projected` only, never `amount` - item 69 stands for the figure that moves money, and
+// a closed period has neither term, so the two are the same number on every month that is
+// actually closed.
+function incomingThisPeriod(key, unreceived){
+  return isClosedPeriod(key) ? 0 : Math.round((Number(unreceived)||0) * 100) / 100;
+}
 function monthSweepFigure(){
   const p = leftOverParts();
   const bal = p.effectiveBalance == null ? 0 : p.effectiveBalance;
   const heldRemaining = heldBackRemaining(settings.currentMonth, p.totals.remaining);
+  const incoming = p.effectiveBalance == null ? 0 : incomingThisPeriod(settings.currentMonth, p.totals.unreceivedIncome);
   const laterCredits = p.effectiveBalance == null ? 0 : laterPeriodCreditsInBalance();
   // Held back so the coming months can each spend the levelled figure - see smoothingReserve().
   // Sweeping this out is precisely what would break smoothing: the surplus from a 3-pay month is
@@ -3898,12 +3915,18 @@ function monthSweepFigure(){
     ...p,
     balanceCounted: p.effectiveBalance != null,
     periodIsCurrent: isCurrentPeriod(settings.currentMonth),
-    laterCredits, reserve, heldRemaining, runway, runwayInfo,
-    // unreceivedIncome is deliberately NOT added. It belongs in the Budget tab's projection -
-    // "how will this month end up" - but this figure is money about to leave a real account, and
-    // income that has not arrived cannot be transferred. Counting it overdrew the account by
-    // exactly the amount still expected.
-    amount: Math.round((bal - heldRemaining - laterCredits - reserve - runway) * 100) / 100
+    laterCredits, reserve, heldRemaining, runway, runwayInfo, incoming,
+    // unreceivedIncome is deliberately NOT added here. This figure is money about to leave a real
+    // account, and income that has not arrived cannot be transferred - counting it overdrew the
+    // account by exactly the amount still expected.
+    amount: Math.round((bal - heldRemaining - laterCredits - reserve - runway) * 100) / 100,
+    // ...and `projected` is the same sum WITH it, for the Budget tab's card, which answers a
+    // different question: not "what may leave the account now" but "where will this month land".
+    // That card already subtracts a whole open month's uncrossed costs, so leaving the matching
+    // income out made every open month read as a disaster until the last pay had landed.
+    // On a closed period `incoming` is 0 and the two are identical, which is every month that
+    // actually gets closed.
+    projected: Math.round((bal + incoming - heldRemaining - laterCredits - reserve - runway) * 100) / 100
   };
 }
 // Transactions the app considers part of the month being closed. periodKeyForTx is the same
@@ -3942,7 +3965,13 @@ function monthCloseChecks(){
     out.push({level:'ok', key:'latercredits', text:`${money(fig.laterCredits)} in the balance belongs to a later period`, detail:'Already held back — a pay landing in the last week of a month funds the month after it, so it has been subtracted rather than swept.'});
   }
   if(fig.totals.unreceivedIncome > 0){
-    out.push({level:'ok', key:'duein', icon: MC_IC.waiting, text:`${money(fig.totals.unreceivedIncome)} of income has not arrived yet`});
+    // Why the chip: this figure and the Budget tab's card now differ by exactly this amount while
+    // a period is still running, and a term that silently vanishes from one of two numbers is
+    // indistinguishable from a term nobody thought of.
+    out.push({level:'ok', key:'duein', icon: MC_IC.waiting, text:`${money(fig.totals.unreceivedIncome)} of income has not arrived yet`,
+      // Fragments, not sentences: .mc-list is overflow:hidden, so a chip wider than the row is
+      // silently cut off rather than wrapped (item 83). The row is 286px at 375.
+      bits: fig.incoming > 0 ? ['not in this figure', `Budget tab: ${money(fig.projected)}`] : []});
   }
   // Names the pay date and the daily rate it used, for the same reason the reserve names its
   // month: a bare "kept back $1,240" cannot be checked, while "11 days at $113 a day, to 12 May"
@@ -4222,9 +4251,11 @@ function saverNameById(id){
 // adjusted and transferred by hand in Up, so claiming them here only held money back from a
 // figure the transfers are then made out of anyway. templateTransferTotal() is still written to
 // the record, and a check names the figure so it isn't silently dropped.
-function sweepDestinations(fig){
+// `projected` splits the Budget card's forward-looking figure instead of the close's cash one.
+// The two differ only on a period that is still running - see monthSweepFigure.
+function sweepDestinations(fig, projected){
   const out = [];
-  let left = fig.amount;
+  let left = projected ? fig.projected : fig.amount;
   const goal = Number(fig.goal) || 0;
   if(goal > 0){
     // Already moved out of spending by hand during the month, so it is not in the balance any
