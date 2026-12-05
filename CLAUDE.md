@@ -2178,3 +2178,23 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     Note what this does NOT change: `unreceivedIncomeNow` still nets against transactions rather
     than trusting the flag, so the figures stay right even where the two drift apart (a line
     un-ticked by hand, or a month not yet opened since this shipped).
+
+94. **The close panel's headline named the misc saver but held the whole sweep.** Reported from a
+    screenshot: the Budget card said `$2,073.30 to Misc stuff at month end` while the panel beside
+    it said `HEADING FOR MISC STUFF AT MONTH END $3,173.30`. Both figures were right and the split
+    below them was right too — `$1,100` to the goal saver plus `$2,073.30` leftover IS `$3,173.30`.
+    Only the LABEL was wrong, and it had been since item 91 wrote it: item 67 moved the goal out of
+    the deductions and into the split, so the panel's figure is everything leaving the spending
+    account, not what reaches one saver. Naming that saver on the total guaranteed it would
+    contradict the card, which quotes the leftover row alone.
+    Now `Heading out of spending at month end`, parallel to the closed-period
+    `Safe to transfer out of spending`, which never named a saver and was always right. The card's
+    own labels are unchanged — there the figure really is the excess destination.
+    **Generalise, and this is the third time in this file**: a label that names a destination has
+    to be checked against the figure beside it every time the figure's composition changes. Item
+    59 is the same bug with a sign instead of a destination.
+    Verified all four branches live: open/positive, closed/positive, open/negative
+    (`Not on track to transfer anything`), closed/negative (`Nothing safe to transfer`), with the
+    split summing to the figure in both periods and the card's Misc figure equal to the Leftover
+    row to the cent. Checked at 1280 and at 375 in dark — the pill wraps to two lines, as the old
+    one did.

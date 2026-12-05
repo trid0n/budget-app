@@ -4347,7 +4347,7 @@ function renderMonthClosePanel(){
   body.innerHTML = `
     <div class="mc-figure">
       <div><span class="mc-figure-lbl${figure > 0 ? '' : ' short'}">${figure > 0
-        ? (projecting ? `Heading for ${escapeAttr(saverNameById(excessSaverAccountId) || 'your savers')} at month end` : 'Safe to transfer out of spending')
+        ? (projecting ? 'Heading out of spending at month end' : 'Safe to transfer out of spending')
         : (projecting ? 'Not on track to transfer anything' : 'Nothing safe to transfer')}</span></div>
       <div class="mc-figure-amt${figure > 0 ? '' : ' short'}">${money(figure)}</div>
       <div class="mc-terms">${terms.map(t => `<div class="mc-term"><span class="mc-term-ic">${t.icon || ''}</span><span class="mc-term-lbl">${escapeAttr(t.label)}</span><span class="mc-term-val${t.neg ? ' neg' : ''}">${t.value}</span></div>`).join('')}</div>
