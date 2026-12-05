@@ -9425,7 +9425,20 @@ function autoApplyTxRules(){
     // applied like any other rule-matched transaction below - an incoming "Cover from
     // X" side of a transfer pair isn't a savings transfer and is never mapped.
     const transferAccountId = isInternalTransfer(t) ? (t.relationships.transferAccount.data.id || null) : null;
-    const transferRule = (transferAccountId && amt < 0) ? transferRules[transferAccountId] : null;
+    const isOutTransfer = !!transferAccountId && amt < 0;
+    // The monthly saver batch files itself. A transfer in the start-of-month window resolves
+    // through its saved rule or, failing that, the template item sharing the saver's name -
+    // the same two routes the batch banner offers, taken without being asked. The template
+    // route is window-gated on purpose: a one-off top-up mid-month is not the batch, and a
+    // name match is a weaker signal than a rule the user went and saved.
+    const inBatchWindow = isOutTransfer && inStartOfMonthTransferWindow(t);
+    const transferRule = isOutTransfer ? transferRules[transferAccountId] : null;
+    // The accounts list arrives after the first render, so the saver's display name may not be
+    // known yet - and a transfer that falls through to the default exclude below is excluded for
+    // good, since that branch only ever fires on a transaction nobody has seen. Leave it
+    // untouched entirely and let a later render, with the names in hand, decide.
+    if(inBatchWindow && !transferRule && !existing && !upAccountNameCache[transferAccountId]) return;
+    const transferTarget = transferRule || (inBatchWindow ? findTransferGuess(transferAccountId) : null);
     // A reimbursed expense (a matching "Cover from X" transfer landed within 48h for the
     // same amount - see findCoverSourceForTx) never counts against the budget, so it's
     // always kept excluded - unlike every other rule below, this overrides even a prior
@@ -9460,7 +9473,7 @@ function autoApplyTxRules(){
       changed = true;
       return;
     }
-    if(isCoverOrTransfer && !transferRule){
+    if(isCoverOrTransfer && !transferTarget){
       // Only ever fires the first time a transaction is seen (existing is still
       // undefined) - once the user has excluded, un-excluded, or manually assigned it,
       // that choice sticks and isn't silently overwritten on the next render/refresh.
@@ -9490,7 +9503,7 @@ function autoApplyTxRules(){
     // enough that a plain calendar test both failed to assign those transactions to the cycle
     // they belong to AND assigned them into the previous one while it was on screen.
     if(periodKeyForTx(t) !== settings.currentMonth) return;
-    const target = getRuleTargetForTx(t.attributes.description, amt) || (transferRule ? {categoryName: transferRule.categoryName, itemName: transferRule.itemName} : null) || incomeSourceTargetForTx(t);
+    const target = getRuleTargetForTx(t.attributes.description, amt) || (transferTarget ? {categoryName: transferTarget.categoryName, itemName: transferTarget.itemName} : null) || incomeSourceTargetForTx(t);
     if(!target) return;
     const found = findCatItemByName(target.categoryName, target.itemName);
     if(!found) return;
@@ -9500,6 +9513,12 @@ function autoApplyTxRules(){
     const dest = routeThroughOverflow(found, amt);
     if(dest.overflowFrom) noteOverflowed(dest.overflowFrom, t.id);
     applyTxAmountToItem(dest.cat.id, dest.item, amt);
+    // A saver transfer IS the whole of what that line costs this month, so the batch crosses its
+    // own rows off rather than leaving the banner to ask - the other half of "link and cross
+    // off". Window-gated like the target above, since outside it a mapped saver can still take
+    // a one-off top-up, which is not the line being settled. Never when the transaction was
+    // routed past a cap: the row it landed on is not the one the transfer was for.
+    if(inBatchWindow && transferTarget && !dest.overflowFrom) dest.item.charged = true;
     const merchantKey = extractMerchantKey(t.attributes.description, amt);
     txAssignments[t.id] = {monthKey: settings.currentMonth, catId: dest.cat.id, itemId: dest.item.id, itemName: dest.item.name, categoryName: dest.cat.name, merchantKey, txAmt: Math.abs(amt), desc: t.attributes.description, date: t.attributes.createdAt};
     changed = true;
@@ -10846,6 +10865,13 @@ document.getElementById('manageTxRulesBtn').addEventListener('click', () => {
 // clicking a highlighted row's own name removes it from the group instead of excluding it
 // from the budget entirely (that's still what the exclude button is for).
 const START_OF_MONTH_TRANSFER_WINDOW_MS = 48 * 60 * 60 * 1000; // covers bank processing running a little late without reaching into the rest of the month
+// Shared by the group detection below and by autoApplyTxRules, which files the batch on its own -
+// the two must not be able to disagree about what counts as the start-of-month batch.
+function inStartOfMonthTransferWindow(t){
+  const txDate = new Date(t.attributes.createdAt);
+  const monthStart = new Date(txDate.getFullYear(), txDate.getMonth(), 1);
+  return (txDate - monthStart) <= START_OF_MONTH_TRANSFER_WINDOW_MS;
+}
 let transferGroupExcluded = new Set(); // tx ids the user has manually pulled out of the group this session
 let transferGroupManual = new Set(); // tx ids the user has dragged INTO the group that auto-detection didn't pick up (e.g. a transfer that landed a few days after the batch)
 let transferGroupHighlightIds = new Set(); // recomputed every render - the currently INCLUDED subset
@@ -10932,11 +10958,8 @@ function transferBatchCandidates(){
   visible.forEach((t, idx) => {
     if(!canJoinTransferGroup(t)) return;
     const manual = transferGroupManual.has(t.id);
-    const txDate = new Date(t.attributes.createdAt);
-    const monthStart = new Date(txDate.getFullYear(), txDate.getMonth(), 1);
-    const inAutoWindow = (txDate - monthStart) <= START_OF_MONTH_TRANSFER_WINDOW_MS;
     // Outside the auto window it only counts once the user has explicitly dragged it in.
-    if(!inAutoWindow && !manual) return;
+    if(!inStartOfMonthTransferWindow(t) && !manual) return;
     const target = resolveTransferGroupTarget(t);
     // Nothing is dropped for being already attributed or already crossed off - a transfer
     // that's ALREADY sitting on the right item is still part of the batch visually, and

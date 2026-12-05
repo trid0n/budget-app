@@ -2222,3 +2222,43 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     Verified: no token → silent; open month with one unlinked line → ok, named; every line linked →
     "Every income line has a transaction behind it"; a hand-ticked line → left alone; nine unlinked
     → six names plus `+3 more`; closed November → warn with the explanation.
+
+96. **The monthly saver batch files itself.** Asked for as "make the link and cross off feature
+    automatically look for those connected monthly transfers (based off the template) and auto
+    link/cross off without me prompting". The machinery all existed — item 43's banner resolves
+    each transfer through its saved `transferRules` entry or, failing that, `findTransferGuess`
+    (the saver's Up display name against TEMPLATE item names) — it just waited for a press.
+    What was actually in the way is that `autoApplyTxRules` treated the two routes differently:
+    a transfer with a saved RULE already auto-linked, while one matching only by template name
+    fell into `if(isCoverOrTransfer && !transferRule)` and was **excluded on sight**. That branch
+    fires once and only once, so the exclude was permanent and the banner was the only way back.
+    Now `transferTarget = transferRule || (inBatchWindow ? findTransferGuess(...) : null)` gates
+    that branch, and `dest.item.charged = true` after `applyTxAmountToItem` does the cross-off
+    half. `inStartOfMonthTransferWindow(t)` was lifted out of `transferBatchCandidates` so the
+    auto path and the group detection cannot disagree about what the batch is.
+    **Three deliberate limits.** The template route is window-gated (48h from the 1st) while the
+    saved-rule route stays as it was: a one-off top-up to a mapped saver mid-month is not the
+    line being settled, and a name match is a weaker signal than a rule someone saved. The
+    cross-off is window-gated too, and skipped when `routeThroughOverflow` moved the transaction
+    — the row it landed on is not the one the transfer was for. And **no rule is written**: the
+    banner's commit saves one, but a rule applied silently freezes a wrong name match into a
+    settings list nobody looks at, where the match simply re-derives each month and a renamed
+    item fixes itself.
+    **Adjacency is deliberately NOT required here**, unlike the banner's "must be touching another
+    transfer" rule. That rule exists because a commit acts on a whole run, and it is computed over
+    `visibleUpTransactions()` — so it moves with the active search filter. Attribution must not
+    depend on what is on screen.
+    **The race that would have been permanent**: `upAccountNameCache` is filled by the `/accounts`
+    response, which lands after the first `autoApplyTxRules`. Without a guard, every batch
+    transfer would hit the default-exclude branch before its saver had a name, and that branch
+    never fires twice. A first-seen batch-window transfer with no cached name is now left
+    completely untouched for a later render to decide.
+    Verified against a fake Up API with three adjacent 1 Dec transfers, savers named after
+    template items and **no saved rules at all**: all three linked, all three rows crossed off,
+    amounts exact, banner gone, `transferRules` still empty. Controls — a 10 Dec top-up to the
+    same saver is still excluded and leaves its item untouched; a transfer the user had already
+    excluded stays excluded; a saver whose name matches nothing in the template is excluded as
+    before; and one whose name is unknown is untouched, then links correctly on the next run once
+    the name arrives.
+    The banner is untouched and still earns its place: manual drags, and savers that resolve to
+    nothing.
