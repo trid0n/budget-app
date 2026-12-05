@@ -2149,3 +2149,32 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     **Generalise**: a figure named for a fact about the world ("not received") but computed from a
     manual flag is only as true as the user's bookkeeping — and when it is added to a real balance,
     the gap between the two is a double count, not a rounding error.
+
+93. **An income line now crosses itself off when its pay lands.** The follow-on to 92, which made
+    the FIGURES read a landed pay correctly while the row still showed as outstanding — the ledger
+    contradicting its own numbers. This relaxes item 50's "assigning onto an existing line crosses
+    nothing off" **for income only**, and the asymmetry is the point: a charge against Food does
+    not mean Food is done for the month, where a pay arriving IS that income line being paid.
+    `applyTxAmountToItem` sets `charged` on an income assignment, which covers every path that
+    attributes one (the assign modal, confirm-guess, create-and-assign, the auto-rules, the saver
+    batch). It can cross off unconditionally because that same function has already rewritten the
+    line's amount to what landed — for income there is no "partly covered" state to get wrong.
+    **The mirror matters as much**, or a line sits struck through at $0 forever:
+    `reverseTxAssignment` un-crosses an income line once its LAST linked transaction goes, which
+    covers unassign, re-point and exclude since all three share it. The transaction being reversed
+    is still in `txAssignments` at that moment, so it is excluded by id rather than by count.
+    The re-file path (`refileAssignmentsToCurrentMode`) sets both ends itself, as it already does
+    for the amounts: destination crossed, source un-crossed when nothing is left linked — beside
+    the existing rule that puts the template estimate back there.
+    `crossOffReceivedIncome()` in `finishLoadMonth` brings months saved before this rule into line,
+    using the same test as `unreceivedIncomeNow` so the ledger can only ever agree with the
+    figures. It writes, so each month is corrected as it is first opened.
+    Verified end to end: a pay landing crosses the line and drops "income still to come" to 0; a
+    second transaction on the same line keeps it crossed and raises the amount; removing one of
+    two leaves it crossed; removing the last un-crosses it; excluding one un-crosses it; a COST
+    assignment still crosses nothing; and moving a pay to a month that does not exist yet builds
+    January from the template with Parkhound crossed off and every other line not, while December
+    puts the estimate back and un-crosses it.
+    Note what this does NOT change: `unreceivedIncomeNow` still nets against transactions rather
+    than trusting the flag, so the figures stay right even where the two drift apart (a line
+    un-ticked by hand, or a month not yet opened since this shipped).

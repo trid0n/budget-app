@@ -6329,10 +6329,24 @@ function showEmptyState(){
   const useTpl = document.getElementById('useTemplateBtn');
   if(useTpl) useTpl.onclick = () => { monthData = buildFromTemplate(); finishLoadMonth(); saveMonthIncomeEmoji(); };
 }
+// An income line crosses itself off when its pay lands (see applyTxAmountToItem), but every
+// month saved before that rule existed holds lines whose money is plainly linked and whose row
+// still reads as outstanding. Brought into line on load, using the same test unreceivedIncomeNow
+// uses, so the ledger can only ever agree with the figures rather than contradicting them.
+function crossOffReceivedIncome(){
+  if(!monthData) return;
+  monthData.income.forEach(i => {
+    const amt = Number(i.amount) || 0;
+    if(i.charged || amt <= 0) return;
+    const landed = getTxsForItem('income', i.id).reduce((s, x) => s + (Number(x.amt) || 0), 0);
+    if(landed >= amt - 0.005) i.charged = true;
+  });
+}
 async function finishLoadMonth(){
   document.getElementById('monthEmptyState').style.display='none';
   document.getElementById('monthContent').style.display='block';
   document.getElementById('notesArea').value = monthData.notes || '';
+  crossOffReceivedIncome();
   renderBalanceModeToggle();
   renderPeriodModeToggle();
   renderLedger();
@@ -8852,7 +8866,7 @@ async function refileAssignmentsToCurrentMode(moves, opts){
       const stillLinked = Object.keys(txAssignments).some(id => id !== mv.txId && !txAssignments[id].excluded
         && txAssignments[id].monthKey === mv.from && txAssignments[id].catId === mv.a.catId && txAssignments[id].itemId === mv.a.itemId);
       const tplInc = (isIncome && !stillLinked && monthTemplate) ? monthTemplate.income.find(i => lc(i.name) === lc(srcItem.name)) : null;
-      if(isIncome && !stillLinked) srcItem.amount = tplInc ? (Number(tplInc.amount)||0) : 0;
+      if(isIncome && !stillLinked){ srcItem.amount = tplInc ? (Number(tplInc.amount)||0) : 0; srcItem.charged = false; }
       else srcItem.amount = Math.round(((Number(srcItem.amount)||0) - amt) * 100) / 100;
     }
     const prior = Object.values(txAssignments).filter(x => !x.excluded && x.monthKey === mv.to && x.catId === dstCatId && x.itemId === dstItem.id).length;
@@ -8860,6 +8874,7 @@ async function refileAssignmentsToCurrentMode(moves, opts){
       // Income keeps its first-pay-replaces-the-estimate rule, same as applyTxAmountToItem.
       if(isIncome && prior === 0) dstItem.amount = Math.round(amt * 100) / 100;
       else dstItem.amount = Math.round(((Number(dstItem.amount)||0) + amt) * 100) / 100;
+      if(isIncome) dstItem.charged = true;
     }
     // Only rows in the month actually on screen can be flashed. Captured before the ids are
     // overwritten below, since the source row is identified by the assignment's OLD ids.
@@ -10237,6 +10252,10 @@ function reverseTxAssignment(txId){
   // subtracted from when the transaction moves away or gets excluded.
   if(prevItem && !isSourceSyncedItem(prevItem.name)){
     prevItem.amount = Math.round(((Number(prevItem.amount)||0) - prev.txAmt) * 100) / 100;
+    // The mirror of applyTxAmountToItem crossing an income line off when its pay lands: with the
+    // last linked transaction gone the money is outstanding again, so the strike has to go too.
+    // This transaction is still in txAssignments at this point, hence excluding it by id.
+    if(prev.catId === 'income' && !getTxsForItem('income', prevItem.id).some(t => t.txId !== txId)) prevItem.charged = false;
   }
 }
 // The month being corrected isn't on screen, so it has to be loaded, decremented and saved on
@@ -10296,12 +10315,18 @@ function applyTxAmountToItem(catId, item, txAmt){
   // transaction landed, then re-synced back on the next load, flip-flopping all month.
   if(isSourceSyncedItem(item.name)) return;
   const amt = Math.abs(Number(txAmt)) || 0;
-  if(catId === 'income' && getTxsForItem(catId, item.id).length === 0){
+  const existing = getTxsForItem(catId, item.id);
+  // A pay landing on an income line IS that line being paid, and the amount written here is
+  // what landed - so the row crosses itself off. Costs are deliberately left alone: a charge
+  // against Food doesn't mean Food is done for the month, where a pay arriving does.
+  if(catId === 'income' && existing.length === 0){
     item.amount = Math.round(amt * 100) / 100;
+    item.charged = true;
     return;
   }
-  const existingTotal = getTxsForItem(catId, item.id).reduce((s,t) => s + (Number(t.amt)||0), 0);
+  const existingTotal = existing.reduce((s,t) => s + (Number(t.amt)||0), 0);
   item.amount = Math.round((existingTotal + amt) * 100) / 100;
+  if(catId === 'income') item.charged = true;
 }
 // Core single-transaction exclude, shared by the plain exclude button and its bulk-select
 // caller below - reverses any prior contribution to an item before marking it excluded,
