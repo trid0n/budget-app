@@ -2262,3 +2262,36 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     the name arrives.
     The banner is untouched and still earns its place: manual drags, and savers that resolve to
     nothing.
+
+97. **Nothing was learned across a refresh: the guesser compared a column that does not exist.**
+    Reported as "I keep needing to attribute ptv transactions to ptv, why is it not learning".
+    `findRawGuessForTx`'s copy-a-past-assignment strategy tested `a.merchantKey !== key`, but
+    **`merchant_key` and `category_name` are not columns on `tx_assignments`** (nor is
+    `categoryName`, already noted in items 29/49/51) - so `loadTxAssignments` returns every row
+    with both undefined and the loop matched NOTHING after any reload. Only assignments made in
+    the same session could ever be copied. Measured in the harness: with a November PTV
+    assignment stored, a December PTV charge was guessed as **"Eating out"** - the closest-amount
+    fallback - rather than ptv. A wrong chip every time, which is the manual work being reported.
+    Both are recomputed from what IS stored. Direction cannot come from `tx_amount` (absolute),
+    so it comes from the side of the ledger the assignment landed on: `catId === 'income'` is a
+    credit, anything else a debit. The category comes from `findCatById` and, when the stored
+    catId belongs to another month (the usual case - every month gets fresh ids), from whichever
+    category here holds an item of that name. **Always recomputed, never trusted when present**,
+    so one answer holds either side of a reload.
+    `pastAssignmentsByMerchant()` indexes them, keyed on `txAssignmentsVersion` (item 84): the
+    guesser runs per rendered row against 1000+ assignments, so a per-pairing `extractMerchantKey`
+    would be N*M regexes a render. Measured 32ms for 400 guesses over 1505 assignments, build
+    included. Newest first, so the guess copies the most recent decision. Excluded assignments are
+    skipped (they would otherwise seed a guess from a transaction deliberately thrown out), and a
+    pairing that does not resolve in the month on screen is skipped rather than returned - an
+    unconfirmable chip also stops the strategies below it being tried.
+    Verified end to end: hold the chip once -> rule saved -> after a reload all three PTV charges
+    auto-assigned with no interaction, item at $27.60. Controls - the real pay still copies the
+    income line; a different payer sharing its first word still does not (that guard only ever
+    ran now that the loop matches at all); a PTV CREDIT does not inherit the outgoing memory.
+    **`resolveAssignmentCatEmoji` has the same stale field and is NOT fixed** - it reads
+    `assignment.categoryName`, so after a reload every assigned row in the Up tab falls through
+    to the keyword guess. Cosmetic, and out of scope for this report.
+    **Generalise**: a field written in memory but never stored is indistinguishable from a working
+    one for the whole session that wrote it. Anything compared against a loaded row has to be
+    something `db.load*` actually returns - check the schema, not the object you remember building.
