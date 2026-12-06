@@ -3223,8 +3223,52 @@ function guessOverflowAttrs(guess){
     ? ` data-guess-overflow-cat="${escapeAttr(guess.overflowFrom.categoryName)}" data-guess-overflow-item="${escapeAttr(guess.overflowFrom.itemName)}"`
     : '';
 }
-function findRawGuessForTx(desc, amt, tx){
-  if(isInternalTransfer(tx)){
+// merchantKey and categoryName are NOT columns on tx_assignments (see db.loadTxAssignments), so
+// both come back undefined on every reload - which silently killed the whole "copy what this
+// merchant was assigned to last time" strategy, since it compared the stored merchantKey
+// directly. Nothing was ever learned across a refresh: an unruled merchant arrived with no
+// guess at all, every time, forever. Both are recomputed from what IS stored instead, and
+// always recomputed rather than trusted when present, so one answer holds either side of a
+// reload. Direction can't come from tx_amount (stored absolute), so it comes from the side of
+// the ledger the assignment landed on: an income line took a credit, a cost line a debit.
+function assignmentMerchantKey(a){
+  return extractMerchantKey(a.desc, a.catId === 'income' ? 1 : -1);
+}
+// A stored catId belongs to the month the assignment was made in, and every month gets fresh
+// ids (buildFromTemplate), so findCatById only ever answers for this month's own. Item NAMES
+// are stable across months, so the category holding that name here is the one a guess has to
+// point at - findCatItemByName resolves the pair against this month either way.
+function assignmentCategoryName(a){
+  const byId = findCatById(a.catId);
+  if(byId) return byId.name;
+  if(!monthData || !a.itemName) return a.categoryName || null;
+  const nm = a.itemName.trim().toLowerCase();
+  const cat = monthData.categories.find(c => c.items.some(i => (i.name||'').trim().toLowerCase() === nm));
+  return cat ? cat.name : (a.categoryName || null);
+}
+// Indexed rather than scanned per transaction: the guesser runs for every row in the Up list
+// and txAssignments holds a row per transaction ever assigned (1000+ here), so recomputing a
+// key for each pairing would be ~N*M regex calls per render. Keyed on txAssignmentsVersion,
+// which every path that changes an assignment already bumps. Newest first, so the guess copies
+// the most recent decision about that merchant rather than whichever row came first.
+let pastAssignmentIndex = null, pastAssignmentIndexVersion = -1;
+function pastAssignmentsByMerchant(){
+  if(pastAssignmentIndex && pastAssignmentIndexVersion === txAssignmentsVersion) return pastAssignmentIndex;
+  const map = new Map();
+  for(const txId in txAssignments){
+    const a = txAssignments[txId];
+    if(a.excluded || !a.desc || !a.itemName) continue;
+    const k = assignmentMerchantKey(a);
+    if(!k) continue;
+    if(!map.has(k)) map.set(k, []);
+    map.get(k).push(a);
+  }
+  map.forEach(list => list.sort((x,y) => new Date(y.date||0) - new Date(x.date||0)));
+  pastAssignmentIndex = map;
+  pastAssignmentIndexVersion = txAssignmentsVersion;
+  return map;
+}
+function findRawGuessForTx(desc, amt, tx){  if(isInternalTransfer(tx)){
     // Only an outgoing transfer (money leaving spending, e.g. to a saver) can be
     // guessed this way - an incoming "Cover from X" side of a transfer pair isn't a
     // savings transfer.
@@ -3251,11 +3295,14 @@ function findRawGuessForTx(desc, amt, tx){
     // The key is only the first word, so a different payer starting the same way would copy your
     // pay's line - skip pays unless this transaction is one too.
     const thisIsPay = isIncomeSourcePay(desc, amt) && Number(amt) > 0;
-    for(const txId in txAssignments){
-      const a = txAssignments[txId];
-      if(a.merchantKey !== key) continue;
+    const past = pastAssignmentsByMerchant().get(key) || [];
+    for(const a of past){
       if(!thisIsPay && a.catId === 'income' && isIncomeSourcePay(a.desc, a.txAmt)) continue;
-      return {categoryName: a.categoryName, itemName: a.itemName, reason: 'merchant'};
+      const categoryName = assignmentCategoryName(a);
+      // Only a pair that actually resolves in the month on screen is worth offering: a chip
+      // naming an item this month hasn't got can't be confirmed, and returning it stops the
+      // strategies below ever being tried.
+      if(categoryName && findCatItemByName(categoryName, a.itemName)) return {categoryName, itemName: a.itemName, reason: 'merchant'};
     }
   }
   if(!monthData) return null;
