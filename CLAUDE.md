@@ -2296,32 +2296,24 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     one for the whole session that wrote it. Anything compared against a loaded row has to be
     something `db.load*` actually returns - check the schema, not the object you remember building.
 
-98. **A repeat assignment writes the rule itself.** The other half of item 97's report: the fix
-    restored the GUESS, but a guess still has to be tapped, and the only things that ever wrote a
-    `tx_rules` row were press-and-hold (item 48) and the ✓ on the 9s popup — neither discoverable.
-    So the same merchant could be corrected by hand forever without the app ever concluding
-    anything. `maybeLearnMerchantRule()` writes the rule once the same merchant has been assigned
-    by hand to the same item `AUTO_RULE_AFTER` (2) times: the third one onwards lands on its own.
-    Counted off `pastAssignmentsByMerchant()` rather than a tally of its own — the assignments
-    already record every decision, so one later unassigned or excluded correctly stops counting.
-    **Worked out BEFORE `applyBulkAssignIfSelected`** at both call sites: ctrl-clicking a run of
-    rows onto one line is a single decision, not one per row, and it must not reach the threshold
-    by itself. The rows it creates are ordinary history and do count towards the next single
-    assignment. Three refusals, each for a real collision: a rule that already exists (either
-    answer was deliberate), a held "never suggest" on that pairing, and the linked income source's
-    pay — which already routes itself to the `$`-marked line, and whose key is only the payer's
-    first word, so a rule would catch every other credit starting the same way (item 51). Another
-    recurring credit still learns.
-    Said out loud in the toast, with where to undo it, and the old "always?" popup is skipped once
-    the repeat has answered it.
-    **The toast could not carry a sentence, and this is the item-85 trap in the plain toast.**
-    `.toast` is `left:50%` with no `right`, so its shrink-to-fit containing block is half the
-    viewport and `max-width` cannot widen it: measured at 375, the message rendered 188px wide and
-    130px tall. `.toast.wide` applies the explicit width `.toast.err` already needed; opt-in,
-    since a blanket `width` would stretch every two-word toast to 420px. After: 343px of 375, 77px
-    tall, no page overflow; unchanged (180px) for the short ones.
-    Verified end to end on a clean store: first manual assignment writes no rule and still offers
-    the popup, the second (a plain TAP on the now-working guess) writes it and says so, the third
-    transaction is already assigned by the time the list re-renders. Controls — a two-row bulk
-    writes nothing and the next single one then does; a blocked pairing, an excluded history row
-    and the income-source pay all refuse.
+98. **Rejected: writing a merchant rule automatically after a repeat assignment.** Offered as the
+    other half of item 97 and asked for, then withdrawn once it existed — "I do want control, I
+    don't want it to auto assign after the 2nd time I assign it a certain way." Built, verified
+    and reverted in full (`e60aa8a`, reverted the same day; the implementation is in git if it is
+    ever wanted again). It wrote a `tx_rules` row once the same merchant had been assigned by hand
+    to the same item twice, counted off the assignments themselves, worked out before the bulk
+    apply, refusing where a rule existed, where the pairing was blocked, and for the income
+    source's pay.
+    **The principle to keep: a rule is a standing instruction about money, so it is given, never
+    inferred.** Repetition is evidence of a habit, not consent to automate it — and a rule written
+    from behaviour lands in a list nobody opens, doing something silently that was never asked
+    for. The same reasoning item 96 gives for not saving a transfer rule from a name match.
+    What the report actually needed was item 97 (the guess was broken) plus knowing the gesture:
+    **press and hold the `?` chip** to confirm and always remember, **hold the ×** to never suggest
+    that pairing again, or the ✓ on the popup after assigning through the search box. Reviewed and
+    removed under Manage rules on the Up tab. If that keeps being forgotten, the answer is to make
+    the gesture discoverable — not to take the decision away.
+    Went with the revert: `.toast.wide` (the explicit width a toast carrying a sentence needs,
+    since `.toast` is `left:50%` with no `right` — at 375 it rendered 188px wide and 130px tall,
+    the item-85 trap in the plain toast). Worth re-adding the moment any toast carries a sentence
+    again; nothing in the app does today.

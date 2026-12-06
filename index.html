@@ -1313,11 +1313,6 @@ select.mini-select{font-family:'Inter',sans-serif; font-size:.78rem; border:1px 
 .toast.err #toastMsg::before{content:'\26A0\FE0E'; margin-right:8px; font-size:1rem;}
 /* Indeterminate, because a re-file's cost is a network round trip of unknown length - a
    percentage bar would have to invent its own progress. Shown only while work is in flight. */
-/* Same reason as .toast.err above: left:50% with no right makes the shrink-to-fit containing
-   block half the viewport, so max-width cannot widen it - at 375 a sentence wrapped into a
-   188px column 130px tall. Opt-in rather than applied to every toast, which would stretch the
-   short ones to 420px for nothing. */
-.toast.wide{width:min(420px, calc(100vw - 24px));}
 .toast-bar{display:none; height:3px; margin-top:10px; border-radius:999px; background:rgba(128,128,128,.28); overflow:hidden;}
 .toast.loading .toast-bar{display:block;}
 .toast-bar i{display:block; height:100%; width:38%; border-radius:999px; background:var(--gold); animation:toastBarSlide 1.15s cubic-bezier(.5,0,.5,1) infinite;}
@@ -2942,7 +2937,6 @@ function toast(msg, opts){
   const error = !!(opts && opts.error);
   el.classList.toggle('loading', loading);
   el.classList.toggle('err', error);
-  el.classList.toggle('wide', !!(opts && opts.wide));
   el.classList.add('show');
   clearTimeout(toastTimer);
   if(!loading) toastTimer = setTimeout(() => el.classList.remove('show'), error ? 11000 : 2400);
@@ -10497,14 +10491,12 @@ function completeTxAssignment(catId, itemId, itemName){
   // the picker applies to everything this assignment touches, not just the row that was opened.
   const toMonth = (document.getElementById('txAssignMonthPick') || {}).value || settings.currentMonth;
   const alsoMoving = toMonth !== settings.currentMonth ? [...selectedTxIds] : [];
-  const merchantKey = extractMerchantKey(txAssignCurrent.desc, txAssignCurrent.amt);
-  // Before the bulk apply, for the reason given in confirmTxGuess.
-  const learned = !txAssignCurrent.transferAccountId && maybeLearnMerchantRule(merchantKey, cat.name, itemName, txAssignCurrent.desc, txAssignCurrent.amt);
   const bulkCount = applyBulkAssignIfSelected(txAssignCurrent.id, catId, itemId, itemName);
+  const merchantKey = extractMerchantKey(txAssignCurrent.desc, txAssignCurrent.amt);
   saveTxAssignments();
   scheduleSave();
   renderIncome(); renderGroups(); updateSummary(); renderUpTxList();
-  toast((bulkCount ? `Added "${itemName}" to ${bulkCount+1} transactions.` : `Added ${money(Math.abs(txAssignCurrent.amt))} to "${itemName}".`) + learnedNote(learned, merchantKey), learned ? {wide:true} : undefined);
+  toast(bulkCount ? `Added "${itemName}" to ${bulkCount+1} transactions` : `Added ${money(Math.abs(txAssignCurrent.amt))} to "${itemName}"`);
   const txId = txAssignCurrent.id, desc = txAssignCurrent.desc, transferAccountId = txAssignCurrent.transferAccountId;
   closeTxAssignModal();
   // Not awaited: it repairs a period that isn't on screen and mustn't make the click wait.
@@ -10514,8 +10506,7 @@ function completeTxAssignment(catId, itemId, itemName){
   else refileLatePayIfNeeded(txId);
   if(bulkCount) selectedTxIds.clear();
   if(transferAccountId) maybeShowTransferRememberPopup(txId, transferAccountId, cat.name, itemName);
-  // Nothing left to ask once the repeat has already answered it.
-  else if(!learned) maybeShowRememberPopup(txId, merchantKey, desc, cat.name, itemName);
+  else maybeShowRememberPopup(txId, merchantKey, desc, cat.name, itemName);
 }
 // Shows the remember-this-merchant popup unless a rule already exists that agrees with
 // this exact assignment (nothing new to learn). If a rule exists but points somewhere
@@ -10538,34 +10529,6 @@ function blockGuessPairing(merchantKey, categoryName, itemName){
   const pos = txRules[merchantKey];
   if(pos && (pos.itemName||'').trim().toLowerCase() === (itemName||'').trim().toLowerCase()) delete txRules[merchantKey];
   saveTxRules();
-}
-// Two deliberate manual assignments of the same merchant to the same item is exactly the
-// pattern a rule exists to describe, so the third one shouldn't have to be made by hand
-// either. Press-and-hold (see bindHoldAction) is still how you say it once and up front;
-// this is the same rule written from what was actually done, because a gesture nobody knows
-// about is not a way to stop being asked. Counted from the assignments themselves rather
-// than a tally of its own: they already record every decision, and one that was later
-// unassigned or excluded correctly stops counting.
-const AUTO_RULE_AFTER = 2;
-function learnedNote(learned, merchantKey){
-  return learned ? ` Sending “${humanizeMerchantKey(merchantKey)}” here from now on — change it under Manage rules.` : '';
-}
-function maybeLearnMerchantRule(merchantKey, categoryName, itemName, desc, amt){
-  if(!merchantKey || !itemName) return false;
-  // Either way round, this merchant has already been decided: a rule that agrees needs no
-  // writing, one that disagrees was chosen on purpose, and a held "never suggest" is a no.
-  if(txRules[merchantKey] || isGuessBlocked(merchantKey, itemName)) return false;
-  // The linked income source's pay already routes itself to the $-marked line with no rule,
-  // and the key is only the payer's first word - a rule here would catch every other credit
-  // starting the same way, which is the collision item 51 had to undo.
-  if(Number(amt) > 0 && isIncomeSourcePay(desc, amt)) return false;
-  const nm = itemName.trim().toLowerCase();
-  const seen = (pastAssignmentsByMerchant().get(merchantKey) || [])
-    .filter(a => (a.itemName||'').trim().toLowerCase() === nm).length;
-  if(seen < AUTO_RULE_AFTER) return false;
-  txRules[merchantKey] = {categoryName, itemName};
-  saveTxRules();
-  return true;
 }
 function maybeShowRememberPopup(txId, merchantKey, merchantDesc, categoryName, itemName){
   if(!merchantKey) return;
@@ -10855,16 +10818,12 @@ function confirmTxGuess(txId, amt, desc, categoryName, itemName, reason, date, t
     const src = findCatItemByName(overflowFromCat, overflowFromItem);
     if(src) noteOverflowed(src, txId);
   }
-  const merchantKey = extractMerchantKey(desc, amt);
-  // Worked out BEFORE the bulk apply: ctrl-clicking a run of rows onto one line is a single
-  // decision, not one per row, so it must not be able to reach the threshold on its own. The
-  // assignments it makes are ordinary history and do count towards the next single one.
-  const learned = !transferAccountId && !rememberRule && maybeLearnMerchantRule(merchantKey, found.cat.name, found.item.name, desc, amt);
   const bulkCount = applyBulkAssignIfSelected(txId, found.cat.id, found.item.id, found.item.name);
+  const merchantKey = extractMerchantKey(desc, amt);
   saveTxAssignments();
   scheduleSave();
   renderIncome(); renderGroups(); updateSummary(); renderUpTxList();
-  toast((bulkCount ? `Confirmed "${found.item.name}" for ${bulkCount+1} transactions.` : `Confirmed — added ${money(Math.abs(Number(amt)))} to "${found.item.name}".`) + learnedNote(learned, merchantKey), learned ? {wide:true} : undefined);
+  toast(bulkCount ? `Confirmed "${found.item.name}" for ${bulkCount+1} transactions` : `Confirmed — added ${money(Math.abs(Number(amt)))} to "${found.item.name}".`);
   refileLatePayIfNeeded(txId);
   if(bulkCount) selectedTxIds.clear();
   if(transferAccountId){
