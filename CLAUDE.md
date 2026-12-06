@@ -2295,3 +2295,33 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     **Generalise**: a field written in memory but never stored is indistinguishable from a working
     one for the whole session that wrote it. Anything compared against a loaded row has to be
     something `db.load*` actually returns - check the schema, not the object you remember building.
+
+98. **A repeat assignment writes the rule itself.** The other half of item 97's report: the fix
+    restored the GUESS, but a guess still has to be tapped, and the only things that ever wrote a
+    `tx_rules` row were press-and-hold (item 48) and the ✓ on the 9s popup — neither discoverable.
+    So the same merchant could be corrected by hand forever without the app ever concluding
+    anything. `maybeLearnMerchantRule()` writes the rule once the same merchant has been assigned
+    by hand to the same item `AUTO_RULE_AFTER` (2) times: the third one onwards lands on its own.
+    Counted off `pastAssignmentsByMerchant()` rather than a tally of its own — the assignments
+    already record every decision, so one later unassigned or excluded correctly stops counting.
+    **Worked out BEFORE `applyBulkAssignIfSelected`** at both call sites: ctrl-clicking a run of
+    rows onto one line is a single decision, not one per row, and it must not reach the threshold
+    by itself. The rows it creates are ordinary history and do count towards the next single
+    assignment. Three refusals, each for a real collision: a rule that already exists (either
+    answer was deliberate), a held "never suggest" on that pairing, and the linked income source's
+    pay — which already routes itself to the `$`-marked line, and whose key is only the payer's
+    first word, so a rule would catch every other credit starting the same way (item 51). Another
+    recurring credit still learns.
+    Said out loud in the toast, with where to undo it, and the old "always?" popup is skipped once
+    the repeat has answered it.
+    **The toast could not carry a sentence, and this is the item-85 trap in the plain toast.**
+    `.toast` is `left:50%` with no `right`, so its shrink-to-fit containing block is half the
+    viewport and `max-width` cannot widen it: measured at 375, the message rendered 188px wide and
+    130px tall. `.toast.wide` applies the explicit width `.toast.err` already needed; opt-in,
+    since a blanket `width` would stretch every two-word toast to 420px. After: 343px of 375, 77px
+    tall, no page overflow; unchanged (180px) for the short ones.
+    Verified end to end on a clean store: first manual assignment writes no rule and still offers
+    the popup, the second (a plain TAP on the now-working guess) writes it and says so, the third
+    transaction is already assigned by the time the list re-renders. Controls — a two-row bulk
+    writes nothing and the next single one then does; a blocked pairing, an excluded history row
+    and the income-source pay all refuse.
