@@ -1112,9 +1112,20 @@ body.saver-dragging-active{user-select:none; -webkit-user-select:none;}
    catch in time, which is how people end up re-assigning the same merchant forever. Here it
    sits in the dialog where the decision is being made, states the rule that already exists,
    and is the only thing that writes one - a rule is given, never inferred from a repetition. */
-.tx-always{display:flex; align-items:center; gap:9px; font-size:.82rem; color:var(--ink-soft); font-weight:600; cursor:pointer; margin-top:-2px;}
-.tx-always input{width:16px; height:16px; flex:none; accent-color:var(--gold); cursor:pointer;}
-.tx-always-min{display:flex; align-items:center; gap:8px; margin-top:-6px; padding-left:25px; font-size:.8rem; color:var(--ink-faint); font-weight:600;}
+.tx-always{display:flex; align-items:center; gap:10px; width:100%; text-align:left; font-family:'Inter',sans-serif; font-size:.82rem; font-weight:600; color:var(--ink-soft); background:var(--paper-dim); border:1px solid var(--rule); border-radius:10px; padding:9px 12px; cursor:pointer; transition:background-color .15s, border-color .15s, color .15s;}
+.tx-always:hover{border-color:var(--gold);}
+.tx-always.on{background:var(--gold-bg); border-color:var(--gold); color:var(--gold);}
+/* A drawn box rather than <input type="checkbox">, which renders as the browser's own widget
+   and reads as a form rather than as part of this app - the same reason the Tech table's date
+   cell stopped being <input type="date">. --gold-bg sits well clear of the dialog's --surface
+   in both themes (see item 64), and the box carries a --gold border besides. */
+.tx-always-box{position:relative; width:18px; height:18px; flex:none; border-radius:6px; border:1.5px solid var(--ink-faint); background:var(--surface); transition:background-color .15s, border-color .15s;}
+.tx-always.on .tx-always-box{background:var(--gold); border-color:var(--gold);}
+.tx-always-box::after{content:''; position:absolute; left:6px; top:2px; width:4px; height:9px; border:solid #fff; border-width:0 2px 2px 0; transform:rotate(45deg) scale(0); transform-origin:center; transition:transform .16s cubic-bezier(.34,1.56,.64,1);}
+.tx-always.on .tx-always-box::after{transform:rotate(45deg) scale(1);}
+.tx-always-min{display:flex; align-items:center; gap:8px; margin-top:-6px; padding-left:12px; font-size:.8rem; color:var(--ink-faint); font-weight:600;}
+/* Wider than the 70px .tx-assign-threshold-amt it inherits: "any amount" clipped to "any am". */
+.tx-always-min .tx-assign-threshold-amt{width:96px;}
 /* .tx-assign-hdr/.tx-assign-sub are shared with the assign-transaction modal (.tx-assign-box),
    whose flex gap:12px is what the -8px above is calibrated against; .inline-source-panel has
    no such gap, so it needs its own positive spacing instead. */
@@ -2271,10 +2282,10 @@ try{
     <div class="tx-assign-sub">to a line item in <select id="txAssignMonthPick" class="tx-assign-month-pick"></select></div>
     <div class="tx-assign-current" id="txAssignCurrentLbl" style="display:none;"></div>
     <input type="text" id="txAssignSearch" class="up-tx-search" placeholder="Search items, or type a new name to create one…">
-    <label class="tx-always" id="txAssignAlwaysRow" data-tip="Ticked, whichever line you pick below becomes where this merchant goes from now on, with no asking. Untick it to stop. Matching is on the first word of the description, and saved rules are listed under Manage rules.">
-      <input type="checkbox" id="txAssignAlways">
-      <span id="txAssignAlwaysLbl">Always send this here</span>
-    </label>
+    <button type="button" class="tx-always" id="txAssignAlwaysRow" aria-pressed="false" data-tip="Turn this on and every future transaction from this merchant goes to the same line automatically, with no asking. It saves the moment you press it. Matching is on the first word of the description; saved rules are listed under Manage rules.">
+      <span class="tx-always-box"></span>
+      <span class="tx-always-lbl" id="txAssignAlwaysLbl">Always send this here</span>
+    </button>
     <div class="tx-always-min" id="txAssignAlwaysMin" style="display:none;">
       <span>Only above</span>
       <input type="number" step="0.01" id="txAssignAlwaysAmt" placeholder="any amount" class="tx-assign-threshold-amt">
@@ -10254,7 +10265,8 @@ function openTxAssignModal(txId, amt, desc, date, transferAccountId){
   pick.innerHTML = assignableMonthKeys().map(k => `<option value="${escapeAttr(k)}"${k === settings.currentMonth ? ' selected' : ''}>${escapeAttr(monthLabel(k))}</option>`).join('');
   const currentLbl = document.getElementById('txAssignCurrentLbl');
   if(existing && existing.itemName){
-    currentLbl.textContent = `Currently attributed to: ${existing.categoryName ? existing.categoryName + ' → ' : ''}${existing.itemName}`;
+    const existingCatName = assignmentCategoryName(existing);
+    currentLbl.textContent = `Currently attributed to: ${existingCatName ? existingCatName + ' → ' : ''}${existing.itemName}`;
     currentLbl.style.display = '';
   } else {
     currentLbl.style.display = 'none';
@@ -10264,16 +10276,10 @@ function openTxAssignModal(txId, amt, desc, date, transferAccountId){
   // their own account-keyed popup.
   const merchantKey = transferAccountId ? '' : extractMerchantKey(desc, txAssignCurrent.amt);
   txAssignCurrent.merchantKey = merchantKey;
-  const alwaysRow = document.getElementById('txAssignAlwaysRow');
-  const always = document.getElementById('txAssignAlways');
   const rule = merchantKey ? txRules[merchantKey] : null;
-  alwaysRow.style.display = merchantKey ? '' : 'none';
-  always.checked = !!rule;
-  // Says what is already true, so the box is never a question about a rule it isn't showing.
-  document.getElementById('txAssignAlwaysLbl').textContent =
-    `Always send “${(desc||'').trim()}” here` + (rule ? ` — now goes to “${rule.itemName}”` : '');
+  txAssignCurrent.alwaysOn = !!rule;
   document.getElementById('txAssignAlwaysAmt').value = (rule && rule.threshold != null) ? rule.threshold : '';
-  syncAlwaysMinRow();
+  renderAlwaysControl();
   const search = document.getElementById('txAssignSearch');
   // Pre-filled with the merchant: the common reason for landing here is that no existing line
   // fits, and the name you want is the one on the transaction. select() rather than a bare
@@ -10549,36 +10555,98 @@ function completeTxAssignment(catId, itemId, itemName){
 // namespaced merchant_key ("!key|item") rather than a new column, since merchant_key is free
 // text and this app can't run its own migrations. One row per blocked pairing, so blocking
 // Coles->Groceries doesn't stop Coles->Excess spend on food being suggested later.
-function syncAlwaysMinRow(){
-  const on = document.getElementById('txAssignAlways').checked;
-  const row = document.getElementById('txAssignAlwaysRow');
-  document.getElementById('txAssignAlwaysMin').style.display = (on && row.style.display !== 'none') ? '' : 'none';
+// Where this transaction is attributed right now, if anywhere - the category resolved from the
+// stored catId rather than the categoryName field, which is not a column and is gone after a
+// reload (see assignmentCategoryName).
+function currentAssignedTarget(){
+  const a = txAssignCurrent && txAssignments[txAssignCurrent.id];
+  if(!a || a.excluded || !a.itemName) return null;
+  const categoryName = assignmentCategoryName(a);
+  return categoryName ? {categoryName, itemName: a.itemName} : null;
 }
-document.getElementById('txAssignAlways').addEventListener('change', syncAlwaysMinRow);
-// Creates, updates or removes the merchant rule from the assign dialog's checkbox, and
-// returns what to say about it. The ONLY thing in the app that writes a positive rule other
-// than press-and-hold: nothing is ever concluded from a merchant being assigned the same way
-// more than once (see CLAUDE.md item 98 - repetition is a habit, not an instruction).
-function applyAlwaysRuleFromModal(merchantKey, categoryName, itemName){
-  if(!merchantKey) return '';
-  const on = document.getElementById('txAssignAlways').checked;
-  const had = txRules[merchantKey];
-  if(!on){
-    // Unticking is the one way to retire a rule from here. Leaving it in place would make the
-    // box a lie about what happens to the next transaction from this merchant.
-    if(!had) return '';
-    delete txRules[merchantKey];
-    saveTxRules();
-    return ` No longer always sending “${humanizeMerchantKey(merchantKey)}” anywhere.`;
-  }
+// Three things this has to answer at a glance, all of which the first version left to
+// inference: whether this merchant is on a rule at all, WHERE that rule sends it, and whether
+// pressing it did anything. Hence a drawn toggle that states the destination in words, and a
+// press that writes the rule there and then instead of waiting for an assignment that may
+// never come - pressing it and seeing nothing happen is what read as "it isn't saving".
+function renderAlwaysControl(){
+  const row = document.getElementById('txAssignAlwaysRow');
+  const min = document.getElementById('txAssignAlwaysMin');
+  const key = txAssignCurrent && txAssignCurrent.merchantKey;
+  if(!key){ row.style.display = 'none'; min.style.display = 'none'; return; }
+  const on = !!txAssignCurrent.alwaysOn;
+  const rule = txRules[key];
+  const target = rule ? rule.itemName : (currentAssignedTarget() || {}).itemName;
+  const desc = (txAssignCurrent.desc || '').trim();
+  row.style.display = '';
+  row.classList.toggle('on', on);
+  row.setAttribute('aria-pressed', on ? 'true' : 'false');
+  document.getElementById('txAssignAlwaysLbl').textContent = on
+    ? (target ? `Always going to “${target}” — tap to stop` : 'Always — applies to the line you pick below')
+    : (target ? `Always send “${desc}” to “${target}”` : `Always send “${desc}” here`);
+  min.style.display = on ? '' : 'none';
+}
+// The one place a positive rule is written other than press-and-hold. Nothing is ever concluded
+// from a merchant being assigned the same way more than once (CLAUDE.md item 98 - repetition is
+// a habit, not an instruction).
+function writeAlwaysRule(merchantKey, categoryName, itemName){
   const typed = Number(document.getElementById('txAssignAlwaysAmt').value);
   const threshold = typed > 0 ? typed : null;
   txRules[merchantKey] = threshold != null ? {categoryName, itemName, threshold} : {categoryName, itemName};
   delete txRules[blockedGuessKey(merchantKey, itemName)];   // an explicit yes overrides an earlier no
   saveTxRules();
   return threshold != null
-    ? ` Sending “${humanizeMerchantKey(merchantKey)}” above ${money(threshold)} here from now on.`
-    : ` Sending “${humanizeMerchantKey(merchantKey)}” here from now on.`;
+    ? `Always sending “${humanizeMerchantKey(merchantKey)}” above ${money(threshold)} to “${itemName}”.`
+    : `Always sending “${humanizeMerchantKey(merchantKey)}” to “${itemName}”.`;
+}
+document.getElementById('txAssignAlwaysRow').addEventListener('click', () => {
+  if(!txAssignCurrent || !txAssignCurrent.merchantKey) return;
+  const key = txAssignCurrent.merchantKey;
+  if(txAssignCurrent.alwaysOn){
+    txAssignCurrent.alwaysOn = false;
+    if(txRules[key]){
+      delete txRules[key];
+      saveTxRules();
+      toast(`No longer always sending “${humanizeMerchantKey(key)}” anywhere.`, {wide:true});
+    }
+    renderAlwaysControl();
+    return;
+  }
+  txAssignCurrent.alwaysOn = true;
+  // Saved on the press when there is already somewhere to send it - the usual case, since you
+  // get here from a transaction that has just been assigned or is being re-pointed. With
+  // nothing attributed yet there is no destination to name, so it arms and applies to whatever
+  // line is picked below.
+  const target = currentAssignedTarget();
+  if(target){
+    toast(writeAlwaysRule(key, target.categoryName, target.itemName), {wide:true});
+    // The rule exists from this moment, so everything else from this merchant should file
+    // itself now rather than on whatever render happens next - renderUpTxList runs
+    // autoApplyTxRules. The list is underneath the dialog, not inside it.
+    renderUpTxList();
+  }
+  renderAlwaysControl();
+});
+// Changing the minimum while a rule is already written has to rewrite it, or the field would
+// show a figure the rule doesn't have. Armed-but-unwritten needs nothing: the value is read
+// when the line is picked.
+document.getElementById('txAssignAlwaysAmt').addEventListener('change', () => {
+  if(!txAssignCurrent || !txAssignCurrent.alwaysOn || !txAssignCurrent.merchantKey) return;
+  const rule = txRules[txAssignCurrent.merchantKey];
+  if(!rule) return;
+  toast(writeAlwaysRule(txAssignCurrent.merchantKey, rule.categoryName, rule.itemName), {wide:true});
+});
+function applyAlwaysRuleFromModal(merchantKey, categoryName, itemName){
+  if(!merchantKey || !txAssignCurrent) return '';
+  if(!txAssignCurrent.alwaysOn){
+    // Turning it off is the one way to retire a rule from here. Leaving it in place would make
+    // the control a lie about what happens to the next transaction from this merchant.
+    if(!txRules[merchantKey]) return '';
+    delete txRules[merchantKey];
+    saveTxRules();
+    return ` No longer always sending “${humanizeMerchantKey(merchantKey)}” anywhere.`;
+  }
+  return ' ' + writeAlwaysRule(merchantKey, categoryName, itemName);
 }
 function blockedGuessKey(merchantKey, itemName){
   return '!' + merchantKey + '|' + (itemName||'').trim().toLowerCase();

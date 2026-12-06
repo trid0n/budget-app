@@ -2354,3 +2354,42 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     since is LF — so a multi-line search string matches or doesn't depending on which part of the
     file it lands in. Normalise with `-replace "`r`n", "`n"` before matching and write LF; git
     stores LF either way, so the commit is unaffected.
+
+100. **The always-send control: saves on the press, and says where the money goes.** Reported off
+    a screenshot of the real thing — "make the check box less browsery and also it's unclear if
+    it's saving and currently assigned to always be attributed to the place I assigned". Three
+    separate faults in item 99's first cut, all of them about state being left to inference.
+    - **It saved nothing until a line was picked.** Ticking the box and closing the dialog did
+      exactly nothing, and the usual way you reach the dialog is from a transaction that is
+      ALREADY attributed — there is no line left to pick. So the honest reading of "is it
+      saving?" was no. Pressing it now writes the rule there and then, against
+      `currentAssignedTarget()` (the item this transaction is on, category resolved through
+      `assignmentCategoryName` since `categoryName` is not a column), with a toast, and
+      `renderUpTxList()` so everything else from that merchant files itself immediately.
+      With nothing attributed yet there is no destination to name, so it arms instead and the
+      label says `applies to the line you pick below`. Pressing it again retires the rule on the
+      spot, also immediately.
+    - **It never said where the rule sends things.** Four labels now, one per state: off with a
+      target `Always send "X" to "Y"`, off without one `Always send "X" here`, on
+      `Always going to "Y" — tap to stop`, armed `Always — applies to the line you pick below`.
+    - **It was a native `<input type="checkbox">`**, which renders as the browser's widget and
+      reads as a form rather than as part of this app — the same complaint that took the Tech
+      table's date cell off `<input type="date">` (item 54). Now a `<button aria-pressed>` with a
+      drawn box: `--gold-bg`/`--gold` when on, a CSS-drawn tick that scales in.
+    Also fixed here: the dialog's "Currently attributed to" line read `ptv` with no category,
+    because it used `existing.categoryName` — the item-97 stale field again, in a third place.
+    **Colour check, in both themes, on the ground it actually sits on** (item 64's rule): on is
+    `--gold-bg` rgb(234,240,254) light / rgb(30,42,70) dark against a `--surface` dialog of
+    rgb(255,255,255) / rgb(24,27,34) — clearly distinct in both. **Off is `--paper-dim`
+    rgb(26,29,36) against rgb(24,27,34) in dark, i.e. the fill is invisible and the `--rule`
+    border does all the work.** Left as it is deliberately: that is exactly how the search input
+    directly above it reads, so the control matches its own dialog rather than standing out
+    wrongly. Worth knowing before "fixing" it.
+    **`getComputedStyle` right after a click reads the MID-TRANSITION value** — item 41's trap,
+    hit again: the row transitions `background-color` over .15s, so the first read after toggling
+    reported a light background in dark mode and looked like a theme bug. Read it after the
+    transition, or set `transition:none`.
+    Verified across all four states, both themes, 375 and desktop: press with the transaction
+    already assigned (rule written, stored, toast, other two transactions filed, $27.60), press
+    again (removed, stored empty), arm-then-pick, a minimum typed afterwards rewriting the rule,
+    reopening showing on + target + minimum, and a transfer hiding the row.
