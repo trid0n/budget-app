@@ -2317,3 +2317,40 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     since `.toast` is `left:50%` with no `right` — at 375 it rendered 188px wide and 130px tall,
     the item-85 trap in the plain toast). Worth re-adding the moment any toast carries a sentence
     again; nothing in the app does today.
+
+99. **"Always send this here" is a checkbox in the assign dialog now.** The conclusion of 97/98:
+    the guess was broken, auto-learning was the wrong answer, and what was actually missing was a
+    visible way to give the instruction. The two that existed were press-and-hold on the `?` chip
+    (invisible unless you already know) and a 9s popover anchored to the row AFTER the assignment
+    (which you had to catch, and which asked after every single one). `#txAssignAlways` sits
+    between the search box and the item list, so it is set before the click that assigns, and
+    `applyAlwaysRuleFromModal()` is now the only thing besides the hold that writes a positive
+    `tx_rules` row.
+    **It states the rule that already exists rather than asking a question about nothing**: open
+    it on a merchant you have a rule for and the box is ticked, the label reads
+    `Always send "X" here — now goes to "Y"`, and the minimum is filled in. So the same control
+    creates, re-points, sets a minimum on, and (by unticking) retires a rule. **Unticking really
+    does delete it** — leaving it would make the box a lie about what happens to the next
+    transaction from that merchant.
+    The old `maybeShowRememberPopup`/`showTxRememberPopup` are deleted (−~60 lines) along with
+    their `.tx-remember-threshold*` CSS; the threshold ($) option they alone carried is the
+    `Only above` field, revealed when the box is ticked. `maybeShowTransferRememberPopup` STAYS
+    and still shares `.tx-remember-*`: a transfer is keyed on the destination ACCOUNT, not on a
+    merchant key derived from its description (identical across every saver), so the checkbox
+    would have nothing to key on — which is also why the row hides itself for one.
+    `.toast.wide` is back, for the reason item 98 said to expect: `.toast` is `left:50%` with no
+    `right`, so its shrink-to-fit box is half the viewport and `max-width` cannot widen it. The
+    assignment toast now carries the rule sentence, which measured 188px wide and 130px tall at
+    375 without it.
+    Verified against a fake db with real latency: unticked by default on an unknown merchant;
+    ticking reveals the minimum; picking a line writes and stores the rule, says so, and the two
+    other transactions from that merchant assign themselves on the same render ($27.60). Reopening
+    shows ticked + "now goes to ptv". Unticking and picking deletes the rule and says so. A $20
+    minimum assigns the $45 one and correctly leaves the $9.20 ones alone with no guess. The
+    create-a-new-line path takes the checkbox too (Spotify created, rule written, the second
+    Spotify assigned onto it). A transfer hides the row. 1280 and 375, both themes, no overflow.
+    **Patching trap, cost one failed run**: `index.html` in the working copy has MIXED line
+    endings — git checks it out CRLF (`core.autocrlf`) while every block written by a script
+    since is LF — so a multi-line search string matches or doesn't depending on which part of the
+    file it lands in. Normalise with `-replace "`r`n", "`n"` before matching and write LF; git
+    stores LF either way, so the commit is unaffected.

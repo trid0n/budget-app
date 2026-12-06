@@ -1107,6 +1107,14 @@ body.saver-dragging-active{user-select:none; -webkit-user-select:none;}
 .tx-assign-sub{font-size:.8rem; color:var(--ink-faint); margin-top:-8px;}
 .tx-assign-month-pick{font-family:inherit; font-size:.78rem; padding:2px 6px; border:1px solid var(--rule); border-radius:7px; background:var(--paper-dim); color:var(--ink);}
 .tx-assign-current{font-size:.78rem; color:var(--gold); font-weight:700; margin-top:-2px;}
+/* The visible way to make a merchant always land on one line. This replaced a 9s popover
+   anchored to the row AFTER the assignment: a control you had to already know about and then
+   catch in time, which is how people end up re-assigning the same merchant forever. Here it
+   sits in the dialog where the decision is being made, states the rule that already exists,
+   and is the only thing that writes one - a rule is given, never inferred from a repetition. */
+.tx-always{display:flex; align-items:center; gap:9px; font-size:.82rem; color:var(--ink-soft); font-weight:600; cursor:pointer; margin-top:-2px;}
+.tx-always input{width:16px; height:16px; flex:none; accent-color:var(--gold); cursor:pointer;}
+.tx-always-min{display:flex; align-items:center; gap:8px; margin-top:-6px; padding-left:25px; font-size:.8rem; color:var(--ink-faint); font-weight:600;}
 /* .tx-assign-hdr/.tx-assign-sub are shared with the assign-transaction modal (.tx-assign-box),
    whose flex gap:12px is what the -8px above is calibrated against; .inline-source-panel has
    no such gap, so it needs its own positive spacing instead. */
@@ -1184,9 +1192,7 @@ body.saver-dragging-active{user-select:none; -webkit-user-select:none;}
 .tx-remember-btn{flex:1; display:flex; align-items:center; justify-content:center; height:34px; border-radius:8px; border:1px solid var(--rule); background:var(--paper-dim); color:var(--ink-soft); cursor:pointer; transition:background-color .15s, color .15s, border-color .15s;}
 .tx-remember-yes:hover{background:var(--credit); border-color:var(--credit); color:#fff;}
 .tx-remember-no:hover{background:var(--debit); border-color:var(--debit); color:#fff;}
-.tx-remember-threshold:hover{background:var(--gold); border-color:var(--gold); color:#fff;}
-.tx-remember-threshold-row{display:flex; align-items:center; gap:8px; margin-top:10px; font-size:.82rem; color:var(--ink-soft);}
-.tx-remember-threshold-row input{width:70px; font-family:'Inter',sans-serif; font-size:.82rem; color:var(--ink); background:var(--paper-dim); border:1px solid var(--rule); border-radius:7px; padding:6px 8px;}
+
 .tx-assign-cat-select{font-family:'Inter',sans-serif; font-size:.82rem; color:var(--ink); background:var(--paper-dim); border:1px solid var(--rule); border-radius:7px; padding:7px 10px;}
 .tx-assign-threshold-amt{width:70px; font-family:'Inter',sans-serif; font-size:.82rem; color:var(--ink); background:var(--surface); border:1px solid var(--rule); border-radius:7px; padding:6px 8px;}
 .up-tx-cover-icon{flex-shrink:0; color:var(--gold); display:flex; align-items:center; cursor:pointer; position:relative; background:none; border:none; padding:0; margin:0; line-height:0;}
@@ -1313,6 +1319,11 @@ select.mini-select{font-family:'Inter',sans-serif; font-size:.78rem; border:1px 
 .toast.err #toastMsg::before{content:'\26A0\FE0E'; margin-right:8px; font-size:1rem;}
 /* Indeterminate, because a re-file's cost is a network round trip of unknown length - a
    percentage bar would have to invent its own progress. Shown only while work is in flight. */
+/* Same reason as .toast.err above: .toast is left:50% with no right, so its shrink-to-fit
+   containing block is half the viewport and max-width cannot widen it - measured at 375, a
+   sentence rendered 188px wide and 130px tall. Opt-in, since a blanket width would stretch
+   every two-word toast to 420px. */
+.toast.wide{width:min(420px, calc(100vw - 24px));}
 .toast-bar{display:none; height:3px; margin-top:10px; border-radius:999px; background:rgba(128,128,128,.28); overflow:hidden;}
 .toast.loading .toast-bar{display:block;}
 .toast-bar i{display:block; height:100%; width:38%; border-radius:999px; background:var(--gold); animation:toastBarSlide 1.15s cubic-bezier(.5,0,.5,1) infinite;}
@@ -2260,6 +2271,14 @@ try{
     <div class="tx-assign-sub">to a line item in <select id="txAssignMonthPick" class="tx-assign-month-pick"></select></div>
     <div class="tx-assign-current" id="txAssignCurrentLbl" style="display:none;"></div>
     <input type="text" id="txAssignSearch" class="up-tx-search" placeholder="Search items, or type a new name to create one…">
+    <label class="tx-always" id="txAssignAlwaysRow" data-tip="Ticked, whichever line you pick below becomes where this merchant goes from now on, with no asking. Untick it to stop. Matching is on the first word of the description, and saved rules are listed under Manage rules.">
+      <input type="checkbox" id="txAssignAlways">
+      <span id="txAssignAlwaysLbl">Always send this here</span>
+    </label>
+    <div class="tx-always-min" id="txAssignAlwaysMin" style="display:none;">
+      <span>Only above</span>
+      <input type="number" step="0.01" id="txAssignAlwaysAmt" placeholder="any amount" class="tx-assign-threshold-amt">
+    </div>
     <div class="tx-assign-list" id="txAssignList"></div>
     <div class="modal-actions">
       <button type="button" class="tx-assign-exclude-link" id="txAssignExcludeBtn">Exclude this transaction instead</button>
@@ -2937,6 +2956,7 @@ function toast(msg, opts){
   const error = !!(opts && opts.error);
   el.classList.toggle('loading', loading);
   el.classList.toggle('err', error);
+  el.classList.toggle('wide', !!(opts && opts.wide));
   el.classList.add('show');
   clearTimeout(toastTimer);
   if(!loading) toastTimer = setTimeout(() => el.classList.remove('show'), error ? 11000 : 2400);
@@ -10239,6 +10259,21 @@ function openTxAssignModal(txId, amt, desc, date, transferAccountId){
   } else {
     currentLbl.style.display = 'none';
   }
+  // Transfers are keyed on the destination account, not the description (their descriptions are
+  // identical across every saver), so the merchant checkbox would be a lie there - they keep
+  // their own account-keyed popup.
+  const merchantKey = transferAccountId ? '' : extractMerchantKey(desc, txAssignCurrent.amt);
+  txAssignCurrent.merchantKey = merchantKey;
+  const alwaysRow = document.getElementById('txAssignAlwaysRow');
+  const always = document.getElementById('txAssignAlways');
+  const rule = merchantKey ? txRules[merchantKey] : null;
+  alwaysRow.style.display = merchantKey ? '' : 'none';
+  always.checked = !!rule;
+  // Says what is already true, so the box is never a question about a rule it isn't showing.
+  document.getElementById('txAssignAlwaysLbl').textContent =
+    `Always send “${(desc||'').trim()}” here` + (rule ? ` — now goes to “${rule.itemName}”` : '');
+  document.getElementById('txAssignAlwaysAmt').value = (rule && rule.threshold != null) ? rule.threshold : '';
+  syncAlwaysMinRow();
   const search = document.getElementById('txAssignSearch');
   // Pre-filled with the merchant: the common reason for landing here is that no existing line
   // fits, and the name you want is the one on the transaction. select() rather than a bare
@@ -10492,11 +10527,14 @@ function completeTxAssignment(catId, itemId, itemName){
   const toMonth = (document.getElementById('txAssignMonthPick') || {}).value || settings.currentMonth;
   const alsoMoving = toMonth !== settings.currentMonth ? [...selectedTxIds] : [];
   const bulkCount = applyBulkAssignIfSelected(txAssignCurrent.id, catId, itemId, itemName);
-  const merchantKey = extractMerchantKey(txAssignCurrent.desc, txAssignCurrent.amt);
+  // Read before the modal is closed below, and before the renders, so the checkbox is still
+  // the one the choice was made on.
+  const ruleNote = applyAlwaysRuleFromModal(txAssignCurrent.merchantKey, cat.name, itemName);
   saveTxAssignments();
   scheduleSave();
   renderIncome(); renderGroups(); updateSummary(); renderUpTxList();
-  toast(bulkCount ? `Added "${itemName}" to ${bulkCount+1} transactions` : `Added ${money(Math.abs(txAssignCurrent.amt))} to "${itemName}"`);
+  toast((bulkCount ? `Added "${itemName}" to ${bulkCount+1} transactions.` : `Added ${money(Math.abs(txAssignCurrent.amt))} to "${itemName}".`) + ruleNote,
+    ruleNote ? {wide:true} : undefined);
   const txId = txAssignCurrent.id, desc = txAssignCurrent.desc, transferAccountId = txAssignCurrent.transferAccountId;
   closeTxAssignModal();
   // Not awaited: it repairs a period that isn't on screen and mustn't make the click wait.
@@ -10506,16 +10544,42 @@ function completeTxAssignment(catId, itemId, itemName){
   else refileLatePayIfNeeded(txId);
   if(bulkCount) selectedTxIds.clear();
   if(transferAccountId) maybeShowTransferRememberPopup(txId, transferAccountId, cat.name, itemName);
-  else maybeShowRememberPopup(txId, merchantKey, desc, cat.name, itemName);
 }
-// Shows the remember-this-merchant popup unless a rule already exists that agrees with
-// this exact assignment (nothing new to learn). If a rule exists but points somewhere
-// else, this still prompts - confirming here either updates it (tick) or leaves the
-// stale rule in place for the user to clear from Manage merchant rules (cross).
 // "Never suggest this merchant for this item." Stored as an ordinary tx_rules row under a
 // namespaced merchant_key ("!key|item") rather than a new column, since merchant_key is free
 // text and this app can't run its own migrations. One row per blocked pairing, so blocking
 // Coles->Groceries doesn't stop Coles->Excess spend on food being suggested later.
+function syncAlwaysMinRow(){
+  const on = document.getElementById('txAssignAlways').checked;
+  const row = document.getElementById('txAssignAlwaysRow');
+  document.getElementById('txAssignAlwaysMin').style.display = (on && row.style.display !== 'none') ? '' : 'none';
+}
+document.getElementById('txAssignAlways').addEventListener('change', syncAlwaysMinRow);
+// Creates, updates or removes the merchant rule from the assign dialog's checkbox, and
+// returns what to say about it. The ONLY thing in the app that writes a positive rule other
+// than press-and-hold: nothing is ever concluded from a merchant being assigned the same way
+// more than once (see CLAUDE.md item 98 - repetition is a habit, not an instruction).
+function applyAlwaysRuleFromModal(merchantKey, categoryName, itemName){
+  if(!merchantKey) return '';
+  const on = document.getElementById('txAssignAlways').checked;
+  const had = txRules[merchantKey];
+  if(!on){
+    // Unticking is the one way to retire a rule from here. Leaving it in place would make the
+    // box a lie about what happens to the next transaction from this merchant.
+    if(!had) return '';
+    delete txRules[merchantKey];
+    saveTxRules();
+    return ` No longer always sending “${humanizeMerchantKey(merchantKey)}” anywhere.`;
+  }
+  const typed = Number(document.getElementById('txAssignAlwaysAmt').value);
+  const threshold = typed > 0 ? typed : null;
+  txRules[merchantKey] = threshold != null ? {categoryName, itemName, threshold} : {categoryName, itemName};
+  delete txRules[blockedGuessKey(merchantKey, itemName)];   // an explicit yes overrides an earlier no
+  saveTxRules();
+  return threshold != null
+    ? ` Sending “${humanizeMerchantKey(merchantKey)}” above ${money(threshold)} here from now on.`
+    : ` Sending “${humanizeMerchantKey(merchantKey)}” here from now on.`;
+}
 function blockedGuessKey(merchantKey, itemName){
   return '!' + merchantKey + '|' + (itemName||'').trim().toLowerCase();
 }
@@ -10529,80 +10593,6 @@ function blockGuessPairing(merchantKey, categoryName, itemName){
   const pos = txRules[merchantKey];
   if(pos && (pos.itemName||'').trim().toLowerCase() === (itemName||'').trim().toLowerCase()) delete txRules[merchantKey];
   saveTxRules();
-}
-function maybeShowRememberPopup(txId, merchantKey, merchantDesc, categoryName, itemName){
-  if(!merchantKey) return;
-  const existing = txRules[merchantKey];
-  if(existing && existing.categoryName === categoryName && existing.itemName === itemName) return;
-  showTxRememberPopup(txId, merchantKey, merchantDesc, categoryName, itemName);
-}
-// Small anchored popover, not a modal - fires after every manual assignment (both the
-// full assign-modal path and confirming a guess badge) asking whether to always send
-// future transactions from this merchant to the same item. Tick remembers it outright,
-// the $ icon reveals a minimum-amount field first, cross/outside-click/timeout leave it
-// as a one-off. Saved rules can be reviewed or removed later from Manage merchant rules.
-function showTxRememberPopup(txId, merchantKey, merchantDesc, categoryName, itemName){
-  const anchorBtn = document.querySelector(`[data-tx-assign="${CSS.escape(txId)}"]`);
-  if(!anchorBtn) return;
-  document.querySelectorAll('.tx-remember-popup').forEach(p => p.remove());
-  const host = document.getElementById('inlinePanelHost');
-  const panel = document.createElement('div');
-  panel.className = 'inline-source-panel tx-remember-popup';
-  panel.innerHTML = `
-    <div class="tx-remember-text">Always attribute <strong>"${escapeAttr(merchantDesc)}"</strong> to <strong>"${escapeAttr(itemName)}"</strong>? <button class="tpl-info-btn" data-tip="Tick: every future transaction from this merchant is assigned here automatically, without asking again. $: same, but only once it's above a minimum amount you set. Cross: just this once. Saved rules can be reviewed or removed later from Manage rules.">${INFO_SVG}</button></div>
-    <div class="tx-remember-actions">
-      <button class="tx-remember-btn tx-remember-yes" data-tip="Always">${CHECK_SVG}</button>
-      <button class="tx-remember-btn tx-remember-threshold" data-tip="Only above an amount">${DOLLAR_SVG}</button>
-      <button class="tx-remember-btn tx-remember-no" data-tip="Just this once">${X_SVG}</button>
-    </div>
-    <div class="tx-remember-threshold-row" id="txRememberThresholdRow" style="display:none;">
-      <span>Min</span>
-      <input type="number" step="0.01" id="txRememberThresholdAmt" placeholder="0" class="tx-assign-threshold-amt">
-      <button class="mini-btn gold" id="txRememberThresholdConfirm">Save</button>
-    </div>`;
-  host.appendChild(panel);
-  positionOneInlinePanel(anchorBtn, panel);
-  let dismissed = false;
-  const dismiss = () => {
-    if(dismissed) return;
-    dismissed = true;
-    panel.remove();
-    document.removeEventListener('click', onOutsideClick, true);
-    clearTimeout(autoTimer);
-  };
-  const onOutsideClick = (e) => { if(!panel.contains(e.target)) dismiss(); };
-  const autoTimer = setTimeout(dismiss, 9000);
-  setTimeout(() => document.addEventListener('click', onOutsideClick, true), 0);
-  panel.querySelector('.tx-remember-yes').addEventListener('click', () => {
-    txRules[merchantKey] = {categoryName, itemName};
-    saveTxRules();
-    toast(`Got it — "${merchantDesc}" will always go to "${itemName}"`);
-    dismiss();
-  });
-  panel.querySelector('.tx-remember-no').addEventListener('click', () => {
-    // Assigning somewhere new after an existing (now-contradicted) rule is exactly the
-    // "re-choose" case - clear the stale rule rather than leaving it to keep firing.
-    const existing = txRules[merchantKey];
-    if(existing && (existing.categoryName !== categoryName || existing.itemName !== itemName)){
-      delete txRules[merchantKey];
-      saveTxRules();
-    }
-    dismiss();
-  });
-  panel.querySelector('.tx-remember-threshold').addEventListener('click', () => {
-    panel.querySelector('#txRememberThresholdRow').style.display = 'flex';
-    panel.querySelector('#txRememberThresholdAmt').focus();
-  });
-  const confirmThreshold = () => {
-    const amt = Number(panel.querySelector('#txRememberThresholdAmt').value)||0;
-    if(amt <= 0){ toast('Enter an amount above zero'); return; }
-    txRules[merchantKey] = {categoryName, itemName, threshold: amt};
-    saveTxRules();
-    toast(`Got it — "${merchantDesc}" above ${money(amt)} will go to "${itemName}"`);
-    dismiss();
-  };
-  panel.querySelector('#txRememberThresholdConfirm').addEventListener('click', confirmThreshold);
-  panel.querySelector('#txRememberThresholdAmt').addEventListener('keydown', (e) => { if(e.key === 'Enter') confirmThreshold(); });
 }
 // Cache of Up account ID -> its Up-side display name (e.g. "Emergency Fund"), fetched
 // lazily since a transaction only ever carries the destination account's ID, not its
@@ -10618,9 +10608,10 @@ async function fetchUpAccountName(accountId){
     return name || null;
   }catch(e){ return null; }
 }
-// Mirrors maybeShowRememberPopup, but keyed on the transfer's destination account ID
-// rather than a merchant-key derived from its description - transfer descriptions are
-// generic/identical across every saver, so the description can't tell them apart.
+// The transfer equivalent of the assign dialog's "always send this here" checkbox, kept as a
+// popup because it is keyed on the destination ACCOUNT rather than a merchant key derived from
+// the description - transfer descriptions are generic/identical across every saver, so the
+// description can't tell them apart and the checkbox has nothing to key on.
 async function maybeShowTransferRememberPopup(txId, transferAccountId, categoryName, itemName){
   const existing = transferRules[transferAccountId];
   if(existing && existing.categoryName === categoryName && existing.itemName === itemName) return;
@@ -10702,14 +10693,14 @@ function createAndAssignItem(catId, name){
   cat.items.push(newItem);
   const merchantKey = extractMerchantKey(txAssignCurrent.desc, txAssignCurrent.amt);
   txAssignments[txAssignCurrent.id] = {monthKey: settings.currentMonth, catId, itemId: newItem.id, itemName: name, categoryName: cat.name, merchantKey, txAmt: Math.abs(txAssignCurrent.amt), desc: txAssignCurrent.desc, date: txAssignCurrent.date};
+  const ruleNote = applyAlwaysRuleFromModal(txAssignCurrent.merchantKey, cat.name, name);
   saveTxAssignments();
   scheduleSave();
   renderIncome(); renderGroups(); updateSummary(); renderUpTxList();
-  toast(`Created "${name}" with ${money(Math.abs(txAssignCurrent.amt))}`);
-  const txId = txAssignCurrent.id, desc = txAssignCurrent.desc, transferAccountId = txAssignCurrent.transferAccountId;
+  toast(`Created "${name}" with ${money(Math.abs(txAssignCurrent.amt))}.` + ruleNote, ruleNote ? {wide:true} : undefined);
+  const txId = txAssignCurrent.id, transferAccountId = txAssignCurrent.transferAccountId;
   closeTxAssignModal();
   if(transferAccountId) maybeShowTransferRememberPopup(txId, transferAccountId, cat.name, name);
-  else maybeShowRememberPopup(txId, merchantKey, desc, cat.name, name);
 }
 document.getElementById('txAssignCancel').addEventListener('click', closeTxAssignModal);
 document.getElementById('view-ledger').addEventListener('click', (e) => {
@@ -10867,7 +10858,7 @@ function renderTxRulesList(){
     return `<div class="tx-rule-row"><div><div class="tx-rule-merchant">${escapeAttr(merchant)}</div><div class="tx-rule-target">never suggest ${escapeAttr(r.itemName||'')}</div></div><button class="tx-rule-del" data-tx-rule-del="${escapeAttr(key)}" title="Allow this suggestion again">${X_SVG}</button></div>`;
   }).join('') : '';
   if(!allKeys.length){
-    list.innerHTML = '<div class="tx-assign-empty">No merchant rules yet — press and hold a guess to always send that merchant to the same item.</div>' + blockedHtml;
+    list.innerHTML = '<div class="tx-assign-empty">No merchant rules yet — tick “Always send … here” when you assign a transaction, or press and hold a guess.</div>' + blockedHtml;
     return;
   }
   const term = txRulesSearchTerm.trim().toLowerCase();
