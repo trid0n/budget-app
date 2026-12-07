@@ -2393,3 +2393,58 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     already assigned (rule written, stored, toast, other two transactions filed, $27.60), press
     again (removed, stored empty), arm-then-pick, a minimum typed afterwards rewriting the rule,
     reopening showing on + target + minimum, and a transfer hiding the row.
+
+101. **The close swept out the rent.** Reported as "I transferred out my excess... that left me with
+    $600 or so. I didn't have enough for my rent of 2390 — I pay it every month on the 7th."
+    `spendRunwayInfo()` (item 78) is the only term whose job is "leave enough to reach the next
+    pay", and it was a **flat daily rate**: the coming month's budget ÷ its days, × the days to the
+    first pay. A rate cannot express a lump. $2,390 of rent averaged over 31 days is $77 a day, so
+    a close on the 1st with a pay on the 9th kept back nine days of it — about $694 — and let the
+    other **$1,696 go to the savers**. Reproduced on their shape (fortnightly anchored 25 Nov, pay
+    9 Dec, balance $5,000): runway $1,423.55, sweep $1,461.06.
+    Nothing else covered it, and both of the other terms were checked rather than assumed: items
+    not crossed off are already zeroed on a closed period (item 73), and the levelling reserve is
+    about income timing ACROSS months — it happened to cover rent in one seed and is $0 in most
+    months, so it is not a defence.
+    `datedTemplateCharges(key)` reads `item.dueDay` off the template item (JSONB, no migration,
+    same as `overflowTo`/`autoTransfer`) and `spendRunwayInfo` adds any charge falling on or before
+    the pay **in full**. Dated lines come out of the averaged rate entirely, which is the half worth
+    understanding: their whole amount is added back when they fall before the pay and **none** of it
+    when they fall after, so averaging them as well would both under-reserve the near ones and
+    reserve a slice of the far ones. Verified: due on the 7th → $3,119.68 kept back (+$1,696.13,
+    exactly the share that was leaking); due on the 20th → $677.42, i.e. LOWER than before, because
+    the pay covers it; due on the 9th → counted in full, the pay day itself being inclusive.
+    The day is clamped to the month's length, so the 31st is 28 Feb rather than 3 March.
+    **One control, not a fourth button.** `.del-cell` holds three 24px buttons in 84px and item 78
+    already records that a fourth does not fit. The old two-state `↗` auto-transfer toggle became
+    `#tplWhenPanel`, "When does this leave?": spread over the month / out to a saver on the 1st
+    (`autoTransfer`, unchanged storage, so nothing already marked was lost) / charged on a set day,
+    a 7-wide grid of 1–31. They are the same question with different answers, which is why one
+    control is right rather than merely cheaper. Three states in one button: the day number, the
+    arrow, or a calendar. Pressing the day already set clears it.
+    **The warn is the part that stops it happening again**, since nothing in the app can know when
+    a charge lands. It is keyed on CONSEQUENCE, not size — `amount × (1 − days/daysInMonth)`, what
+    the runway would miss if that line turned out to be charged early, against `SPEND_CUSHION`
+    rather than a second invented number. And it is **answerable**: `item.spread` records "yes,
+    this one really does trickle out" and the line stops being listed. A warning with no way out
+    only teaches you to stop reading the screen (items 56, 95) — without that flag it would have
+    listed Eating out forever.
+    **Two screenshot-only findings**, neither visible in the code:
+    - A bare day number sits immediately right of the right-aligned amount, so "2390" and a day of
+      "7" read as one number, 23907. The day state now has its own `--gold-bg` tile.
+    - **`.amt-wrap` is a fixed 110px inside a template amount column that item 78 narrowed to
+      92px** — 68px of content box. It had been overflowing 42px into the buttons beside it ever
+      since, so a four-figure amount overlapped the controls; their rent is four figures.
+      `.template-cats .amt-wrap{width:auto; flex:1 1 auto; min-width:0}`. Pre-existing, found by
+      zooming into the row. Five-figure amounts now scroll inside the input instead, which at least
+      shows.
+    Also: `chipName()` caps an item name at 16 characters inside a check chip. A 31-character name
+    ran 39px past `.mc-list`, which is `overflow:hidden` — the item-83/90/95 trap for the fourth
+    time. **The first fix was wrong and is worth remembering**: `max-width:100%` on `.mc-chip`
+    ellipsised chips that fit the panel perfectly well, because `.mc-chips` is ~188px while the row
+    it sits in is 270–286px. Cap the one part that can be any length, not the chip.
+    **Known limit, deliberate**: this answers "is the money there on the day it is charged, before
+    the next pay". A charge falling AFTER the pay but bigger than the pay is a cashflow projection
+    and is out of scope. Recurring costs are too — `recurring_costs` has `date_charged` and
+    `every_weeks`, so their next charge date IS derivable, but those are funded from their own
+    savers rather than spent from the spending account.

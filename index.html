@@ -1015,9 +1015,7 @@ body.saver-dragging-active{user-select:none; -webkit-user-select:none;}
 @keyframes holdFill{to{transform:scaleX(1);}}
 .tpl-overflow-btn{font-size:.9rem; line-height:1;}
 .tpl-overflow-btn.set{color:var(--gold);}
-.tpl-auto-btn{font-size:.9rem; line-height:1;}
-.tpl-auto-btn.set{color:var(--credit);}
-/* A template row carries three controls (auto-transfer, overflow cap, delete) where the shared
+/* A template row carries three controls (when it leaves, overflow cap, delete) where the shared
    leaf grid allows 66px for two - the delete was being squeezed to half width and half a hit
    target. The width comes out of the AMOUNT column, not the name: taking it from the name cost
    exactly enough to start truncating ("Holiday fund" stopped fitting, measured), while template
@@ -1026,6 +1024,7 @@ body.saver-dragging-active{user-select:none; -webkit-user-select:none;}
 .template-cats .lrow.leaf{grid-template-columns:18px 1fr 92px 84px;}
 .template-cats .grow{grid-template-columns:24px 1fr 92px 84px;}
 .template-cats .del-cell{gap:2px;}
+.template-cats .amt-wrap{width:auto; flex:1 1 auto; min-width:0;}
 @media (min-width:1700px){
   .template-cats .lrow.leaf{grid-template-columns:18px 1fr 122px 88px;}
   .template-cats .grow{grid-template-columns:24px 1fr 122px 88px;}
@@ -1035,6 +1034,19 @@ body.saver-dragging-active{user-select:none; -webkit-user-select:none;}
 .overflow-panel-hdr{padding:6px 10px 4px; font-size:.64rem; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-faint);}
 .overflow-panel .tf-toggle-btn{display:flex; align-items:baseline; justify-content:space-between; gap:10px; width:100%; text-align:left;}
 .overflow-panel .tf-toggle-btn.active{color:var(--gold); font-weight:800;}
+/* "When does this money leave?" - one panel replacing the old two-state auto-transfer toggle.
+   One button, because .del-cell holds three 24px buttons in 84px and a fourth does not fit
+   (see the width note on .template-cats); and because the two answers are the same question. */
+.leaves-panel{min-width:234px;}
+.leaves-panel .tf-toggle-btn{display:block; width:100%; text-align:left; margin:0 0 5px;}
+.leaves-hdr{padding:7px 2px 5px; font-size:.64rem; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-faint);}
+.leaves-days{display:grid; grid-template-columns:repeat(7, 1fr); gap:3px;}
+.leaves-day{font-family:'Inter',sans-serif; font-size:.72rem; font-weight:700; color:var(--ink-soft); background:var(--paper-dim); border:1px solid var(--rule); border-radius:6px; padding:4px 0; cursor:pointer; transition:background-color .12s, color .12s, border-color .12s;}
+.leaves-day:hover{border-color:var(--gold); color:var(--gold);}
+.leaves-day.on{background:var(--gold); border-color:var(--gold); color:#fff;}
+.tpl-when-btn{font-size:.78rem; font-weight:800; line-height:1;}
+.tpl-when-btn.set{color:var(--gold);}
+.tpl-when-btn.day{background:var(--gold-bg); border-radius:7px; font-size:.7rem;}
 .overflow-opt-cat{font-size:.66rem; font-weight:600; color:var(--ink-faint); white-space:nowrap;}
 .tx-view-overflow{margin-left:6px; padding:1px 6px; border-radius:999px; background:var(--gold-bg); color:var(--gold); font-weight:700; font-size:.62rem; white-space:nowrap; position:relative;}
 .up-tx-cycle-name{display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; min-width:0;}
@@ -2276,6 +2288,12 @@ try{
   <div class="overflow-panel-hdr">Send overspend to</div>
   <div id="tplOverflowList"></div>
 </div>
+<!-- When a template line's money leaves the spending account. One shared instance repositioned
+     per click, same reasoning as #tplOverflowPanel above. -->
+<div class="month-actions-panel leaves-panel" id="tplWhenPanel">
+  <div class="overflow-panel-hdr">When does this leave?</div>
+  <div id="tplWhenBody"></div>
+</div>
 <div class="modal-overlay" id="txAssignOverlay">
   <div class="modal-box tx-assign-box">
     <div class="tx-assign-hdr">Assign <span id="txAssignAmt"></span> from <span id="txAssignDesc"></span></div>
@@ -2932,6 +2950,7 @@ function keyToDate(key){ const [y,m] = key.split('-').map(Number); return new Da
 function dateToKey(d){ return `${d.getFullYear()}-${pad2(d.getMonth()+1)}`; }
 function addMonths(key, delta){ const d = keyToDate(key); d.setMonth(d.getMonth()+delta); return dateToKey(d); }
 function monthLabel(key){ const d = keyToDate(key); return d.toLocaleDateString('en-AU', {month:'long', year:'numeric'}); }
+function ordinal(n){ const r = n % 100; return n + ((r >= 11 && r <= 13) ? 'th' : (['th','st','nd','rd'][n % 10] || 'th')); }
 function daysInMonth(key){ const [y,m] = key.split('-').map(Number); return new Date(y, m, 0).getDate(); }
 function daysRemainingInMonth(key){
   const total = daysInMonth(key);
@@ -4040,6 +4059,10 @@ function txsForClosingPeriod(){
 // A check that says the same thing every month is read once and then skimmed past, so the ones
 // that are always there carry their own picture instead of another tick: the list becomes
 // scannable by shape rather than by reading six lines of prose.
+function chipName(s){
+  const n = (s || 'Unnamed').trim();
+  return n.length > 16 ? n.slice(0, 15).trimEnd() + '…' : n;
+}
 const MC_IC = {
   ledger: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="8" y1="8.5" x2="16" y2="8.5"/><line x1="8" y1="12.5" x2="16" y2="12.5"/><line x1="8" y1="16.5" x2="13" y2="16.5"/></svg>',
   calendar: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2"/><line x1="3" y1="9.5" x2="21" y2="9.5"/><line x1="8" y1="2.5" x2="8" y2="6.5"/><line x1="16" y1="2.5" x2="16" y2="6.5"/></svg>',
@@ -4083,10 +4106,43 @@ function monthCloseChecks(){
     // income source - same reasoning as the reserve's check below: a figure built on the wrong
     // pay schedule looks exactly like one built on the right schedule.
     if(payScheduleForYear().anchorFromPayLine) bits.push('dates from your marked pay line');
+    // The dated charges are named, and first: they are the reason this figure can be several
+    // times the daily rate, so a reader who does not see rent in here cannot tell whether it was
+    // kept back. Fragments and capped at two - .mc-list is overflow:hidden and silently cuts a
+    // chip wider than the row (items 83, 90, 95).
+    if(r.datedDue > 0){
+      const named = r.dated.slice(0, 2).map(d =>
+        `${chipName(d.name)} ${money(d.amount)} on ${d.date.toLocaleDateString('en-AU', {day:'numeric', month:'short'})}`);
+      if(r.dated.length > 2) named.push(`+${r.dated.length - 2} more dated`);
+      bits.unshift(...named);
+    }
     out.push({level:'ok', key:'runway', icon: MC_IC.held, text:`${money(fig.runway)} kept back to reach your next pay`, bits});
   } else if(fig.balanceCounted && fig.runwayInfo && !fig.runwayInfo.firstPay){
     out.push({level:'warn', key:'runway', text:'Nothing kept back to reach your next pay',
       detail:'No pay date is known, so the days to cover cannot be worked out. Mark your pay line with the $ button on the Template tab, or link your income source on the Up tab, and the date comes from your last pay plus your pay cycle.'});
+  }
+  // The failure this exists to prevent, reported after a real close: a big cost with no charge
+  // day on it is spread evenly, so only the days before the next pay are kept back - $2,390 of
+  // rent due on the 7th had nine days of it reserved and the rest went out to the savers.
+  // Nothing here can know when a charge lands, so it names the lines whose timing would move the
+  // figure and leaves the answer to the person who pays them.
+  // Measured by CONSEQUENCE, not size: what the runway would miss if the line turned out to be
+  // charged before the pay, against SPEND_CUSHION - already this household's "more than I can
+  // absorb" figure, rather than a second number to get wrong.
+  // And it is answerable: "spread over the month" is a real answer that clears it (item.spread).
+  // A warning with no way out only teaches you to stop reading the screen.
+  if(fig.runwayInfo && fig.runwayInfo.firstPay && monthTemplate){
+    const r = fig.runwayInfo;
+    const missedShare = Math.max(0, 1 - r.days / daysInMonth(r.nextKey));
+    const lumps = [];
+    (monthTemplate.categories || []).forEach(c => (c.items || []).forEach(i => {
+      if(i.autoTransfer || i.spread || Number(i.dueDay) > 0) return;
+      if((Number(i.amount) || 0) * missedShare >= SPEND_CUSHION) lumps.push(chipName(i.name));
+    }));
+    if(lumps.length) out.push({level:'warn', key:'lumps', icon: MC_IC.calendar,
+      text:`${lumps.length} cost${lumps.length === 1 ? '' : 's'} could leave you short if charged early`,
+      detail:`Each is taken to trickle out evenly, so only ${r.days} days of it is kept back. Set the day it is really charged with the calendar button on the Template tab — or say it is spread, and it stops being asked about.`,
+      bits: lumps.slice(0, 6).concat(lumps.length > 6 ? [`+${lumps.length - 6} more`] : [])});
   }
   if(fig.reserve > 0){
     // Names the month it carries you to, so a reserve built on a wrong pay schedule is obvious
@@ -4149,7 +4205,7 @@ function monthCloseChecks(){
   monthData.categories.forEach(c => c.items.forEach(i => {
     if(!isSourceSyncedItem(i.name) && itemAmountExceedsTxTotal(c.id, i.id, i.amount)) overTx.push({c, i});
   }));
-  if(overTx.length) out.push({level:'warn', key:'overtx', text:`${overTx.length} item${overTx.length===1?'':'s'} budgeted above ${overTx.length===1?'its':'their'} transactions`, detail:'Either more is still to come out, or the amount needs pulling down.', bits: overTx.slice(0, 6).map(x => x.i.name).concat(overTx.length > 6 ? [`+${overTx.length - 6} more`] : [])});
+  if(overTx.length) out.push({level:'warn', key:'overtx', text:`${overTx.length} item${overTx.length===1?'':'s'} budgeted above ${overTx.length===1?'its':'their'} transactions`, detail:'Either more is still to come out, or the amount needs pulling down.', bits: overTx.slice(0, 6).map(x => chipName(x.i.name)).concat(overTx.length > 6 ? [`+${overTx.length - 6} more`] : [])});
   // The income-side mirror of the check above. "Income has not arrived yet" gives the money; this
   // names the lines, which is what tells apart "it genuinely has not landed" from "it landed and
   // was never attributed" - and on an open month the figure ADDS that money, so which of the two
@@ -4170,7 +4226,7 @@ function monthCloseChecks(){
       out.push({level: ended ? 'warn' : 'ok', key:'incomenotx', icon: MC_IC.waiting,
         text: `${noTx.length} income line${noTx.length===1?'':'s'} with no transaction behind ${noTx.length===1?'it':'them'}`,
         detail: ended ? 'The month has ended, so either it never arrived and the line should come off, or it did arrive and was never attributed to the line.' : '',
-        bits: noTx.slice(0, 6).map(i => i.name).concat(noTx.length > 6 ? [`+${noTx.length - 6} more`] : [])});
+        bits: noTx.slice(0, 6).map(i => chipName(i.name)).concat(noTx.length > 6 ? [`+${noTx.length - 6} more`] : [])});
     } else if(anyIncome){
       out.push({level:'ok', key:'incomenotx', icon: MC_IC.waiting, text:'Every income line has a transaction behind it'});
     }
@@ -6575,7 +6631,7 @@ function tplLeafRowHtml(catId, item){
     <span class="grip-handle"></span>
     <div class="leaf-name"><input class="name-input" type="text" placeholder="e.g. rent" value="${escapeAttr(item.name)}" data-tpl-cat="${catId}" data-tpl-item="${item.id}" data-tpl-field="name"></div>
     <div class="gcell">${source ? `<button class="tpl-source-link" data-jump-source="${source}" data-tip="Open the ${sourceDisplayLabel(source)} table">${LINK_SVG}</button>` : ''}<div class="amt-wrap"><span class="sign"></span><input class="amt-input" type="number" step="0.01" inputmode="decimal" value="${item.amount===0?'0':(item.amount||'')}" data-tpl-cat="${catId}" data-tpl-item="${item.id}" data-tpl-field="amount" ${source?'readonly':''}></div></div>
-    <div class="del-cell">${autoTransferBtnHtml(catId, item)}${overflowBtnHtml(catId, item)}<button data-tpl-cat="${catId}" data-tpl-item="${item.id}" class="tpl-item-del" title="Remove">${X_SVG}</button></div>
+    <div class="del-cell">${whenBtnHtml(catId, item)}${overflowBtnHtml(catId, item)}<button data-tpl-cat="${catId}" data-tpl-item="${item.id}" class="tpl-item-del" title="Remove">${X_SVG}</button></div>
   </div>`;
 }
 let tplOverflowTarget = null;
@@ -6594,6 +6650,51 @@ function renderTplOverflowList(){
   }));
   listEl.innerHTML = opts.join('');
 }
+let tplWhenTarget = null;
+function renderTplWhenPanel(){
+  const body = document.getElementById('tplWhenBody');
+  const cat = tplWhenTarget && monthTemplate && monthTemplate.categories.find(c => c.id === tplWhenTarget.catId);
+  const item = cat && (cat.items || []).find(i => i.id === tplWhenTarget.itemId);
+  if(!item){ body.innerHTML = ''; return; }
+  const day = Number(item.dueDay) || 0;
+  const spread = !item.autoTransfer && !day && !!item.spread;
+  const days = Array.from({length: 31}, (_, n) => n + 1)
+    .map(n => `<button class="leaves-day${n === day ? ' on' : ''}" data-when-day="${n}">${n}</button>`).join('');
+  body.innerHTML = `<button class="tf-toggle-btn${spread ? ' active' : ''}" data-when-mode="spread">Spread over the month</button>
+    <button class="tf-toggle-btn${item.autoTransfer ? ' active' : ''}" data-when-mode="auto">Out to a saver on the 1st</button>
+    <div class="leaves-hdr">Charged on this day</div>
+    <div class="leaves-days">${days}</div>`;
+}
+// The panel is declared at body level, so a listener on #templateCard can never see these clicks
+// - the same sibling-not-descendant trap as #inlinePanelHost. Hence its own listener, like
+// #tplOverflowList above.
+document.getElementById('tplWhenBody').addEventListener('click', (e) => {
+  const mode = e.target.closest('[data-when-mode]');
+  const dayBtn = e.target.closest('[data-when-day]');
+  if((!mode && !dayBtn) || !tplWhenTarget || !monthTemplate) return;
+  const cat = monthTemplate.categories.find(c => c.id === tplWhenTarget.catId);
+  const item = cat && cat.items.find(i => i.id === tplWhenTarget.itemId);
+  if(!item) return;
+  const name = item.name || 'This line';
+  let msg;
+  if(dayBtn){
+    const day = Number(dayBtn.dataset.whenDay);
+    // Pressing the day that is already set clears it, so the grid can undo itself.
+    if(Number(item.dueDay) === day){ delete item.dueDay; item.spread = true; msg = `“${name}” is spread over the month again`; }
+    else{ item.dueDay = day; delete item.autoTransfer; delete item.spread; msg = `“${name}” is charged on the ${ordinal(day)} — kept back in full when that falls before your next pay`; }
+  } else if(mode.dataset.whenMode === 'auto'){
+    item.autoTransfer = true; delete item.dueDay; delete item.spread;
+    msg = `“${name}” leaves on the 1st by standing order — left out of the month-close runway`;
+  } else {
+    delete item.autoTransfer; delete item.dueDay; item.spread = true;
+    msg = `“${name}” is spread evenly over the month`;
+  }
+  scheduleTemplateSave();
+  closeFloatingMenus();
+  tplWhenTarget = null;
+  renderTemplateEditor();
+  toast(msg, {wide:true});
+});
 document.getElementById('tplOverflowList').addEventListener('click', (e) => {
   const pick = e.target.closest('[data-overflow-pick]');
   if(!pick || !tplOverflowTarget || !monthTemplate) return;
@@ -6610,13 +6711,23 @@ document.getElementById('tplOverflowList').addEventListener('click', (e) => {
 });
 // Lives on the Template tab because the cap it works off IS the template amount - setting it
 // next to any other number would be setting it away from the thing it depends on.
-// Marks a line whose money leaves the spending account to a saver by standing order on the 1st,
-// rather than being spent from the account over the month. Only the month-close runway uses it,
-// but it belongs here for the same reason the overflow cap does: it is a fact about the template
-// amount. Stored on the template item, which is JSONB - so no migration, same as overflowTo.
-function autoTransferBtnHtml(catId, item){
+// When this line's money leaves the spending account: spread across the month (the default), out
+// to a saver by standing order on the 1st (item.autoTransfer), or charged on a set day
+// (item.dueDay). Only the month-close runway reads it, but it belongs here for the same reason
+// the overflow cap does: it is a fact about the template amount. Stored on the template item,
+// which is JSONB - so no migration, same as overflowTo.
+// Three visibly distinct states in one 24px button, since .del-cell has no room for a fourth:
+// the day number itself when one is set, the standing-order arrow, otherwise a calendar.
+function whenBtnHtml(catId, item){
   if(catId === 'income') return '';
-  return `<button class="item-menu-toggle month-actions-gear tpl-auto-btn${item.autoTransfer?' set':''}" data-tpl-auto="${catId}:${item.id}" data-tip="${item.autoTransfer?'Auto-transferred to a saver on the 1st — not spent from your account day to day. Click to unset':'Mark this as auto-transferred to a saver on the 1st'}">↗</button>`;
+  const day = Number(item.dueDay) || 0;
+  const tip = item.autoTransfer
+    ? 'Leaves on the 1st by standing order — left out of the month-close runway. Click to change'
+    : (day
+      ? `Charged on the ${ordinal(day)} — kept back in full when it falls before your next pay. Click to change`
+      : 'Spread evenly over the month. Click to say when it actually leaves');
+  const state = item.autoTransfer ? ' set' : (day ? ' set day' : '');
+  return `<button class="item-menu-toggle month-actions-gear tpl-when-btn${state}" data-tpl-when="${catId}:${item.id}" data-tip="${tip}">${item.autoTransfer ? '↗' : (day ? day : CAL_SVG)}</button>`;
 }
 function overflowBtnHtml(catId, item){
   if(catId === 'income') return '';
@@ -6806,11 +6917,41 @@ function templateAutoTransferTotal(){
 // What the coming month actually spends OUT OF the spending account: its budget less the lines
 // that auto-transfer away on the 1st. Those are spent from their savers, so counting them here
 // would reserve the same money twice - once in the saver and once as everyday spending.
-function everydayTemplateCost(){
+// Template lines charged on a known day rather than trickling out across the month - rent on the
+// 7th, a subscription on the 20th. The day is set on the Template tab.
+// A flat daily rate cannot express one of these, and that is the whole bug this answers: $2,390
+// of rent averaged over 31 days is $77 a day, so a close on the 1st with a pay on the 9th kept
+// back nine days of it - about $700 - and swept the rest out to the savers. Reported as being
+// short for rent on the 7th with $600 left in the account.
+function datedTemplateCharges(key){
+  if(!monthTemplate) return [];
+  const [y, m] = key.split('-').map(Number);
+  const last = daysInMonth(key);
+  const out = [];
+  (monthTemplate.categories || []).forEach(c => (c.items || []).forEach(i => {
+    const day = Number(i.dueDay) || 0;
+    const amt = Number(i.amount) || 0;
+    // autoTransfer wins: that money is gone to a saver on the 1st, so it is not a charge against
+    // the spending account at all. The panel only ever sets one of the two.
+    if(day < 1 || amt <= 0 || i.autoTransfer) return;
+    // Clamped, so a line charged on the 31st still has a date in February.
+    out.push({name: i.name || 'Unnamed', amount: amt, date: new Date(y, m - 1, Math.min(day, last))});
+  }));
+  return out.sort((a, b) => a.date - b.date);
+}
+function datedTemplateTotal(key){
+  return Math.round(datedTemplateCharges(key).reduce((t, d) => t + d.amount, 0) * 100) / 100;
+}
+// What the coming month spends OUT OF the spending account at an even daily rate: its budget less
+// the lines that auto-transfer away on the 1st, and less the lines with a charge day of their own.
+// The dated ones come out for a reason worth keeping: their whole amount is added back when it
+// falls before the next pay and NONE of it when it falls after, so averaging them as well would
+// both under-reserve the near ones and reserve a slice of the far ones.
+function everydayTemplateCost(key){
   if(!monthTemplate) return 0;
   const total = (monthTemplate.categories || []).reduce((s, c) =>
     s + (c.items || []).reduce((t, i) => t + (Number(i.amount) || 0), 0), 0);
-  return Math.round(Math.max(0, total - templateAutoTransferTotal()) * 100) / 100;
+  return Math.round(Math.max(0, total - templateAutoTransferTotal() - datedTemplateTotal(key)) * 100) / 100;
 }
 // How much has to stay in the account at a close so there is money to live on until the next pay.
 // The close happens on the 1st, and on a fortnightly cadence a month's first pay can fall as late
@@ -6825,17 +6966,22 @@ function spendRunwayInfo(){
   const nextKey = addMonths(settings.currentMonth, 1);
   const start = keyToDate(nextKey);
   const first = (s.dates || []).map(t => new Date(t)).find(d => d >= start);
-  const everyday = everydayTemplateCost();
+  const everyday = everydayTemplateCost(nextKey);
   const auto = templateAutoTransferTotal();
-  if(!first || !everyday) return {days: 0, firstPay: null, rate: 0, runway: 0, cushion: SPEND_CUSHION, amount: 0, autoTransferred: auto, nextKey};
+  const dated = datedTemplateCharges(nextKey);
+  if(!first || (!everyday && !dated.length)) return {days: 0, firstPay: null, rate: 0, runway: 0, dated: [], datedDue: 0, cushion: SPEND_CUSHION, amount: 0, autoTransferred: auto, nextKey};
   // Both ends snapped to local midnight before subtracting: a projected pay carries the time of
   // day of the pay it was projected from, so a raw difference is a fraction of a day out and
   // rounds up to an extra day. A pay on the 9th means days 1-9 to cover, inclusive.
   const payDay = new Date(first.getFullYear(), first.getMonth(), first.getDate());
   const days = Math.max(1, Math.round((payDay - start) / DAY_MS) + 1);
   const rate = everyday / daysInMonth(nextKey);
-  const runway = Math.round(rate * days * 100) / 100;
-  return {days, firstPay: first, rate, runway, cushion: SPEND_CUSHION,
+  // In full, not pro-rata: the money has to be sitting in the account on the day it is charged.
+  // A dated charge falling AFTER the pay contributes nothing - the pay covers it.
+  const due = dated.filter(d => d.date <= payDay);
+  const datedDue = Math.round(due.reduce((t, d) => t + d.amount, 0) * 100) / 100;
+  const runway = Math.round((rate * days + datedDue) * 100) / 100;
+  return {days, firstPay: first, rate, runway, dated: due, datedDue, cushion: SPEND_CUSHION,
     amount: Math.round((runway + SPEND_CUSHION) * 100) / 100, autoTransferred: auto, nextKey};
 }
 // The same walk, but keeping WHICH month the high-water mark falls on. A bare reserve figure is
@@ -7247,20 +7393,18 @@ document.getElementById('templateCard').addEventListener('click', async (e) => {
     if(on) renderUpTxList();
     return;
   }
-  const autoBtn = e.target.closest('[data-tpl-auto]');
-  if(autoBtn){
-    const [catId, itemId] = autoBtn.dataset.tplAuto.split(':');
-    const cat = monthTemplate.categories.find(c => c.id === catId);
-    const item = cat && (cat.items||[]).find(i => i.id === itemId);
-    if(!item) return;
-    if(item.autoTransfer) delete item.autoTransfer; else item.autoTransfer = true;
-    scheduleTemplateSave();
-    const container = document.querySelector(`[data-tpl-cat-rows="${catId}"]`);
-    if(container) container.innerHTML = cat.items.map(i => tplLeafRowHtml(catId, i)).join('');
-    updateAllTplItemNameWidths();
-    toast(item.autoTransfer
-      ? `“${item.name || 'This line'}” auto-transfers out on the 1st — left out of the month-close runway`
-      : `“${item.name || 'This line'}” counts as everyday spending again`);
+  const whenBtn = e.target.closest('[data-tpl-when]');
+  if(whenBtn){
+    const [catId, itemId] = whenBtn.dataset.tplWhen.split(':');
+    const panel = document.getElementById('tplWhenPanel');
+    const alreadyOpen = tplWhenTarget && tplWhenTarget.itemId === itemId && panel.classList.contains('open');
+    closeFloatingMenus();
+    if(alreadyOpen){ tplWhenTarget = null; return; }
+    tplWhenTarget = {catId, itemId};
+    renderTplWhenPanel();
+    positionFloatingMenu(panel, whenBtn);
+    panel.classList.add('open');
+    whenBtn.classList.add('open');
     return;
   }
   const ovBtn = e.target.closest('[data-tpl-overflow]');
