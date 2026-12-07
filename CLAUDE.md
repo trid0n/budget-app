@@ -2445,6 +2445,49 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     it sits in is 270–286px. Cap the one part that can be any length, not the chip.
     **Known limit, deliberate**: this answers "is the money there on the day it is charged, before
     the next pay". A charge falling AFTER the pay but bigger than the pay is a cashflow projection
-    and is out of scope. Recurring costs are too — `recurring_costs` has `date_charged` and
-    `every_weeks`, so their next charge date IS derivable, but those are funded from their own
-    savers rather than spent from the spending account.
+    and is out of scope. (Recurring costs were out of scope here too — item 102 brought them in.)
+
+102. **Recurring costs feed the runway from their own charge dates.** Asked for straight after 101.
+    `recurring_costs` already holds `date_charged` and `every_weeks`, so the next charge date is
+    derivable without anyone setting a day by hand — and a recurring cost IS a lump, which is the
+    exact shape item 101 is about.
+    **The thing to understand is that a recurring cost has TWO amounts**, and they are never equal:
+    its template line carries the monthly SET-ASIDE (`recurringMonthlyAmount().monthly`) while the
+    table carries the CHARGE. So a dated entry now has both — `lineAmount`, what comes back out of
+    the averaged daily rate, and `amount`, what is reserved on the day. For a plain `dueDay` line
+    the two are the same number, which is why the one structure serves both.
+    `datedTemplateTotal` → `datedTemplateLineTotal`, since `everydayTemplateCost` wants the line
+    amounts; summing the charges there would have over-subtracted by the difference.
+    `recurringNextCharge(rc, from)` steps forward from `date_charged` by whole cycles until it
+    reaches `from`. Stepped rather than taken as-is because `recurringMonthlyAmount().nextDate` is
+    exactly ONE cycle past `date_charged` and is never advanced past today, so an overdue row would
+    have answered with a date in the past.
+    **The saver link is the discriminator, and the asymmetry is the point.** With a saver linked the
+    money provably sits outside spending and is transferred in to meet the charge, so only
+    `max(0, cost − balance)` has to be in the account; with no saver linked, the full cost, because
+    "I have not told the app where the money is" must not read as "assume it is covered". A charge a
+    saver fully covers emits an entry flagged `coveredBySaver` and reserves nothing — and its
+    set-aside deliberately STAYS in the averaged rate, since that money really does leave the
+    spending account over the month. The covered ones are named in their own chip
+    (`Swim lessons: from its saver`), for item 68's reason: nothing kept back is only true if the
+    cover transfer actually happens, and an invisible assumption cannot be checked.
+    Precedence: `autoTransfer` on the line still wins outright; a hand-set `dueDay` wins the DATE
+    but the table still owns the AMOUNT (items 25/39's rule for every source-synced line); otherwise
+    the date is derived. Only a charge falling inside the coming month counts — one further out
+    leaves its set-aside in the average exactly as before.
+    The lumps warn from 101 now skips any line backed by a recurring cost that HAS a `date_charged`,
+    whether or not its next charge lands in the coming month: the app knows its schedule, so there
+    is nothing to ask. One with no date is still listed, which is right — it is a lump nobody has
+    dated. The Template tab's control says so too: the tooltip reads "charged on the date your
+    recurring costs table gives it", and the panel carries a note with the charge, the date and
+    whether a saver meets it.
+    Verified on a December runway (pay 9 Dec, four recurring costs): Ballet $480 on 4 Dec with no
+    saver → kept back in full; Swim lessons on 5 Dec with a saver holding more than its cost →
+    covered, $0, named; Insurance on 8 Dec with a saver $400 short → exactly $400 kept back; Dentist
+    on 20 Dec, after the pay → nothing. Runway $1,618.55 → $2,097.90, so the sweep fell by the same
+    $479.35. Controls: moving Dentist before the pay adds exactly its full $500; topping the
+    Insurance saver past its cost removes the $400 AND puts its set-aside back in the rate
+    (+$62.91); linking Ballet to an EMPTY saver changes nothing, so a link alone excuses nothing; a
+    hand-set day moves the date and keeps the $480; `autoTransfer` removes it entirely; clearing the
+    charge date returns it to the average and re-lists it as a lump once it is big enough.
+    `.leaves-panel` gained `max-width:264px` — the note pushed the floating panel to 457px wide.

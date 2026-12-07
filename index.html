@@ -1037,9 +1037,10 @@ body.saver-dragging-active{user-select:none; -webkit-user-select:none;}
 /* "When does this money leave?" - one panel replacing the old two-state auto-transfer toggle.
    One button, because .del-cell holds three 24px buttons in 84px and a fourth does not fit
    (see the width note on .template-cats); and because the two answers are the same question. */
-.leaves-panel{min-width:234px;}
+.leaves-panel{min-width:234px; max-width:264px;}
 .leaves-panel .tf-toggle-btn{display:block; width:100%; text-align:left; margin:0 0 5px;}
-.leaves-hdr{padding:7px 2px 5px; font-size:.64rem; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-faint);}
+.leaves-note{padding:0 2px 7px; font-size:.68rem; line-height:1.45; color:var(--ink-soft);}
+    .leaves-hdr{padding:7px 2px 5px; font-size:.64rem; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-faint);}
 .leaves-days{display:grid; grid-template-columns:repeat(7, 1fr); gap:3px;}
 .leaves-day{font-family:'Inter',sans-serif; font-size:.72rem; font-weight:700; color:var(--ink-soft); background:var(--paper-dim); border:1px solid var(--rule); border-radius:6px; padding:4px 0; cursor:pointer; transition:background-color .12s, color .12s, border-color .12s;}
 .leaves-day:hover{border-color:var(--gold); color:var(--gold);}
@@ -4116,6 +4117,10 @@ function monthCloseChecks(){
       if(r.dated.length > 2) named.push(`+${r.dated.length - 2} more dated`);
       bits.unshift(...named);
     }
+    // A recurring cost whose own saver already holds the charge has NOTHING kept back for it, and
+    // that is an assumption worth seeing: it is only true if the cover transfer actually happens.
+    if((r.coveredBySaver || []).length) bits.push(
+      `${r.coveredBySaver.slice(0, 2).map(chipName).join(', ')}${r.coveredBySaver.length > 2 ? ` +${r.coveredBySaver.length - 2}` : ''}: from its saver`);
     out.push({level:'ok', key:'runway', icon: MC_IC.held, text:`${money(fig.runway)} kept back to reach your next pay`, bits});
   } else if(fig.balanceCounted && fig.runwayInfo && !fig.runwayInfo.firstPay){
     out.push({level:'warn', key:'runway', text:'Nothing kept back to reach your next pay',
@@ -4135,8 +4140,13 @@ function monthCloseChecks(){
     const r = fig.runwayInfo;
     const missedShare = Math.max(0, 1 - r.days / daysInMonth(r.nextKey));
     const lumps = [];
+    const rcs = recurringByName();
     (monthTemplate.categories || []).forEach(c => (c.items || []).forEach(i => {
       if(i.autoTransfer || i.spread || Number(i.dueDay) > 0) return;
+      // A recurring cost with a charge date is already scheduled, whether or not its next charge
+      // falls in the coming month, so there is nothing to ask about.
+      const rc = rcs.get((i.name || '').trim().toLowerCase());
+      if(rc && rc.dateCharged) return;
       if((Number(i.amount) || 0) * missedShare >= SPEND_CUSHION) lumps.push(chipName(i.name));
     }));
     if(lumps.length) out.push({level:'warn', key:'lumps', icon: MC_IC.calendar,
@@ -6660,7 +6670,10 @@ function renderTplWhenPanel(){
   const spread = !item.autoTransfer && !day && !!item.spread;
   const days = Array.from({length: 31}, (_, n) => n + 1)
     .map(n => `<button class="leaves-day${n === day ? ' on' : ''}" data-when-day="${n}">${n}</button>`).join('');
-  body.innerHTML = `<button class="tf-toggle-btn${spread ? ' active' : ''}" data-when-mode="spread">Spread over the month</button>
+  const rc = recurringByName().get((item.name || '').trim().toLowerCase());
+  const rcNext = !item.autoTransfer && !day && rc ? recurringNextCharge(rc, new Date(new Date().setHours(0,0,0,0))) : null;
+  const note = rcNext ? `<div class="leaves-note">Charged ${money(Number(rc.cost)||0)} on ${rcNext.toLocaleDateString('en-AU', {day:'numeric', month:'short'})}, from your recurring costs${rc.saverAccountId ? ' — met from its saver' : ''}. Pick a day only to override it.</div>` : '';
+  body.innerHTML = `${note}<button class="tf-toggle-btn${spread ? ' active' : ''}" data-when-mode="spread">Spread over the month</button>
     <button class="tf-toggle-btn${item.autoTransfer ? ' active' : ''}" data-when-mode="auto">Out to a saver on the 1st</button>
     <div class="leaves-hdr">Charged on this day</div>
     <div class="leaves-days">${days}</div>`;
@@ -6721,11 +6734,15 @@ document.getElementById('tplOverflowList').addEventListener('click', (e) => {
 function whenBtnHtml(catId, item){
   if(catId === 'income') return '';
   const day = Number(item.dueDay) || 0;
+  const rcDated = !item.autoTransfer && !day
+    && !!recurringNextCharge(recurringByName().get((item.name || '').trim().toLowerCase()), new Date(0));
   const tip = item.autoTransfer
     ? 'Leaves on the 1st by standing order — left out of the month-close runway. Click to change'
     : (day
       ? `Charged on the ${ordinal(day)} — kept back in full when it falls before your next pay. Click to change`
-      : 'Spread evenly over the month. Click to say when it actually leaves');
+      : (rcDated
+        ? 'Charged on the date your recurring costs table gives it. Click to override'
+        : 'Spread evenly over the month. Click to say when it actually leaves'));
   const state = item.autoTransfer ? ' set' : (day ? ' set day' : '');
   return `<button class="item-menu-toggle month-actions-gear tpl-when-btn${state}" data-tpl-when="${catId}:${item.id}" data-tip="${tip}">${item.autoTransfer ? '↗' : (day ? day : CAL_SVG)}</button>`;
 }
@@ -6918,29 +6935,80 @@ function templateAutoTransferTotal(){
 // that auto-transfer away on the 1st. Those are spent from their savers, so counting them here
 // would reserve the same money twice - once in the saver and once as everyday spending.
 // Template lines charged on a known day rather than trickling out across the month - rent on the
-// 7th, a subscription on the 20th. The day is set on the Template tab.
+// 7th, a subscription on the 20th. The day is set on the Template tab, or comes from the
+// Recurring costs table, which already knows when each of its own charges next falls due.
 // A flat daily rate cannot express one of these, and that is the whole bug this answers: $2,390
 // of rent averaged over 31 days is $77 a day, so a close on the 1st with a pay on the 9th kept
 // back nine days of it - about $700 - and swept the rest out to the savers. Reported as being
 // short for rent on the 7th with $600 left in the account.
+function recurringByName(){
+  const map = new Map();
+  if(featureFlags.recurring) (recurringCosts.items || []).forEach(rc => {
+    const n = (rc.name || '').trim().toLowerCase();
+    if(n) map.set(n, rc);
+  });
+  return map;
+}
+// A recurring cost's next charge, stepped forward from the last one it was charged on. Stepped
+// rather than taken as-is because recurringMonthlyAmount's nextDate is exactly ONE cycle past
+// dateCharged and is never advanced past today, so an overdue row would answer with a date in
+// the past.
+function recurringNextCharge(rc, from){
+  if(!rc || !rc.dateCharged) return null;
+  const d = new Date(rc.dateCharged + 'T00:00:00');
+  if(isNaN(d)) return null;
+  const step = Math.max(1, Number(rc.everyWeeks) || 6) * 7;
+  const next = new Date(d);
+  next.setDate(next.getDate() + step);
+  let guard = 0;
+  while(next < from && guard++ < 600) next.setDate(next.getDate() + step);
+  return next;
+}
+// What the SPENDING account has to hold when a recurring cost is charged. With a saver linked the
+// money provably sits outside spending and is transferred in to cover the charge, so only a
+// shortfall has to be there; with no saver linked, the full cost - "I have not told the app where
+// the money is" must not read as "assume it is covered".
+function recurringSpendCover(rc){
+  const cost = Number(rc.cost) || 0;
+  if(!rc.saverAccountId) return cost;
+  return Math.round(Math.max(0, cost - (Number(rc.balance) || 0)) * 100) / 100;
+}
 function datedTemplateCharges(key){
   if(!monthTemplate) return [];
   const [y, m] = key.split('-').map(Number);
   const last = daysInMonth(key);
+  const start = new Date(y, m - 1, 1);
+  const end = new Date(y, m - 1, last);
+  const rcs = recurringByName();
   const out = [];
   (monthTemplate.categories || []).forEach(c => (c.items || []).forEach(i => {
-    const day = Number(i.dueDay) || 0;
-    const amt = Number(i.amount) || 0;
     // autoTransfer wins: that money is gone to a saver on the 1st, so it is not a charge against
-    // the spending account at all. The panel only ever sets one of the two.
-    if(day < 1 || amt <= 0 || i.autoTransfer) return;
+    // the spending account at all. The panel only ever sets one of the three.
+    if(i.autoTransfer) return;
+    const line = Number(i.amount) || 0;
+    const day = Number(i.dueDay) || 0;
+    const rc = rcs.get((i.name || '').trim().toLowerCase());
+    // A recurring cost's own table owns the amount, the rule every source-synced line follows:
+    // the template line carries the monthly SET-ASIDE and the table carries the charge itself,
+    // which are never the same figure. Its date comes from the table too, unless a day has been
+    // set by hand - that is someone saying when it really lands, so it wins over the derived one.
+    const amount = rc ? recurringSpendCover(rc) : line;
     // Clamped, so a line charged on the 31st still has a date in February.
-    out.push({name: i.name || 'Unnamed', amount: amt, date: new Date(y, m - 1, Math.min(day, last))});
+    const date = day ? new Date(y, m - 1, Math.min(day, last)) : (rc ? recurringNextCharge(rc, start) : null);
+    if(!date || date < start || date > end) return;
+    if(line <= 0 && amount <= 0) return;
+    out.push({name: i.name || 'Unnamed', amount, lineAmount: line, date,
+      coveredBySaver: !!rc && amount <= 0});
   }));
   return out.sort((a, b) => a.date - b.date);
 }
-function datedTemplateTotal(key){
-  return Math.round(datedTemplateCharges(key).reduce((t, d) => t + d.amount, 0) * 100) / 100;
+// The LINE amounts of the dated charges, i.e. what to take back out of the averaged daily rate -
+// not the charges themselves, which for a recurring cost are a different figure entirely.
+// A charge a linked saver already covers is left in the average on purpose: its set-aside really
+// does leave the spending account over the month, and the charge itself is met from the saver.
+function datedTemplateLineTotal(key){
+  return Math.round(datedTemplateCharges(key)
+    .reduce((t, d) => t + (d.coveredBySaver ? 0 : d.lineAmount), 0) * 100) / 100;
 }
 // What the coming month spends OUT OF the spending account at an even daily rate: its budget less
 // the lines that auto-transfer away on the 1st, and less the lines with a charge day of their own.
@@ -6951,7 +7019,7 @@ function everydayTemplateCost(key){
   if(!monthTemplate) return 0;
   const total = (monthTemplate.categories || []).reduce((s, c) =>
     s + (c.items || []).reduce((t, i) => t + (Number(i.amount) || 0), 0), 0);
-  return Math.round(Math.max(0, total - templateAutoTransferTotal() - datedTemplateTotal(key)) * 100) / 100;
+  return Math.round(Math.max(0, total - templateAutoTransferTotal() - datedTemplateLineTotal(key)) * 100) / 100;
 }
 // How much has to stay in the account at a close so there is money to live on until the next pay.
 // The close happens on the 1st, and on a fortnightly cadence a month's first pay can fall as late
@@ -6981,8 +7049,10 @@ function spendRunwayInfo(){
   const due = dated.filter(d => d.date <= payDay);
   const datedDue = Math.round(due.reduce((t, d) => t + d.amount, 0) * 100) / 100;
   const runway = Math.round((rate * days + datedDue) * 100) / 100;
-  return {days, firstPay: first, rate, runway, dated: due, datedDue, cushion: SPEND_CUSHION,
-    amount: Math.round((runway + SPEND_CUSHION) * 100) / 100, autoTransferred: auto, nextKey};
+  return {days, firstPay: first, rate, runway, dated: due.filter(d => !d.coveredBySaver), datedDue,
+    coveredBySaver: due.filter(d => d.coveredBySaver).map(d => d.name),
+    cushion: SPEND_CUSHION, amount: Math.round((runway + SPEND_CUSHION) * 100) / 100,
+    autoTransferred: auto, nextKey};
 }
 // The same walk, but keeping WHICH month the high-water mark falls on. A bare reserve figure is
 // impossible to sanity-check - a wrong one looks exactly like a right one - whereas "covers you
