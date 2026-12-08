@@ -2491,3 +2491,29 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     hand-set day moves the date and keeps the $480; `autoTransfer` removes it entirely; clearing the
     charge date returns it to the average and re-lists it as a lump once it is big enough.
     `.leaves-panel` gained `max-width:264px` — the note pushed the floating panel to 457px wide.
+
+103. **The Template tab's card now answers the goal question.** Reported from a screenshot of
+    `-$17.65 / Short — nothing for 🍀 Misc stuff`: "it is unclear if my goal amount will be met".
+    Item 89 gave the BUDGET card the rule that whether the goal is MET is what it is coloured by
+    and what it says; `updateTemplateSummary` was never brought along, even though its comment
+    claims to mirror `updateSummary`. So the one card you look at while editing the template — the
+    document the goal is actually designed against — named the misc saver and left the goal
+    unanswered. The colour was already right (`leftOver < 0` ⟺ the goal is short, since
+    `leftOver = income − costs − goal`); only the words were missing.
+    `#tplGoalStatus` is the template's copy of `#goalStatus`, reusing `.goal-status` and
+    `.with-goal-status` as they are. With a goal set: short → red, `Not enough for your goal` +
+    `$17.65 short of $1,100.00`; met → green, `Enough for your goal` + `$1,400.00 to <saver> each
+    month`, or `Nothing spare for <saver>` at exactly zero, which stays GREEN per item 88's rule
+    that green means the goal was met rather than that money is spare.
+    **Costs above income gets its own diagnosis, and that is the part worth keeping.** The
+    headline cannot tell the two apart — it is `income − costs − goal` either way — so a template
+    overspending by $500 with a $1,100 goal reads `-$1,600` beside `$1,100 short of $1,100`, which
+    invites "I am $1,600 short of my goal". `overspend > 0.5` now wins the branch and says
+    `Costs are over your income` + `$500.00 over — your goal gets nothing`. The shortfall is
+    `goal − clamp(income − costs, 0, goal)`, floored and capped, so it can never exceed the goal.
+    The no-goal states lost their now-false wording too (`Breaks even, after your goal` →
+    `Breaks even`, `Over budget once your goal is set aside` → `Costs are over your income`).
+    Verified across all eight states at 1024 and 375 in both themes, with the inner div measured
+    against the card's content box each time (item 89's rule — `scrollHeight` is useless on an
+    `overflow:hidden` flex box that centres its child): worst case 81px into 95px on mobile, with
+    a deliberately absurd 44-character saver name. No page overflow.

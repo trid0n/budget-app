@@ -1910,7 +1910,8 @@ try{
            that's a live bank figure and has no meaning for a template. -->
       <div class="topbar tpl-summary-row">
         <div class="assign-card" id="tplAssignCard">
-          <div><div class="amt" id="tplRtaAmt">$0.00</div><div class="lbl" id="tplRtaLabel">Left over after your goal</div></div>
+          <div><div class="amt" id="tplRtaAmt">$0.00</div><div class="lbl" id="tplRtaLabel">Left over after your goal</div>
+            <div class="goal-status" id="tplGoalStatus"></div></div>
         </div>
         <div class="summary-mini">
           <div class="mini-stat-row">
@@ -7228,14 +7229,45 @@ function updateTemplateSummary(incTotal){
   document.getElementById('tplRtaAmt').textContent = money(leftOver);
   const card = document.getElementById('tplAssignCard');
   const lbl = document.getElementById('tplRtaLabel');
+  const statusEl = document.getElementById('tplGoalStatus');
   card.classList.remove('over','zero');
+  statusEl.textContent = '';
   // Same quantity the Budget tab's headline now names, for a typical month rather than this one.
   // Nothing extra is subtracted for the saver transfers: the Tech and Recurring lines ARE
   // template costs already, so taking them off again would count them twice.
   const saver = excessSaverAccountId ? saverNameById(excessSaverAccountId) : null;
-  if(Math.abs(leftOver) < 0.5){ card.classList.add('zero'); lbl.textContent = saver ? `Nothing spare for ${saver}` : 'Breaks even, after your goal'; }
-  else if(leftOver < 0){ card.classList.add('over'); lbl.textContent = saver ? `Short — nothing for ${saver}` : 'Over budget once your goal is set aside'; }
-  else lbl.textContent = saver ? `Heading for ${saver} each month` : (goal > 0 ? 'Left over after your goal' : 'Left over each month');
+  // With a goal set, whether it is MET is the question the card answers and what colours it -
+  // the same rule the Budget tab's card follows. "Short - nothing for <saver>" named the saver
+  // and left the goal unanswered, which is the one thing a template is checked against.
+  if(goal > 0){
+    // Capped at the goal and floored at 0, so a template that does not even cover its costs
+    // reports the whole goal missing rather than a figure larger than the goal itself.
+    const claimed = Math.max(0, Math.min(goal, incTotal - costTotal));
+    const short = Math.round((goal - claimed) * 100) / 100;
+    const overspend = Math.round((costTotal - incTotal) * 100) / 100;
+    // Costs above income is a different diagnosis from a goal that falls a little short, and the
+    // headline cannot tell them apart - it is income minus costs minus goal either way, so
+    // "$1,100 short of $1,100" under a -$1,600 figure reads as being short by $1,600.
+    if(overspend > 0.5){
+      card.classList.add('over');
+      lbl.textContent = 'Costs are over your income';
+      statusEl.textContent = `${money(overspend)} over — your goal gets nothing`;
+    } else if(short > 0.5){
+      card.classList.add('over');
+      lbl.textContent = 'Not enough for your goal';
+      statusEl.textContent = `${money(short)} short of ${money(goal)}`;
+    } else {
+      // Nothing spare is still green: the goal was met, which is what the card answers.
+      lbl.textContent = 'Enough for your goal';
+      statusEl.textContent = leftOver <= 0.5
+        ? (saver ? `Nothing spare for ${saver}` : 'Nothing spare after it')
+        : (saver ? `${money(leftOver)} to ${saver} each month` : `${money(leftOver)} left over each month`);
+    }
+  }
+  else if(Math.abs(leftOver) < 0.5){ card.classList.add('zero'); lbl.textContent = saver ? `Nothing spare for ${saver}` : 'Breaks even'; }
+  else if(leftOver < 0){ card.classList.add('over'); lbl.textContent = 'Costs are over your income'; }
+  else lbl.textContent = saver ? `Heading for ${saver} each month` : 'Left over each month';
+  card.classList.toggle('with-goal-status', !!statusEl.textContent);
 }
 document.getElementById('tplGoalInput').addEventListener('input', (e) => {
   ensureTemplateIds();
