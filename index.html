@@ -3086,6 +3086,22 @@ function extractMerchantKey(desc, amt){
   const direction = Number(amt) >= 0 ? 'in' : 'out';
   return `${base}__${direction}`;
 }
+// A cost line's BUDGET, as opposed to item.amount - which applyTxAmountToItem overwrites with
+// the transactions' own total the moment one lands, so it stops being the budget at exactly the
+// point this question gets asked. 0 means no budget was set, which is "no figure to use up"
+// rather than "a budget of nothing" - the same reading item.overflowTo gives a blank cap.
+function itemBudget(item){
+  const p = Number(item && item.planned);
+  return Number.isFinite(p) && p > 0 ? Math.round(p * 100) / 100 : 0;
+}
+// Asked for directly, after a rent payment auto-assigned to Rent and left the row outstanding.
+// Source-synced lines are excluded (the caller's own guard does it): their amount is a goal
+// their table owns, not a budget their transactions spend, so Groceries hitting its figure means
+// the month's grocery goal is used up rather than that groceries are done.
+function budgetUsedUp(item, landed){
+  const b = itemBudget(item);
+  return b > 0 && landed >= b - 0.005;
+}
 function getTxsForItem(catId, itemId){
   const results = [];
   for(const txId in txAssignments){
@@ -6512,11 +6528,23 @@ function crossOffReceivedIncome(){
     if(landed >= amt - 0.005) i.charged = true;
   });
 }
+// The cost-side twin, for the same reason: without it the rule only applies to transactions
+// landing from now on, so two lines in identical states would read differently with nothing on
+// screen explaining why. Per month, as that month is opened.
+function crossOffCoveredCosts(){
+  if(!monthData) return;
+  monthData.categories.forEach(c => (c.items || []).forEach(i => {
+    if(i.charged || isSourceSyncedItem(i.name)) return;
+    const landed = getTxsForItem(c.id, i.id).reduce((s, x) => s + (Number(x.amt) || 0), 0);
+    if(budgetUsedUp(i, landed)) i.charged = true;
+  }));
+}
 async function finishLoadMonth(){
   document.getElementById('monthEmptyState').style.display='none';
   document.getElementById('monthContent').style.display='block';
   document.getElementById('notesArea').value = monthData.notes || '';
   crossOffReceivedIncome();
+  crossOffCoveredCosts();
   renderBalanceModeToggle();
   renderPeriodModeToggle();
   renderLedger();
@@ -7797,7 +7825,13 @@ document.getElementById('view-ledger').addEventListener('input', (e) => {
     const list = findList(t.dataset.cat);
     const item = list && list.find(i=>i.id===t.dataset.item);
     if(!item) return;
-    if(t.dataset.field==='amount') item.amount = parseFloat(t.value)||0;
+    if(t.dataset.field==='amount'){
+      item.amount = parseFloat(t.value)||0;
+      // With nothing linked yet the figure being typed is this line's budget, not a record of
+      // what it cost - so planned follows it. Once transactions land, amount becomes their
+      // total and planned is the only thing still holding what was budgeted.
+      if(t.dataset.cat !== 'income' && !getTxsForItem(t.dataset.cat, t.dataset.item).length) item.planned = item.amount;
+    }
     else {
       item.name = t.value;
       const wrapper = t.closest('.leaf-name') || t.closest('.lrow');
@@ -9208,6 +9242,15 @@ async function refileAssignmentsToCurrentMode(moves, opts){
     }
     if(!dstItem){ skipped++; continue; }
     const amt = Number(mv.a.txAmt) || 0;
+    // What has actually landed on a line, read from the assignments rather than from item.amount -
+    // the same figure applyTxAmountToItem and reverseTxAssignment compare against a budget. The
+    // amounts below are adjusted by addition, so a line still holding its template estimate would
+    // otherwise read as over its budget the moment anything arrived.
+    const landedOn = (key, catId, itemId, skipTxId) => Object.keys(txAssignments).reduce((s, id) => {
+      const x = txAssignments[id];
+      return (id !== skipTxId && !x.excluded && x.monthKey === key && x.catId === catId && x.itemId === itemId)
+        ? s + (Number(x.txAmt) || 0) : s;
+    }, 0);
     if(srcItem && !isApportionedItem(srcItem.name)){
       // The mirror of the destination rule below: income's FIRST pay replaces the template
       // estimate rather than adding to it, so moving the last one out has to put the estimate
@@ -9216,7 +9259,15 @@ async function refileAssignmentsToCurrentMode(moves, opts){
         && txAssignments[id].monthKey === mv.from && txAssignments[id].catId === mv.a.catId && txAssignments[id].itemId === mv.a.itemId);
       const tplInc = (isIncome && !stillLinked && monthTemplate) ? monthTemplate.income.find(i => lc(i.name) === lc(srcItem.name)) : null;
       if(isIncome && !stillLinked){ srcItem.amount = tplInc ? (Number(tplInc.amount)||0) : 0; srcItem.charged = false; }
-      else srcItem.amount = Math.round(((Number(srcItem.amount)||0) - amt) * 100) / 100;
+      else {
+        srcItem.amount = Math.round(((Number(srcItem.amount) || 0) - amt) * 100) / 100;
+        // A cost line crossed off because its budget was used up has to un-cross when the
+        // transaction that did it moves to another month, or the strike outlives its reason.
+        if(!isSourceSyncedItem(srcItem.name)){
+          const was = landedOn(mv.from, mv.a.catId, mv.a.itemId, null);
+          if(budgetUsedUp(srcItem, was) && !budgetUsedUp(srcItem, landedOn(mv.from, mv.a.catId, mv.a.itemId, mv.txId))) srcItem.charged = false;
+        }
+      }
     }
     const prior = Object.values(txAssignments).filter(x => !x.excluded && x.monthKey === mv.to && x.catId === dstCatId && x.itemId === dstItem.id).length;
     if(!isApportionedItem(dstItem.name)){
@@ -9224,6 +9275,7 @@ async function refileAssignmentsToCurrentMode(moves, opts){
       if(isIncome && prior === 0) dstItem.amount = Math.round(amt * 100) / 100;
       else dstItem.amount = Math.round(((Number(dstItem.amount)||0) + amt) * 100) / 100;
       if(isIncome) dstItem.charged = true;
+      else if(!isSourceSyncedItem(dstItem.name) && budgetUsedUp(dstItem, landedOn(mv.to, dstCatId, dstItem.id, null) + amt)) dstItem.charged = true;
     }
     // Only rows in the month actually on screen can be flashed. Captured before the ids are
     // overwritten below, since the source row is identified by the assignment's OLD ids.
@@ -10634,6 +10686,15 @@ function reverseTxAssignment(txId){
     // last linked transaction gone the money is outstanding again, so the strike has to go too.
     // This transaction is still in txAssignments at this point, hence excluding it by id.
     if(prev.catId === 'income' && !getTxsForItem('income', prevItem.id).some(t => t.txId !== txId)) prevItem.charged = false;
+    // Same mirror for a cost line crossed off because its budget was used up. Keyed on the
+    // reversal being what takes it back under, so a line crossed off BY HAND while still under
+    // its budget is left exactly as the user set it.
+    else if(prev.catId !== 'income'){
+      const all = getTxsForItem(prev.catId, prevItem.id);
+      const before = all.reduce((s,t) => s + (Number(t.amt)||0), 0);
+      const after = all.reduce((s,t) => s + (t.txId === txId ? 0 : (Number(t.amt)||0)), 0);
+      if(budgetUsedUp(prevItem, before) && !budgetUsedUp(prevItem, after)) prevItem.charged = false;
+    }
   }
 }
 // The month being corrected isn't on screen, so it has to be loaded, decremented and saved on
@@ -10695,8 +10756,9 @@ function applyTxAmountToItem(catId, item, txAmt){
   const amt = Math.abs(Number(txAmt)) || 0;
   const existing = getTxsForItem(catId, item.id);
   // A pay landing on an income line IS that line being paid, and the amount written here is
-  // what landed - so the row crosses itself off. Costs are deliberately left alone: a charge
-  // against Food doesn't mean Food is done for the month, where a pay arriving does.
+  // what landed - so the row crosses itself off. A cost line only crosses off once its
+  // transactions have used its budget up (budgetUsedUp below): one charge against Food doesn't
+  // mean Food is done for the month, where a pay arriving does.
   if(catId === 'income' && existing.length === 0){
     item.amount = Math.round(amt * 100) / 100;
     item.charged = true;
@@ -10705,6 +10767,7 @@ function applyTxAmountToItem(catId, item, txAmt){
   const existingTotal = existing.reduce((s,t) => s + (Number(t.amt)||0), 0);
   item.amount = Math.round((existingTotal + amt) * 100) / 100;
   if(catId === 'income') item.charged = true;
+  else if(budgetUsedUp(item, existingTotal + amt)) item.charged = true;
 }
 // Core single-transaction exclude, shared by the plain exclude button and its bulk-select
 // caller below - reverses any prior contribution to an item before marking it excluded,

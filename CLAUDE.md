@@ -2517,3 +2517,42 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     against the card's content box each time (item 89's rule — `scrollHeight` is useless on an
     `overflow:hidden` flex box that centres its child): worst case 81px into 95px on mobile, with
     a deliberately absurd 44-character saver name. No page overflow.
+
+104. **A cost line crosses itself off once its transactions use its budget up.** Reported as "the
+    auto assigner assigned my payment to my real estate as rent in my months items but did not
+    cross it off automatically". The behaviour was deliberate — item 50 only crosses off a line a
+    transaction CREATES, and item 93 extended it to income only, on the stated reasoning that one
+    charge against Food does not mean Food is done. Asked which rule they wanted, the answer was
+    **"any line once its budget is used up unless it's a monthly aportioned item like groceries or
+    ptv for example"**. Implemented as excluding every `isSourceSyncedItem` line, which is broader
+    than the two names given: Groceries and Monthly Costs rows are the apportioned ones, and Tech
+    and Recurring are in for a stronger reason — their amount is a figure their own table owns, so
+    comparing transactions against it is not a budget test at all.
+    **The budget is `item.planned`, not `item.amount`.** `applyTxAmountToItem` overwrites `amount`
+    with the transactions' own total the moment one lands, so by the time this question is asked
+    `amount` has stopped being the budget — it IS the thing being compared. `planned` was already
+    written by `buildFromTemplate`, `duplicateMonth`, `createAndAssignItem`, the add-item paths and
+    `normalizeMonth`, and **read nowhere**, which is exactly what made it the right field. A
+    `planned` of 0 is "no budget set", never "a budget of nothing" — the same reading `overflowTo`
+    gives a blank cap — so such a line never crosses itself off.
+    The ledger's amount input now writes `planned` too, but **only while nothing is linked**: with
+    transactions on the line the typed figure is a correction to what it cost, not a new budget.
+    **Four mirrors, or the strike outlives its reason.** `reverseTxAssignment` un-crosses when the
+    reversal is what takes the line back under (unassign, re-point and exclude all share it), keyed
+    on the transition rather than on the end state so a line crossed off BY HAND while still under
+    its budget survives untouched. `refileAssignmentsToCurrentMode` does both ends itself.
+    `crossOffCoveredCosts()` in `finishLoadMonth` is the cost-side twin of `crossOffReceivedIncome`,
+    bringing months saved before this rule into line as each is opened.
+    **The re-file had to stop reading `item.amount` for this.** That function adjusts amounts by
+    ADDITION, not by setting them to the transaction total, so a destination line still holding its
+    template estimate reads as over its budget the moment anything arrives — a $45 charge re-filed
+    onto a $400 line took it to $445 and crossed it off. `landedOn(key, catId, itemId, skipTxId)`
+    sums the assignments instead, which is the same figure every other site compares. Verified: a
+    $2,390 rent charge re-filed into November crossed November's Rent and un-crossed December's,
+    while the $45 one left Eating out alone.
+    Verified across: a full-budget charge (crossed), a part charge then one taking it over
+    (outstanding, then crossed), Public Transport and Ballet at their figures (never crossed), a
+    line with no budget (never crossed), exclude and unassign (un-crossed), a hand-crossed line
+    under budget surviving a reversal, two charges on one line where removing one of two keeps the
+    strike, `crossOffCoveredCosts` on open, and both ends of a re-file. Screenshotted: the row
+    strikes through and sinks below the outstanding ones, per item 40.
