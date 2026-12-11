@@ -2740,3 +2740,7 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     and `loadMonthCloses` lifts them back out, so a loaded record has the same shape as a fresh
     one. **Closes recorded before this have nothing to recover** — those fields were never
     written. Verified against a fake table that keeps only the real columns.
+
+114. **"mark sent" disappears once a month has a recorded close** (`!latestCloseFor(key)` on
+    `#goalSentBtn`). The money has moved and the record says where; ticking it afterwards would
+    only change what the card reports. Deleting the close brings the button back.

@@ -4136,7 +4136,9 @@ function updateSummary(){
   // resulting state, it just isn't the control any more.
   const sentBtn = document.getElementById('goalSentBtn');
   const sent = monthData.goalTransferred === true;
-  sentBtn.style.display = goal > 0 ? '' : 'none';
+  // Gone once the month has a recorded close: the money has moved and the record says where, so
+  // ticking it afterwards would only change what the card reports, not anything that happened.
+  sentBtn.style.display = goal > 0 && !latestCloseFor(settings.currentMonth) ? '' : 'none';
   sentBtn.classList.toggle('on', sent);
   sentBtn.innerHTML = sent ? '<span class="goal-sent-tick">✓</span>sent' : 'mark sent';
   sentBtn.title = sent
