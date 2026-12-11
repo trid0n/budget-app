@@ -2577,3 +2577,17 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     reversing it → un-crossed; a hand-ticked line survives a reversal; a legacy line without
     `planned` uses the template; a no-budget line crosses; a partial cost charge still doesn't.
     Lines already crossed by the old rule are NOT un-crossed on load (that would override hand ticks).
+
+106. **A partly paid line shows `amount / expected`.** Asked for so income reads as partly received
+    rather than binary. `partialExpected(catId, item)` returns the expected figure (`incomeBudget`
+    for income, `itemBudget` i.e. `planned` for costs) when the line has linked transactions short
+    of it and is not ticked; source-synced cost lines are skipped. `partialOfHtml` renders
+    `.amt-of` ("/ $6,000", cents dropped when whole) under the amount. Bars were explicitly
+    rejected as messy, since most costs are crossed off at once.
+    `.amt-wrap.has-of` grows by 12px and gives it back with negative top/bottom margins so the pair
+    is centred and the row height is unchanged (measured 43/44 like its neighbours). **Use
+    margin-top/-bottom, not the shorthand** — `.amt-wrap.plain` (income rows) relies on
+    `margin-left:auto`, and `margin:-6px 0` silently dragged the Pay amount over next to its name.
+    **Display only so far**: `monthTotals` still sums `item.amount`, so the Income header
+    under-reads a partly paid line. Agreed but not yet built: totals that are partial-aware, and
+    a closed month settling a short line's expected figure to what actually arrived.
