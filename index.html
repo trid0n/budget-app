@@ -195,8 +195,7 @@ header.mast.mast-empty{padding-bottom:0; margin-bottom:0; max-height:0; overflow
 .month-picker-cell{position:relative; font-family:'Inter',sans-serif; font-size:.76rem; padding:8px 4px; border:1px solid var(--rule); border-radius:6px; background:transparent; color:var(--ink); cursor:pointer; text-align:center;}
 .month-picker-cell:hover{background:var(--paper-dim); border-color:var(--ink-faint);}
 .month-picker-cell.selected{background:var(--gold); color:#fff; border-color:var(--gold);}
-.month-picker-cell.has-data::after{content:''; position:absolute; bottom:3px; right:4px; width:4px; height:4px; border-radius:50%; background:var(--credit);}
-.month-picker-cell.selected.has-data::after{background:#fff;}
+
 
 /* topbar: ready-to-assign + mini summary */
 .topbar{display:flex; gap:16px; align-items:stretch; flex-wrap:wrap; margin-bottom:18px;}
@@ -6793,12 +6792,10 @@ function renderMonthPicker(){
   const grid = document.getElementById('pickerMonthGrid');
   if(pickerMode==='months'){
     label.textContent = pickerYear;
-    const existingSet = new Set(existingMonths);
     grid.innerHTML = MONTH_ABBR.map((m, idx) => {
       const key = `${pickerYear}-${pad2(idx+1)}`;
       const selected = key === settings.currentMonth;
-      const hasData = existingSet.has(key);
-      return `<button class="month-picker-cell ${selected?'selected':''} ${hasData?'has-data':''}" data-key="${key}">${m}</button>`;
+      return `<button class="month-picker-cell ${selected?'selected':''}" data-key="${key}">${m}</button>`;
     }).join('');
     grid.querySelectorAll('.month-picker-cell').forEach(el => {
       el.addEventListener('click', () => { switchToMonth(el.dataset.key); document.getElementById('monthDropdownList').classList.remove('open'); });
