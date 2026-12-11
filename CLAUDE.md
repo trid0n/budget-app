@@ -2732,3 +2732,11 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     built in `commitMonthClose` but is NOT one of the columns `db.saveMonthClose` stores, so it
     is gone after a reload (same shape as item 97's stale fields). Without a record, the "sent"
     tick and the month's own figures decide.
+
+113. **A close's receipt lines are stored now.** `destinations`, `transfers` and
+    `staysInSpending` were built by `commitMonthClose` but have no columns, and
+    `db.saveMonthClose` only writes named columns — so the receipt's "Sent: House $X · Misc $Y"
+    line existed only until the next load. They now ride inside `breakdown` (jsonb, no migration)
+    and `loadMonthCloses` lifts them back out, so a loaded record has the same shape as a fresh
+    one. **Closes recorded before this have nothing to recover** — those fields were never
+    written. Verified against a fake table that keeps only the real columns.

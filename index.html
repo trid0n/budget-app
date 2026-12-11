@@ -2974,7 +2974,12 @@ const db = {
       rows.forEach(r => out.push({
         id: r.id, monthKey: r.month_key, closedAt: r.closed_at, amount: Number(r.amount)||0,
         breakdown: r.breakdown || {}, totals: r.totals || {}, snapshot: r.snapshot || {},
-        warnings: r.warnings || [], splits: r.splits || [], note: r.note || ''
+        warnings: r.warnings || [], splits: r.splits || [], note: r.note || '',
+        // Stored inside breakdown (see saveMonthClose) and lifted back out, so a loaded record
+        // has the same shape as one just recorded.
+        destinations: (r.breakdown && r.breakdown.destinations) || [],
+        transfers: r.breakdown ? r.breakdown.transfers : undefined,
+        staysInSpending: r.breakdown ? r.breakdown.staysInSpending : undefined
       }));
       if(!rows.length) break;
       from += rows.length;
@@ -2992,7 +2997,11 @@ const db = {
   async saveMonthClose(rec){
     const { error } = await sb.from('month_closes').insert({
       id: rec.id, user_id: authUserId, month_key: rec.monthKey, closed_at: rec.closedAt,
-      amount: rec.amount, breakdown: rec.breakdown, totals: rec.totals, snapshot: rec.snapshot,
+      // destinations/transfers/staysInSpending have no columns of their own, so before this they
+      // were written nowhere and the receipt's "Sent:" line vanished on the next load. breakdown
+      // is jsonb, so they ride in it with no migration.
+      amount: rec.amount, totals: rec.totals, snapshot: rec.snapshot,
+      breakdown: {...rec.breakdown, destinations: rec.destinations, transfers: rec.transfers, staysInSpending: rec.staysInSpending},
       warnings: rec.warnings, splits: rec.splits, note: rec.note || ''
     });
     if(error) throw error;
