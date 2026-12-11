@@ -3206,9 +3206,17 @@ function itemBudget(item){
 // Source-synced lines are excluded (the caller's own guard does it): their amount is a goal
 // their table owns, not a budget their transactions spend, so Groceries hitting its figure means
 // the month's grocery goal is used up rather than that groceries are done.
+// Asked for: a figure ending in .99 counts as the next whole dollar when deciding whether a line
+// is paid, so $94.99 against a $95 budget (or a $95 charge against $94.99) settles the line.
+// Only .99 - anything further off is a genuine shortfall, not price-tag rounding.
+function settleFigure(x){
+  const cents = Math.round((Number(x) || 0) * 100);
+  return ((cents % 100) + 100) % 100 === 99 ? (cents + 1) / 100 : cents / 100;
+}
+function coversBudget(landed, b){ return settleFigure(landed) >= settleFigure(b) - 0.005; }
 function budgetUsedUp(item, landed){
   const b = itemBudget(item);
-  return b > 0 && landed >= b - 0.005;
+  return b > 0 && coversBudget(landed, b);
 }
 // An income line's expected figure. The first pay overwrites item.amount with what landed, so -
 // as with a cost line - the amount stops being the expectation at exactly the point it matters.
@@ -3233,7 +3241,7 @@ function partialExpected(catId, item){
   if(!txs.length) return null;
   const landed = txs.reduce((s, t) => s + (Number(t.amt) || 0), 0);
   const expected = catId === 'income' ? incomeBudget(item) : itemBudget(item);
-  return expected > 0 && landed < expected - 0.005 ? expected : null;
+  return expected > 0 && !coversBudget(landed, expected) ? expected : null;
 }
 function partialOfHtml(catId, item){
   const exp = partialExpected(catId, item);
@@ -3241,7 +3249,7 @@ function partialOfHtml(catId, item){
 }
 function incomeReceived(item, landed){
   const b = incomeBudget(item);
-  return b > 0 ? landed >= b - 0.005 : landed > 0;
+  return b > 0 ? coversBudget(landed, b) : landed > 0;
 }
 function getTxsForItem(catId, itemId){
   const results = [];

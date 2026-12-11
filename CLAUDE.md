@@ -2782,3 +2782,10 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     blank Monthly costs card on every load.
     Verified with a fake table: archive → blank → add → swap-restore → archive table holds the
     swapped-out row; an RLS-refused archive and a missing table both leave the card untouched.
+
+118. **A .99 figure counts as the next whole dollar when deciding cross-off.** `settleFigure()` /
+    `coversBudget(landed, budget)` replace the bare `landed >= b - 0.005` in `budgetUsedUp`,
+    `incomeReceived` and `partialExpected`, so all three agree. Both sides are rounded: a $94.99
+    charge settles a $95 line and a $95 charge settles a $94.99 one. **Only .99** — $94.50 against
+    $95 is still a shortfall and still shows `/ $95`. Totals are untouched; this only decides
+    whether a line is paid.
