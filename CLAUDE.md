@@ -2699,3 +2699,8 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
       (`txAssignCurrent.alwaysAbove` carries the Above state, set on open from the rule's
       threshold). "Only", not "Exactly": a segment is ~85px at phone width and
       "Exactly $89.95" clipped. The dialog's heading and month line are centred too.
+      The highlight slides: one `.tx-always-seg-thumb` behind the three segments, moved by a
+      `--seg-i` custom property set in `renderAlwaysControl`, rather than each segment painting
+      its own background. Off under `prefers-reduced-motion`. **Harness note**: with the Browser
+      pane unfocused, transitions stall mid-way and positions read wrong — check end positions
+      with `transition:none` instead of timing a wait.
