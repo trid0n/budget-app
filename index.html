@@ -298,8 +298,10 @@ input.name-input:hover, input.name-input:focus{outline:none;}
    would push a 280px tooltip out past the ledger's right edge. */
 .amt-spent[data-tip]::before{left:auto; right:0;}
 /* "/ $6,000" under a partly paid line's amount - read with the figure above it as 2,900 / 6,000.
-   Absolute so a partly paid row stays the same height as every other row. */
-.amt-of{position:absolute; right:7px; bottom:-9px; font-size:.64rem; font-weight:700; color:var(--gold); font-variant-numeric:tabular-nums; white-space:nowrap; cursor:default; line-height:1;}
+   The wrap grows to hold both and gives the room back with negative margins, so the pair sits
+   centred in the row and the row stays the same height as every other. */
+.amt-wrap.has-of{padding-bottom:12px; margin-top:-6px; margin-bottom:-6px;}
+.amt-of{position:absolute; right:7px; bottom:0; font-size:.64rem; font-weight:700; color:var(--gold); font-variant-numeric:tabular-nums; white-space:nowrap; cursor:default; line-height:1;}
 .amt-of[data-tip]::before{left:auto; right:0;}
 .biggest-movers-list{display:flex; flex-direction:column;}
 .mover-row{display:flex; align-items:center; gap:12px; padding:12px 4px; border-bottom:1px solid var(--rule);}
@@ -4847,7 +4849,7 @@ function renderIncome(){
     return `<div class="lrow ${charged?'charged strike-instant':''}" data-item-row="${i.id}" data-cat="income" data-item="${i.id}">
       <div class="leaf-name"><input class="name-input" type="text" placeholder="e.g. salary" value="${escapeAttr(i.name)}" data-cat="income" data-item="${i.id}" data-field="name"></div>
       ${txBadge}
-      <div class="amt-wrap plain"><input class="amt-input" type="number" step="0.01" inputmode="decimal" value="${i.amount||''}" data-cat="income" data-item="${i.id}" data-field="amount">${partialOfHtml('income', i)}</div>
+      <div class="amt-wrap plain${partialExpected('income', i)!==null?' has-of':''}"><input class="amt-input" type="number" step="0.01" inputmode="decimal" value="${i.amount||''}" data-cat="income" data-item="${i.id}" data-field="amount">${partialOfHtml('income', i)}</div>
       <div class="del-cell"><button data-cat="income" data-item="${i.id}" class="item-del" title="Remove">${X_SVG}</button></div>
     </div>`;
   }).join('');
@@ -5968,7 +5970,7 @@ function leafRowHtml(catId, item){
     ${priceChangeHtml(item)}
     ${txBadge}
     <div class="leaf-name"><input class="name-input" type="text" placeholder="e.g. rent" value="${escapeAttr(item.name)}" data-cat="${catId}" data-item="${item.id}" data-field="name"></div>
-    <div class="gcell${spentHtml?' has-spent':''}">${linkBtn}${spentHtml}<div class="amt-wrap"><span class="sign"></span><input class="amt-input" type="number" step="0.01" inputmode="decimal" value="${item.amount===0?'0':(item.amount||'')}" data-cat="${catId}" data-item="${item.id}" data-field="amount" ${locked?'readonly':''}>${partialOfHtml(catId, item)}</div></div>
+    <div class="gcell${spentHtml?' has-spent':''}">${linkBtn}${spentHtml}<div class="amt-wrap${partialExpected(catId, item)!==null?' has-of':''}"><span class="sign"></span><input class="amt-input" type="number" step="0.01" inputmode="decimal" value="${item.amount===0?'0':(item.amount||'')}" data-cat="${catId}" data-item="${item.id}" data-field="amount" ${locked?'readonly':''}>${partialOfHtml(catId, item)}</div></div>
     <div class="del-cell">${canRestoreItemToTemplate(catId, item) ? `<button data-item-menu-toggle="${catId}:${item.id}" class="item-menu-toggle month-actions-gear" title="More options">›</button>` : ''}<button data-cat="${catId}" data-item="${item.id}" class="item-del" title="Remove">${X_SVG}</button></div>
   </div>`;
 }
