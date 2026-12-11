@@ -297,6 +297,10 @@ input.name-input:hover, input.name-input:focus{outline:none;}
 /* Right-anchored like the other right-hand-edge tooltips - left:0 on an 86px-wide element
    would push a 280px tooltip out past the ledger's right edge. */
 .amt-spent[data-tip]::before{left:auto; right:0;}
+/* "/ $6,000" under a partly paid line's amount - read with the figure above it as 2,900 / 6,000.
+   Absolute so a partly paid row stays the same height as every other row. */
+.amt-of{position:absolute; right:7px; bottom:-9px; font-size:.64rem; font-weight:700; color:var(--gold); font-variant-numeric:tabular-nums; white-space:nowrap; cursor:default; line-height:1;}
+.amt-of[data-tip]::before{left:auto; right:0;}
 .biggest-movers-list{display:flex; flex-direction:column;}
 .mover-row{display:flex; align-items:center; gap:12px; padding:12px 4px; border-bottom:1px solid var(--rule);}
 .mover-row:last-child{border-bottom:none;}
@@ -3115,6 +3119,21 @@ function incomeBudget(item){
 // Asked for after a pay came in under the template figure and crossed its line off anyway: a
 // short pay (or the first of two fortnightly ones) is not the line being paid. A line with no
 // expected figure at all still crosses on any landing - the pay is the only figure it has.
+// The expected figure of a line that has some of its money linked but not all of it, or null.
+// Ticked lines and source-synced ones are left out: a tick says the line is settled, and a
+// synced line's amount is a goal its table owns (see .amt-spent for what those rows show).
+function partialExpected(catId, item){
+  if(!item || item.charged || (catId !== 'income' && isSourceSyncedItem(item.name))) return null;
+  const txs = getTxsForItem(catId, item.id);
+  if(!txs.length) return null;
+  const landed = txs.reduce((s, t) => s + (Number(t.amt) || 0), 0);
+  const expected = catId === 'income' ? incomeBudget(item) : itemBudget(item);
+  return expected > 0 && landed < expected - 0.005 ? expected : null;
+}
+function partialOfHtml(catId, item){
+  const exp = partialExpected(catId, item);
+  return exp === null ? '' : `<span class="amt-of" data-tip="${money(exp)} expected — the rest hasn't ${catId==='income'?'arrived':'been spent'} yet">/ ${Number.isInteger(exp) ? '$' + exp.toLocaleString() : money(exp)}</span>`;
+}
 function incomeReceived(item, landed){
   const b = incomeBudget(item);
   return b > 0 ? landed >= b - 0.005 : landed > 0;
@@ -4828,7 +4847,7 @@ function renderIncome(){
     return `<div class="lrow ${charged?'charged strike-instant':''}" data-item-row="${i.id}" data-cat="income" data-item="${i.id}">
       <div class="leaf-name"><input class="name-input" type="text" placeholder="e.g. salary" value="${escapeAttr(i.name)}" data-cat="income" data-item="${i.id}" data-field="name"></div>
       ${txBadge}
-      <div class="amt-wrap plain"><input class="amt-input" type="number" step="0.01" inputmode="decimal" value="${i.amount||''}" data-cat="income" data-item="${i.id}" data-field="amount"></div>
+      <div class="amt-wrap plain"><input class="amt-input" type="number" step="0.01" inputmode="decimal" value="${i.amount||''}" data-cat="income" data-item="${i.id}" data-field="amount">${partialOfHtml('income', i)}</div>
       <div class="del-cell"><button data-cat="income" data-item="${i.id}" class="item-del" title="Remove">${X_SVG}</button></div>
     </div>`;
   }).join('');
@@ -5949,7 +5968,7 @@ function leafRowHtml(catId, item){
     ${priceChangeHtml(item)}
     ${txBadge}
     <div class="leaf-name"><input class="name-input" type="text" placeholder="e.g. rent" value="${escapeAttr(item.name)}" data-cat="${catId}" data-item="${item.id}" data-field="name"></div>
-    <div class="gcell${spentHtml?' has-spent':''}">${linkBtn}${spentHtml}<div class="amt-wrap"><span class="sign"></span><input class="amt-input" type="number" step="0.01" inputmode="decimal" value="${item.amount===0?'0':(item.amount||'')}" data-cat="${catId}" data-item="${item.id}" data-field="amount" ${locked?'readonly':''}></div></div>
+    <div class="gcell${spentHtml?' has-spent':''}">${linkBtn}${spentHtml}<div class="amt-wrap"><span class="sign"></span><input class="amt-input" type="number" step="0.01" inputmode="decimal" value="${item.amount===0?'0':(item.amount||'')}" data-cat="${catId}" data-item="${item.id}" data-field="amount" ${locked?'readonly':''}>${partialOfHtml(catId, item)}</div></div>
     <div class="del-cell">${canRestoreItemToTemplate(catId, item) ? `<button data-item-menu-toggle="${catId}:${item.id}" class="item-menu-toggle month-actions-gear" title="More options">›</button>` : ''}<button data-cat="${catId}" data-item="${item.id}" class="item-del" title="Remove">${X_SVG}</button></div>
   </div>`;
 }
