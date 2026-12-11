@@ -2591,3 +2591,34 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     **Display only so far**: `monthTotals` still sums `item.amount`, so the Income header
     under-reads a partly paid line. Agreed but not yet built: totals that are partial-aware, and
     a closed month settling a short line's expected figure to what actually arrived.
+
+107. **Totals count partly paid lines properly, and a finished month settles them.** The second
+    half of 106. Every total used to be binary — a line counted whole or not at all, off its
+    `charged` flag — while `applyTxAmountToItem` overwrites a line's amount with what has landed.
+    So a $6,000 pay line with $2,900 in it reported $2,900 expected and $0 received, and a $60
+    Coffee line with $35 spent held back the $35 that had already left the balance (a real
+    over-hold, not just a reporting gap).
+    `lineFigures(catId, item, landed, closed)` → `{expected, paid}` is now the one rule, used by
+    `monthTotals` and by the section headers (`outstandingOn`). Ticked → amount/amount. Source-
+    synced cost line → amount/0, i.e. the old rule (its amount is a goal its table owns). Nothing
+    linked → amount/0. Linked → `max(amount, budget)` / landed, where budget is `incomeBudget` or
+    `itemBudget`. Closed period → amount/amount: a short line settles to what arrived.
+    `monthTotals(m, key)` gained the month key, since landed totals come from `txAssignments` by
+    `monthKey` (`linkedTotalsForMonth`, one pass per call). It defaults to the open month for
+    `monthData`; the dashboard, insights and YTD callers pass theirs. **Without a key it falls
+    back to the binary rule**, so a new caller for another month must pass one.
+    `unreceivedIncomeNow` now just delegates — the separate per-line netting it did (item 92) is
+    what `lineFigures` does for every total.
+    `settlePartLinesIfPeriodClosed()` in `finishLoadMonth` is the ledger half: on a closed period
+    any non-synced line with something linked is crossed off, so the row agrees with the totals
+    (the totals agree with or without the write — verified both). Lines with nothing linked are
+    left alone. `partialExpected` shows no fraction on a closed period.
+    Two knock-ons handled: "Uncross all" now checks the flags directly (paid totals include
+    partly paid lines, which have nothing to uncross); and `closeTotalsDiffer` ignores `charged`
+    on a finished month, since settling moves it with no edit and item 73 already established
+    crossing state cannot move a finished month's figure.
+    Verified: Dec with Pay 2,900/6,000, Coffee 35/60, Rent 2,390 paid → income 6,400, received
+    2,900, still to come 3,500, cost 2,650, paid 2,425, outstanding 225 (Food header $225, Housing
+    $0); a second 3,100 pay crosses Pay with 6,000 received; Nov (closed) with the same short pay
+    → Pay and Coffee crossed, Eating out and Mums work (nothing linked) untouched, no fractions,
+    and identical totals computed before and after the write.

@@ -3126,6 +3126,7 @@ function incomeBudget(item){
 // synced line's amount is a goal its table owns (see .amt-spent for what those rows show).
 function partialExpected(catId, item){
   if(!item || item.charged || (catId !== 'income' && isSourceSyncedItem(item.name))) return null;
+  if(isClosedPeriod(settings.currentMonth)) return null;
   const txs = getTxsForItem(catId, item.id);
   if(!txs.length) return null;
   const landed = txs.reduce((s, t) => s + (Number(t.amt) || 0), 0);
@@ -3510,13 +3511,54 @@ function duplicateMonth(src){
     notes:'', goal: Number(src.goal)||0, ...(src.incomeEmoji!=null?{incomeEmoji:src.incomeEmoji}:{})
   };
 }
-function monthTotals(m){
-  const income = m.income.reduce((s,i)=>s+(Number(i.amount)||0),0);
-  const receivedIncome = m.income.reduce((s,i)=>s+(i.charged?(Number(i.amount)||0):0),0);
-  const unreceivedIncome = income - receivedIncome;
-  const cost = m.categories.reduce((s,c)=>s+c.items.reduce((s2,i)=>s2+(Number(i.amount)||0),0),0);
-  const charged = m.categories.reduce((s,c)=>s+c.items.reduce((s2,i)=>s2+(i.charged?(Number(i.amount)||0):0),0),0);
-  return {income, receivedIncome, unreceivedIncome, cost, diff: income-cost, charged, remaining: cost-charged};
+// What has landed on each line of one month, keyed 'catId|itemId'. One pass over every
+// assignment per call rather than one per line - monthTotals runs on every render.
+function linkedTotalsForMonth(key){
+  const out = new Map();
+  if(!key) return out;
+  for(const id in txAssignments){
+    const a = txAssignments[id];
+    if(a.excluded || a.monthKey !== key || !a.catId) continue;
+    const k = a.catId + '|' + a.itemId;
+    out.set(k, (out.get(k) || 0) + (Number(a.txAmt) || 0));
+  }
+  return out;
+}
+// A line's two figures: what it is expected to come to, and how much of that is paid (or, for
+// income, received). Before this every total was binary - a line counted whole or not at all -
+// and an item's amount is overwritten with what has landed, so a pay line half received read as
+// expecting only the half that came, and a cost line part spent held back money already gone.
+// A tick settles a line at its amount. A source-synced cost line keeps the old rule: its amount
+// is a goal its own table owns, with spend shown beside it rather than against it. And once the
+// period has closed a line settles to what actually arrived - a short pay was simply short,
+// rather than money still owed to a month that has ended.
+function lineFigures(catId, i, landed, closed){
+  const amt = Number(i.amount) || 0;
+  if(i.charged) return {expected: amt, paid: amt};
+  if(catId !== 'income' && isSourceSyncedItem(i.name)) return {expected: amt, paid: 0};
+  const got = landed.get(catId + '|' + i.id) || 0;
+  if(got <= 0) return {expected: amt, paid: 0};
+  if(closed) return {expected: amt, paid: amt};
+  const expected = Math.max(amt, catId === 'income' ? incomeBudget(i) : itemBudget(i));
+  return {expected, paid: Math.min(got, expected)};
+}
+function monthTotals(m, key){
+  if(key === undefined && m === monthData) key = settings.currentMonth;
+  const landed = linkedTotalsForMonth(key);
+  const closed = !!key && isClosedPeriod(key);
+  let income = 0, receivedIncome = 0, cost = 0, charged = 0;
+  m.income.forEach(i => { const f = lineFigures('income', i, landed, closed); income += f.expected; receivedIncome += f.paid; });
+  m.categories.forEach(c => c.items.forEach(i => { const f = lineFigures(c.id, i, landed, closed); cost += f.expected; charged += f.paid; }));
+  const r2 = n => Math.round(n * 100) / 100;
+  income = r2(income); receivedIncome = r2(receivedIncome); cost = r2(cost); charged = r2(charged);
+  return {income, receivedIncome, unreceivedIncome: r2(income - receivedIncome), cost, diff: r2(income - cost), charged, remaining: r2(cost - charged)};
+}
+// What is still outstanding on a list of lines in the month on screen - the figure each section
+// header shows.
+function outstandingOn(catId, items){
+  const landed = linkedTotalsForMonth(settings.currentMonth);
+  const closed = isClosedPeriod(settings.currentMonth);
+  return items.reduce((s, i) => { const f = lineFigures(catId, i, landed, closed); return s + f.expected - f.paid; }, 0);
 }
 function withIds(m){
   m.income.forEach(i=>{ if(!i.id) i.id = uid(); if(typeof i.charged !== 'boolean') i.charged = false; });
@@ -3844,29 +3886,13 @@ async function loadEverything(){
 // Every term of the "left over" figure, in one place, so the Budget tab's headline and the
 // month-close panel can't drift apart - two different numbers for the same thing is exactly
 // what makes a sweep figure untrustworthy.
-// monthTotals treats an income line as received only once it is crossed off by hand, but nothing
-// crosses one off when its pay lands (applyTxAmountToItem deliberately leaves `charged` alone), so
-// a pay already sitting in the live balance was ALSO still counted as yet to come - the same dollar
-// twice, in the Budget headline and in the sweep figure it feeds. A transaction attributed to the
-// line is the app's own evidence the money arrived, so net it off. Current month only: getTxsForItem
-// is keyed on the open month, which is why this cannot live in monthTotals - the dashboard calls
-// that for other months. Per income line rather than in total, so a line whose amount was typed
-// back up above what landed still counts the difference as outstanding.
+// Income still to come nets off what has landed on each line (see lineFigures) - a pay already in
+// the live balance must not also be counted as yet to come.
 function unreceivedIncomeNow(m){
-  let total = 0;
-  for(const i of m.income){
-    const amt = Math.max(Number(i.amount) || 0, incomeBudget(i));
-    if(amt <= 0 || i.charged) continue;
-    const landed = getTxsForItem('income', i.id).reduce((s, x) => s + (Number(x.amt) || 0), 0);
-    if(landed < amt) total += amt - landed;
-  }
-  return Math.round(total * 100) / 100;
+  return monthTotals(m).unreceivedIncome;
 }
 function leftOverParts(){
   const t = monthTotals(monthData);
-  // receivedIncome is deliberately left as monthTotals computed it: its only reader asks whether
-  // anything has been crossed off by hand, which a landed transaction does not answer.
-  t.unreceivedIncome = unreceivedIncomeNow(monthData);
   const usingManual = settings.balanceMode === 'manual';
   const usingRememberedUp = !usingManual && typeof upSpendingBalance !== 'number' && typeof lastKnownUpBalance === 'number';
   const effectiveBalance = usingManual ? (Number(settings.manualBalance)||0)
@@ -3913,7 +3939,8 @@ function updateSummary(){
   const goalDest = dests ? dests.find(d => d.key === 'goal') : null;
   const headline = dests ? (dests.find(d => d.key === 'excess') || {amount: 0}).amount : inHand;
   document.getElementById('rtaAmt').textContent = money(headline);
-  const anyChargedNow = t.charged > 0 || t.receivedIncome > 0;
+  // Off the flags themselves: paid totals now include partly paid lines, which have nothing to uncross.
+  const anyChargedNow = monthData.income.some(i => i.charged) || monthData.categories.some(c => c.items.some(i => i.charged));
   document.getElementById('miniUncrossWrap').innerHTML = anyChargedNow ? `<button class="uncross-all-btn" id="uncrossAllBtn">Uncross all</button>` : '';
 
   document.getElementById('balanceBar').classList.toggle('current-period', balanceCountsFor(settings.currentMonth));
@@ -4330,7 +4357,10 @@ function closeTotalsDiffer(rec){
   const t = monthTotals(monthData);
   const r = rec.totals || {};
   const off = (a, b) => Math.abs((Number(a)||0) - (Number(b)||0)) > 0.005;
-  return off(r.income, t.income) || off(r.cost, t.cost) || off(r.charged, t.charged) || off(r.goal, Number(monthData.goal)||0);
+  // Paid totals are left out on a finished month: crossing state cannot move its figure (item 73),
+  // and a short line settling to what arrived changes `charged` without anyone editing anything.
+  const paidMatters = !isClosedPeriod(rec.monthKey);
+  return off(r.income, t.income) || off(r.cost, t.cost) || (paidMatters && off(r.charged, t.charged)) || off(r.goal, Number(monthData.goal)||0);
 }
 // What the swept figure would have come to with the balance it was taken on, but this month's
 // numbers as they now stand - so the effect of the later edit is shown on its own, rather than
@@ -4743,10 +4773,10 @@ document.addEventListener('change', e => {
   renderMonthClosePanel();
 });
 function recalcTotalsInPlace(){
-  const incTotal = monthData.income.reduce((s,i)=>s+(i.charged?0:(Number(i.amount)||0)),0);
+  const incTotal = outstandingOn('income', monthData.income);
   const incEl = document.getElementById('incomeTotalDisplay'); if(incEl) incEl.textContent = money(incTotal);
   monthData.categories.forEach(cat => {
-    const gTotal = cat.items.reduce((s,i)=>s+(i.charged?0:(Number(i.amount)||0)),0);
+    const gTotal = outstandingOn(cat.id, cat.items);
     const row = document.querySelector(`[data-group="${cat.id}"] .grow`);
     if(row){
       const cell = row.querySelector('[data-role="total"]');
@@ -6378,7 +6408,7 @@ function catColor(cat){
   return CAT_COLORS[idx];
 }
 function groupHtml(cat){
-  const gTotal = cat.items.reduce((s,i)=>s+(i.charged?0:(Number(i.amount)||0)),0);
+  const gTotal = outstandingOn(cat.id, cat.items);
   const color = catColor(cat);
   return `<div class="group" data-group="${cat.id}" data-col="${cat.col===1?1:0}" style="--cat-color:${color}">
     <div class="grow" data-toggle="${cat.id}" data-drag-cat="${cat.id}">
@@ -6576,12 +6606,25 @@ function crossOffCoveredCosts(){
     if(budgetUsedUp(i, landed)) i.charged = true;
   }));
 }
+// The ledger half of lineFigures' closed-period rule: once a period is over, a line that only
+// partly came in is done at what arrived, so it crosses off rather than reading as still owed.
+// Lines with nothing linked are left alone - no evidence either way (same as item 26's settle).
+function settlePartLinesIfPeriodClosed(){
+  if(!monthData || !isClosedPeriod(settings.currentMonth)) return;
+  const settle = (catId, i) => {
+    if(i.charged || (catId !== 'income' && isSourceSyncedItem(i.name))) return;
+    if(getTxsForItem(catId, i.id).length) i.charged = true;
+  };
+  monthData.income.forEach(i => settle('income', i));
+  monthData.categories.forEach(c => c.items.forEach(i => settle(c.id, i)));
+}
 async function finishLoadMonth(){
   document.getElementById('monthEmptyState').style.display='none';
   document.getElementById('monthContent').style.display='block';
   document.getElementById('notesArea').value = monthData.notes || '';
   crossOffReceivedIncome();
   crossOffCoveredCosts();
+  settlePartLinesIfPeriodClosed();
   renderBalanceModeToggle();
   renderPeriodModeToggle();
   renderLedger();
@@ -12248,7 +12291,7 @@ async function renderDashboard(){
   for(const k of keys){
     const data = byKey[k];
     if(!data) continue;
-    const t = monthTotals(data);
+    const t = monthTotals(data, k);
     rows.push({key:k, notes:(data.notes||'').trim(), ...t});
   }
   let running = 0;
@@ -12510,7 +12553,7 @@ async function renderInsights(){
   for(const k of keys){
     const data = byKey[k];
     if(!data) continue;
-    rows.push({key:k, ...monthTotals(data), raw:data});
+    rows.push({key:k, ...monthTotals(data, k), raw:data});
   }
   if(rows.length === 0){
     grid.innerHTML = '<div class="review-empty">Nothing to learn from yet — add a month or two first.</div>';
@@ -12529,7 +12572,7 @@ async function renderInsights(){
   const ytdKeys = existingMonths.filter(k => k.startsWith(`${currentYear}-`));
   const ytdByKey = await loadMonthsBatch(ytdKeys);
   let ytdSaved = 0;
-  ytdKeys.forEach(k => { const d = ytdByKey[k]; if(d) ytdSaved += monthTotals(d).diff; });
+  ytdKeys.forEach(k => { const d = ytdByKey[k]; if(d) ytdSaved += monthTotals(d, k).diff; });
 
   const catTotals = {};
   rows.forEach(r => {
