@@ -850,7 +850,13 @@ html:has(.modal-overlay.show){overflow:hidden;}
 .rec-readd-btn{font-family:'Inter',sans-serif; font-size:.78rem; font-weight:600; color:var(--ink-faint); background:none; border:none; padding:6px 10px; cursor:pointer; border-radius:7px;}
 .rec-readd-btn:hover{color:var(--ink-soft); text-decoration:underline;}
 .rec-readd-menu{display:none; position:absolute; top:100%; left:50%; transform:translateX(-50%); min-width:200px; padding:5px; background:var(--surface); border:1px solid var(--rule); border-radius:10px; box-shadow:var(--shadow); z-index:20;}
-.rec-readd.open .rec-readd-menu{display:block;}
+.rec-readd.open #recReaddMenu, .rec-readd.archived-open #recArchivedMenu{display:block;}
+.rec-arch-menu{min-width:260px;}
+.rec-arch-row{display:flex; align-items:center; gap:10px; padding:6px 6px 6px 10px; border-radius:7px;}
+.rec-arch-row + .rec-arch-row{border-top:1px solid var(--rule);}
+.rec-arch-name{flex:1; min-width:0; display:flex; flex-direction:column; font-family:'Inter',sans-serif; font-size:.85rem; font-weight:600; color:var(--ink);}
+.rec-arch-name small{font-size:.72rem; font-weight:500; color:var(--ink-faint);}
+.rec-readd-menu button.rec-arch-restore{width:auto; flex-shrink:0; padding:5px 11px; font-size:.76rem; font-weight:700; color:var(--gold); background:var(--gold-bg); border-radius:999px;}
 .rec-readd-menu button{display:block; width:100%; text-align:left; font-family:'Inter',sans-serif; font-size:.85rem; font-weight:600; color:var(--ink); background:none; border:none; padding:8px 10px; border-radius:7px; cursor:pointer;}
 .rec-readd-menu button:hover{background:var(--gold-bg); color:var(--gold);}
 .rec-card.collapsible .rec-body{overflow:hidden; max-height:0; padding:0; transition:max-height .45s cubic-bezier(.4,0,.2,1);}
@@ -2265,7 +2271,9 @@ try{
 
     <div class="rec-readd" id="recReadd" style="display:none;">
       <button type="button" class="rec-readd-btn" id="recReaddBtn">+ Add a record type</button>
+      <button type="button" class="rec-readd-btn" id="recArchivedBtn">Archived</button>
       <div class="rec-readd-menu" id="recReaddMenu"></div>
+      <div class="rec-readd-menu rec-arch-menu" id="recArchivedMenu"></div>
     </div>
 
   </div>
@@ -2989,6 +2997,21 @@ const db = {
   // not the same promise: a record you can quietly alter answers nothing, because the figure it
   // shows is no longer the figure that was acted on. Removing one takes the whole thing away in
   // plain sight, and re-closing writes a fresh row with its own timestamp.
+  // Snapshots of a Records card taken when it was removed. Append-and-delete only: a restore puts
+  // the data back in the live table and then drops its row.
+  async loadRecordArchives(){
+    const { data, error } = await sb.from('record_archives').select('*').eq('user_id', authUserId).order('archived_at', { ascending: true });
+    if(error) throw error;
+    return (data||[]).map(r => ({ id: r.id, kind: r.kind, archivedAt: r.archived_at, data: r.data }));
+  },
+  async saveRecordArchive(a){
+    const { error } = await sb.from('record_archives').insert({ id: a.id, user_id: authUserId, kind: a.kind, archived_at: a.archivedAt, data: a.data });
+    if(error) throw error;
+  },
+  async deleteRecordArchive(id){
+    const { error } = await sb.from('record_archives').delete().eq('id', id).eq('user_id', authUserId);
+    if(error) throw error;
+  },
   async deleteMonthClose(id){
     const { error } = await sb.from('month_closes').delete().eq('id', id).eq('user_id', authUserId);
     if(error) throw error;
@@ -3139,6 +3162,10 @@ let txAssignmentsVersion = 0;
 function markTxAssignmentsChanged(){ txAssignmentsVersion++; }
 let monthCloses = [];
 let monthClosesAvailable = true;
+let recordArchives = [];
+// false until the record_archives table exists - removing a card with data in it is refused
+// rather than clearing data that has nowhere to go.
+let recordArchivesAvailable = true;
 // The last failed close, kept so the panel can keep saying what went wrong. A toast is gone in
 // seconds and this is a message you have to act on - usually at a SQL Editor in another tab.
 let monthCloseError = null;
@@ -3895,7 +3922,7 @@ async function loadEverything(){
   const [
     settingsRow, monthKeys, techItemsRes, groceryRes, recurringRes, mtgRes,
     monthlyCostItems, templateRow, txAssignmentsRes, txRulesRes, transferRulesRes, incomeSourceRow, priceChangeNotesRes,
-    monthClosesRes
+    monthClosesRes, recordArchivesRes
   ] = await Promise.all([
     db.loadSettings().catch(() => null),
     db.listMonthKeys().catch(() => []),
@@ -3913,8 +3940,11 @@ async function loadEverything(){
     db.loadPriceChangeNotes().catch(() => ({})),
     // null (not []) marks "the month_closes table isn't there yet" so the close panel can say
     // so rather than silently presenting itself as able to record anything - see schema.sql.
-    db.loadMonthCloses().catch(() => null)
+    db.loadMonthCloses().catch(() => null),
+    db.loadRecordArchives().catch(() => null)
   ]);
+  recordArchivesAvailable = recordArchivesRes !== null;
+  recordArchives = recordArchivesRes || [];
   monthClosesAvailable = monthClosesRes !== null;
   monthCloses = monthClosesRes || [];
   if(settingsRow){
@@ -3958,7 +3988,9 @@ async function loadEverything(){
   grocery = groceryRes || {items:[], days:30, eatOut:5};
   recurringCosts = { items: recurringRes || [] };
   mtg = mtgRes || {rows:[]};
-  monthlyCosts = { items: (monthlyCostItems && monthlyCostItems.length) ? monthlyCostItems : [{id:uid('mc'), name:'Public Transport', cost:20}] };
+  // No seeded "Public Transport" row any more: adding Monthly costs back after archiving it has
+  // to start blank, and the seed would refill it on every load.
+  monthlyCosts = { items: monthlyCostItems || [] };
   monthTemplate = templateRow ? { income: templateRow.income, categories: templateRow.categories, goal: Number(templateRow.goal)||0, ...(templateRow.income_emoji!=null?{incomeEmoji:templateRow.income_emoji}:{}) } : null;
   txAssignments = txAssignmentsRes || {};
   markTxAssignmentsChanged();
@@ -5595,41 +5627,131 @@ function setFeatureVisState(feature, state){
   renderPlatformVisRows();
   refreshAllFeatureVisibility();
 }
+// Each Records card's live data, and how to put it back: the same assignments undo() makes, so
+// a restore re-renders and saves exactly like any other edit to that card.
+const RECORD_DATA = {
+  tech: { get: () => techItems, set: d => { techItems = d; renderTechRows(); saveTech(); }, blank: () => [], count: d => (d || []).length },
+  grocery: { get: () => grocery, set: d => { grocery = d; renderGroceryRows(); updateGroceryTotal(); saveGrocery(); const ge = document.getElementById('groceryEatOut'); if(ge) ge.value = grocery.eatOut; }, blank: () => ({items:[], days:30, eatOut:5}), count: d => ((d && d.items) || []).length },
+  recurring: { get: () => recurringCosts, set: d => { recurringCosts = d; renderRecurringRows(); saveRecurringCosts(); }, blank: () => ({items:[]}), count: d => ((d && d.items) || []).length },
+  mtg: { get: () => mtg, set: d => { mtg = d; renderMtgRows(); saveMtg(); }, blank: () => ({rows:[]}), count: d => ((d && d.rows) || []).length },
+  monthlycosts: { get: () => monthlyCosts, set: d => { monthlyCosts = d; renderMonthlyCostRows(); saveMonthlyCosts(); renderOtherRecordsBudgetSummary(); syncMonthlyCostsToTemplate(); }, blank: () => ({items:[]}), count: d => ((d && d.items) || []).length },
+};
+function recordHasData(f){ const k = RECORD_DATA[f]; return k.count(k.get()) > 0; }
+// The archive row is written and CONFIRMED before the live table is touched: the live tables are
+// delete-then-insert, so clearing first and archiving second would lose the data outright if the
+// archive write failed. Returns false (and says why) when it could not be kept.
+async function archiveRecordData(f){
+  if(!recordHasData(f)) return true;
+  const a = {id: uid('ra'), kind: f, archivedAt: new Date().toISOString(), data: JSON.parse(JSON.stringify(RECORD_DATA[f].get()))};
+  try{ await writeWithSession(() => db.saveRecordArchive(a)); }
+  catch(e){
+    toast(`Couldn’t archive ${FEATURE_LABELS[f]}, so nothing was changed — ${describeDbError(e, 'record_archives').short}`, {error:true});
+    return false;
+  }
+  recordArchives.push(a);
+  return true;
+}
+function recordArchiveLabel(a){
+  const when = new Date(a.archivedAt).toLocaleDateString('en-AU', {day:'numeric', month:'short', year:'numeric'});
+  const n = RECORD_DATA[a.kind] ? RECORD_DATA[a.kind].count(a.data) : 0;
+  return `${when} · ${n} ${n === 1 ? 'item' : 'items'}`;
+}
 function renderRecReadd(){
   const wrap = document.getElementById('recReadd');
   if(!wrap) return;
   const removed = Object.keys(FEATURE_CARD_IDS).filter(f => !isFeatureVisibleNow(f));
-  wrap.style.display = removed.length ? '' : 'none';
+  const archives = (recordArchives || []).filter(a => FEATURE_CARD_IDS[a.kind]).slice().reverse();
+  wrap.style.display = (removed.length || archives.length) ? '' : 'none';
+  document.getElementById('recReaddBtn').style.display = removed.length ? '' : 'none';
+  document.getElementById('recArchivedBtn').style.display = archives.length ? '' : 'none';
+  document.getElementById('recArchivedBtn').textContent = `Archived (${archives.length})`;
   if(!removed.length) wrap.classList.remove('open');
+  if(!archives.length) wrap.classList.remove('archived-open');
   document.getElementById('recReaddMenu').innerHTML = removed.map(f => `<button type="button" data-readd-record="${f}">${escapeAttr(FEATURE_LABELS[f])}</button>`).join('');
+  document.getElementById('recArchivedMenu').innerHTML = archives.map(a => `<div class="rec-arch-row"><span class="rec-arch-name">${escapeAttr(FEATURE_LABELS[a.kind])}<small>${escapeAttr(recordArchiveLabel(a))}</small></span><button type="button" class="rec-arch-restore" data-restore-archive="${escapeAttr(a.id)}">Restore</button></div>`).join('');
 }
 document.getElementById('recReaddBtn').addEventListener('click', (e) => {
   e.stopPropagation();
-  document.getElementById('recReadd').classList.toggle('open');
+  const w = document.getElementById('recReadd');
+  w.classList.remove('archived-open');
+  w.classList.toggle('open');
+});
+document.getElementById('recArchivedBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const w = document.getElementById('recReadd');
+  w.classList.remove('open');
+  w.classList.toggle('archived-open');
 });
 document.addEventListener('click', (e) => {
   const wrap = document.getElementById('recReadd');
-  if(wrap.classList.contains('open') && !wrap.contains(e.target)) wrap.classList.remove('open');
+  if(!wrap.contains(e.target)) wrap.classList.remove('open', 'archived-open');
 });
-document.getElementById('recReaddMenu').addEventListener('click', (e) => {
+function revealRecordCard(f){
+  const card = document.getElementById(FEATURE_CARD_IDS[f]);
+  if(card) setTimeout(() => card.scrollIntoView({behavior:'smooth', block:'start'}), 60);
+}
+// Adding a type back always starts it blank. A card removed before archiving existed still has
+// its old data in the live table, so that is archived on the way in rather than resurfacing.
+document.getElementById('recReaddMenu').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-readd-record]');
   if(!b) return;
   const f = b.dataset.readdRecord;
   document.getElementById('recReadd').classList.remove('open');
+  let note = '';
+  if(recordHasData(f)){
+    if(recordArchivesAvailable && await archiveRecordData(f)){
+      RECORD_DATA[f].set(RECORD_DATA[f].blank());
+      note = ' — what it held before is under Archived';
+    } else if(!recordArchivesAvailable){
+      note = ', with what it held before (archiving needs the database update)';
+    } else return;
+  }
   setFeatureVisState(f, 'both');
-  toast(`${FEATURE_LABELS[f]} is back, with everything it held`);
-  const card = document.getElementById(FEATURE_CARD_IDS[f]);
-  if(card) setTimeout(() => card.scrollIntoView({behavior:'smooth', block:'start'}), 60);
+  renderRecReadd();
+  toast(`${FEATURE_LABELS[f]} added${note}`, note ? {wide:true} : undefined);
+  revealRecordCard(f);
+});
+document.getElementById('recArchivedMenu').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-restore-archive]');
+  if(!b) return;
+  e.stopPropagation();
+  const a = recordArchives.find(x => x.id === b.dataset.restoreArchive);
+  if(!a) return;
+  const f = a.kind, label = FEATURE_LABELS[f];
+  document.getElementById('recReadd').classList.remove('archived-open');
+  const swapping = recordHasData(f) && isFeatureVisibleNow(f);
+  const ok = await customConfirm(swapping
+    ? `Restore ${label} from ${recordArchiveLabel(a)}? What ${label} holds now is archived in its place.`
+    : `Restore ${label} from ${recordArchiveLabel(a)}?`);
+  if(!ok) return;
+  if(!await archiveRecordData(f)) return;
+  RECORD_DATA[f].set(JSON.parse(JSON.stringify(a.data)));
+  // The archive row goes only after the data is back in the live table: if this delete fails the
+  // worst left behind is a duplicate archive, never a restore that lost its source.
+  try{ await writeWithSession(() => db.deleteRecordArchive(a.id)); recordArchives = recordArchives.filter(x => x.id !== a.id); }catch(err){}
+  setFeatureVisState(f, 'both');
+  renderRecReadd();
+  toast(`${label} restored`);
+  revealRecordCard(f);
 });
 async function onRecordRemoveClick(btn){
-  const f = btn.dataset.removeRecord;
+  const f = btn.dataset.removeRecord, label = FEATURE_LABELS[f];
+  const has = recordHasData(f);
+  if(has && !recordArchivesAvailable){
+    toast(`Archiving ${label} needs a one-time database update first, so nothing was changed`, {error:true});
+    return;
+  }
   const feeds = f !== 'mtg' ? ' and stops feeding your template' : '';
-  const ok = await customConfirm(`Remove ${FEATURE_LABELS[f]} from Records? Everything in it is kept${feeds} — you can add it back from the bottom of this tab.`);
+  const ok = await customConfirm(has
+    ? `Archive ${label}? It’s cleared from Records${feeds}. Its data stays under “Archived” at the bottom of this tab, and adding ${label} back starts blank.`
+    : `Remove ${label} from Records? It’s empty, so there’s nothing to archive.`);
   if(!ok) return;
+  if(!await archiveRecordData(f)) return;
+  if(has) RECORD_DATA[f].set(RECORD_DATA[f].blank());
   setFeatureVisState(f, 'neither');
-  toast(`${FEATURE_LABELS[f]} removed — your data is kept`);
-}
-// Applies a feature flag change to the CURRENTLY LOADED session's live UI - shared by the
+  renderRecReadd();
+  toast(has ? `${label} archived` : `${label} removed`);
+}// Applies a feature flag change to the CURRENTLY LOADED session's live UI - shared by the
 // self-toggle switches (Account settings etc, always your own account) and the admin
 // Users-tab switches when an admin happens to toggle their own row. Anyone else's account
 // only picks the change up on its own next load, same as it always has - there's no live

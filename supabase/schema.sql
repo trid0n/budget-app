@@ -243,6 +243,19 @@ create table if not exists public.month_closes (
 );
 create index if not exists month_closes_user_month on public.month_closes(user_id, month_key);
 
+-- ===================== record archives =====================
+-- A Records card's data, snapshotted when the card is removed so the card can come back blank.
+-- kind is the card ('tech','grocery','recurring','mtg','monthlycosts'); data is that card's
+-- whole in-app state as it was. Restoring puts it back in the live table and deletes the row.
+create table if not exists public.record_archives (
+  id          text primary key,
+  user_id     uuid references auth.users(id) on delete cascade default auth.uid(),
+  kind        text not null,
+  archived_at timestamptz not null default now(),
+  data        jsonb not null default '{}'::jsonb
+);
+create index if not exists record_archives_user on public.record_archives(user_id);
+
 -- ===================== updated_at triggers =====================
 
 drop trigger if exists set_updated_at on public.user_settings;
@@ -281,7 +294,7 @@ begin
     'user_settings','month_template','ballet','up_income_source','grocery_settings',
     'months','price_change_notes','tech_items','grocery_items','grocery_item_breakdown',
     'mtg_rows','monthly_costs','tx_assignments','tx_rules','up_transfer_rules','recurring_costs',
-    'month_closes'
+    'month_closes','record_archives'
   ]
   loop
     execute format('alter table public.%I enable row level security', t);

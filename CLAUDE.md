@@ -2761,3 +2761,22 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     The line's START is measured too (`--strike-left` = input `offsetLeft` + its padding − 1),
     replacing a fixed 14px/22px that began several pixels before the first letter at both
     breakpoints. 1px overhang each end.
+
+117. **Removing a Records card archives it; adding one back starts blank.** Supersedes item 111's
+    "data is kept in place". The bin now snapshots the card's whole in-app state into
+    `record_archives` (**needs `supabase/add-record-archives.sql`**), clears the live table, and
+    hides the card (still item 111's `setFeatureVisState(f,'neither')`). `+ Add a record type`
+    brings it back empty; `Archived (n)` beside it lists every snapshot with a Restore button.
+    `RECORD_DATA` holds get/set/blank/count per card — `set` is exactly what `undo()` does for that
+    card, so a restore re-renders and saves like any edit.
+    **Ordering is the safety property**: the archive insert is awaited and confirmed BEFORE the
+    live table is cleared (those tables are delete-then-insert, so the other way round loses the
+    data if the archive write fails). A restore puts the data back first and deletes the archive
+    row second, so a failure leaves a duplicate, never nothing. Restoring over a card that has
+    data archives that data first (a swap). With the table missing, a card holding data refuses
+    to be removed at all; an empty card just hides.
+    A card removed under item 111 still has its old data live, so adding it back archives that
+    first. **The seeded "Public Transport $20" monthly cost is gone** — it would have refilled a
+    blank Monthly costs card on every load.
+    Verified with a fake table: archive → blank → add → swap-restore → archive table holds the
+    swapped-out row; an RLS-refused archive and a missing table both leave the card untouched.
