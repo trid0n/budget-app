@@ -2764,7 +2764,9 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
 
 117. **Removing a Records card archives it; adding one back starts blank.** Supersedes item 111's
     "data is kept in place". The bin now snapshots the card's whole in-app state into
-    `record_archives` (**needs `supabase/add-record-archives.sql`**), clears the live table, and
+    `record_archives` (migration run 2026-12-11 and verified from here: all five columns `200`, an
+    invented column `400`, anonymous insert refused `42501` like `month_closes`; the owner policy
+    itself confirmed by the user's `pg_policies` query), clears the live table, and
     hides the card (still item 111's `setFeatureVisState(f,'neither')`). `+ Add a record type`
     brings it back empty; `Archived (n)` beside it lists every snapshot with a Restore button.
     `RECORD_DATA` holds get/set/blank/count per card — `set` is exactly what `undo()` does for that
