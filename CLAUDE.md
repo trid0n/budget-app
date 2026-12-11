@@ -2704,3 +2704,18 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
       its own background. Off under `prefers-reduced-motion`. **Harness note**: with the Browser
       pane unfocused, transitions stall mid-way and positions read wrong — check end positions
       with `transition:none` instead of timing a wait.
+
+111. **Records cards can be removed, and re-added from a quiet link.** A trash button on every
+    Records card header (Tech, Groceries, Recurring, MTG, Monthly costs) replaces the old on/off
+    switch three of them had — that switch hid its own card when turned off, so it was already a
+    one-way remove with no visible way back. Removing is **exactly "Off" in Account settings →
+    Tabs & features** (`setFeatureVisState(f, 'neither')`, shared with that control), so the two
+    can never disagree: hidden on both platforms, and the `feature_*` flag off where one exists,
+    which stops it feeding the template. **Data is kept**; re-adding brings it back intact.
+    `+ Add a record type` under the last card (`#recReadd`, rendered only when something is
+    removed) lists what is gone and sets it back to Both.
+    `recurring` joined `FEATURE_COLUMNS` — before, Off only hid it and the in-session flag was
+    never saved, so it went back to syncing on the next load. MTG has no column and feeds nothing,
+    so `featureFlags.mtg` is always true on load and removal is purely `platform_hidden`.
+    Also: the assign dialog's "Always" toggle and its three options join into one card while on
+    (shared gold border and tint), and sit closer to the search box.
