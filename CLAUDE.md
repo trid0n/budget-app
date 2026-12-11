@@ -2556,3 +2556,24 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     under budget surviving a reversal, two charges on one line where removing one of two keeps the
     strike, `crossOffCoveredCosts` on open, and both ends of a re-file. Screenshotted: the row
     strikes through and sinks below the outstanding ones, per item 40.
+
+105. **An income line crosses off only once its expected figure has landed.** Reported as "I was
+    paid less than my templated amount, yet it auto-crossed off the item". Item 93 crossed income
+    off on ANY landing, on the reasoning that the amount is rewritten to what landed so there is no
+    partly-paid state. That was wrong: a short pay, or the first of two fortnightly pays against a
+    monthly line, is exactly a partly-paid state. Income now follows item 104's rule —
+    `incomeReceived(item, landed)` against `incomeBudget(item)`: the line's own `planned` (now set
+    by `buildFromTemplate` and by typing an income amount while nothing is linked), falling back to
+    the template income line of the same name for months built before income carried `planned`.
+    A line with no expected figure at all (e.g. a refund line) still crosses on any landing.
+    `unreceivedIncomeNow` uses `max(amount, incomeBudget)`, so the shortfall on an uncrossed line
+    reads as still to come — the ledger and the figures agree. If the pay was genuinely just short,
+    tick the line by hand: a ticked line counts nothing outstanding. Mirrors updated in
+    `reverseTxAssignment` (one test for both kinds now, keyed on the transition so a hand tick
+    survives) and both ends of `refileAssignmentsToCurrentMode`.
+    **Known consequence**: the smoothing model budgets the pay line at annual ÷ 12, which a 2-pay
+    month never reaches, so in those months the line stays uncrossed until ticked by hand.
+    Verified: 2900 against 6000 → not crossed, 3100 still to come; a second 3100 → crossed;
+    reversing it → un-crossed; a hand-ticked line survives a reversal; a legacy line without
+    `planned` uses the template; a no-budget line crosses; a partial cost charge still doesn't.
+    Lines already crossed by the old rule are NOT un-crossed on load (that would override hand ticks).
