@@ -477,7 +477,7 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 .income-card .lrow:hover{background:var(--paper-dim); background:color-mix(in srgb, var(--credit) 8%, var(--surface)); border-left-color:var(--credit);}
 .grow:hover{background:color-mix(in srgb, var(--cat-color, var(--gold)) 10%, var(--paper-dim)); border-left-color:var(--cat-color, var(--gold));}
 .leaf-name{display:flex; align-items:center; gap:8px; padding-left:14px; position:relative; overflow:hidden;}
-.leaf-name::after{content:''; position:absolute; left:14px; top:var(--strike-top, calc(50% + 2.5px)); width:0; height:2px; background:var(--ink); opacity:.9; transition:width .38s cubic-bezier(.34,1.15,.64,1); pointer-events:none;}
+.leaf-name::after{content:''; position:absolute; left:var(--strike-left, 14px); top:var(--strike-top, calc(50% + 2.5px)); width:0; height:2px; background:var(--ink); opacity:.9; transition:width .38s cubic-bezier(.34,1.15,.64,1); pointer-events:none;}
 .lrow.leaf{transition:opacity .3s ease;}
 .lrow.charged{opacity:.65;}
 .lrow.charged .leaf-name::after{width:var(--strike-w, 0px);}
@@ -827,7 +827,7 @@ html:has(.modal-overlay.show){overflow:hidden;}
   .lrow.leaf > *{padding:11px 22px;}
   .lrow.leaf .del-cell{padding:11px 6px;}
   .leaf-name{padding-left:22px;}
-  .leaf-name::after{left:22px;}
+  .leaf-name::after{left:var(--strike-left, 22px);}
   .group{border-radius:12px;}
 }
 
@@ -5180,7 +5180,13 @@ function updateStrikeWidth(row){
   // column - so on a narrow screen the line kept going where the text had stopped, out across
   // the paperclip and the price arrow. Cap it at what's actually visible.
   const visibleW = input.clientWidth - (parseFloat(cs.paddingLeft)||0) - (parseFloat(cs.paddingRight)||0);
-  row.style.setProperty('--strike-w', Math.max(0, Math.min(safeW + 3, visibleW)) + 'px');
+  // Start from where the text actually begins rather than a fixed offset: the leaf's padding and
+  // the input's own padding differ by breakpoint, and a hard-coded start drew the line several
+  // pixels before the first letter and stopped that much short of the last. 1px of overhang
+  // each side so the ends read as crossing the letters rather than stopping inside them.
+  const textLeft = input.offsetLeft + (parseFloat(cs.paddingLeft)||0);
+  row.style.setProperty('--strike-left', (textLeft - 1) + 'px');
+  row.style.setProperty('--strike-w', Math.max(0, Math.min(safeW + 2, visibleW + 1)) + 'px');
   const strikeTop = computeStrikeTop(input, cs);
   if(strikeTop != null) row.style.setProperty('--strike-top', strikeTop + 'px');
   if(!isWidthSane(input.value, w)) requestAnimationFrame(() => requestAnimationFrame(() => updateStrikeWidth(row)));
@@ -5252,6 +5258,10 @@ function updateItemNameWidthFor(input){
     desired = Math.min(desired, cap);
   }
   input.style.setProperty('--item-name-w', Math.max(20, desired) + 'px');
+  // The strike is capped at the input's visible width, so one measured before this resize stays
+  // cut off at the default 80px box - every crossed-off name stopped at the same ~65px however
+  // long it was. Re-measure it against the width just set.
+  if(row && row.classList.contains('charged') && row.closest('#view-ledger')) updateStrikeWidth(row);
   if(!isWidthSane(text, w)) requestAnimationFrame(() => requestAnimationFrame(() => updateItemNameWidthFor(input)));
 }
 function updateRtableNameWidth(input){

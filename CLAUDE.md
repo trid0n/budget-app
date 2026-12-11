@@ -2750,3 +2750,14 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     Desktop used to keep it with a "Not counted — this month is closed" caption, which still read
     as relevant. It still shows on a finished month that is not yet closed, since the balance
     counts there (item 79). Also: "Uncross all" is a centred `--gold-bg` chip, not an underlined link.
+
+116. **Strike-throughs stopped ~65px in, whatever the name's length.** `updateStrikeWidth` caps
+    the line at the name input's visible width, and the input sits at its default 80px
+    (`--item-name-w` unset) until `updateItemNameWidthFor` sizes it to the text. Every
+    `updateAll…` sequence runs the strike pass FIRST, so a line measured then stayed capped at the
+    80px box after the box grew. `updateItemNameWidthFor` now re-measures the strike of a crossed-
+    off ledger row right after setting its width. Reproduced by clearing `--item-name-w` and
+    re-measuring: lines stuck at 67px, then full length after the resize.
+    The line's START is measured too (`--strike-left` = input `offsetLeft` + its padding − 1),
+    replacing a fixed 14px/22px that began several pixels before the first letter at both
+    breakpoints. 1px overhang each end.
