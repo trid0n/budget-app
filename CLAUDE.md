@@ -2691,3 +2691,11 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
       offsetTop/offsetHeight, not getBoundingClientRect** — it runs during the modal's scale-in
       animation and rects come back scaled, which cut the last row again (`.tx-assign-list` is
       `position:relative` so it is its rows' offsetParent).
+    - **The rule refinements are one segmented control** (asked for as "smarter, more even"):
+      `Any amount | Only $X | Above $__`, three equal grid columns inside `#txAssignAlwaysMin`, the
+      minimum typed inside its own segment. Any and Above are the same general rule with and
+      without a threshold, so moving between them rewrites it via the minimum's `change` handler;
+      Only is the separate exact rule and only switches which one is shown
+      (`txAssignCurrent.alwaysAbove` carries the Above state, set on open from the rule's
+      threshold). "Only", not "Exactly": a segment is ~85px at phone width and
+      "Exactly $89.95" clipped. The dialog's heading and month line are centred too.

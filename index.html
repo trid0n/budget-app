@@ -1159,13 +1159,22 @@ body.saver-dragging-active{user-select:none; -webkit-user-select:none;}
 .tx-always.on .tx-always-box{background:var(--gold); border-color:var(--gold);}
 .tx-always-box::after{content:''; position:absolute; left:6px; top:2px; width:4px; height:9px; border:solid #fff; border-width:0 2px 2px 0; transform:rotate(45deg) scale(0); transform-origin:center; transition:transform .16s cubic-bezier(.34,1.56,.64,1);}
 .tx-always.on .tx-always-box::after{transform:rotate(45deg) scale(1);}
-.tx-always-min{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:-6px; padding-left:12px; font-size:.8rem; color:var(--ink-faint); font-weight:600;}
-.tx-always-above{display:inline-flex; align-items:center; gap:8px; white-space:nowrap;}
-.tx-always-exact{font-family:'Inter',sans-serif; font-size:.78rem; font-weight:700; color:var(--ink-soft); background:var(--surface); border:1px solid var(--rule); border-radius:999px; padding:5px 11px; cursor:pointer; transition:background-color .15s, border-color .15s, color .15s;}
-.tx-always-exact:hover{border-color:var(--gold);}
-.tx-always-exact.on{background:var(--gold); border-color:var(--gold); color:#fff;}
-/* Wider than the 70px .tx-assign-threshold-amt it inherits: "any amount" clipped to "any am". */
-.tx-always-min .tx-assign-threshold-amt{width:96px;}
+/* Three equal segments - which amounts the rule covers - rather than a pill, a label and a bare
+   field of three different shapes. The minimum is typed inside its own segment. */
+.tx-always-min{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:3px; margin-top:-6px; padding:3px; background:var(--paper-dim); border:1px solid var(--rule); border-radius:10px;}
+.tx-always-seg{display:flex; align-items:center; justify-content:center; gap:3px; min-width:0; height:32px; padding:0 6px; font-family:'Inter',sans-serif; font-size:.78rem; font-weight:700; color:var(--ink-soft); background:none; border:none; border-radius:7px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:background-color .15s, color .15s;}
+.tx-always-seg:hover{color:var(--ink);}
+.tx-always-seg.on{background:var(--gold); color:#fff;}
+.tx-always-seg-cur{display:none;}
+.tx-always-seg-above.on .tx-always-seg-dots{display:none;}
+.tx-always-seg-above.on .tx-always-seg-lbl{margin-right:2px;}
+.tx-always-seg-above.on .tx-always-seg-cur{display:inline;}
+.tx-always-seg-amt{display:none; width:5ch; min-width:0; border:none; outline:none; background:none; padding:0; font:inherit; color:inherit; -moz-appearance:textfield;}
+.tx-always-seg-amt::-webkit-outer-spin-button, .tx-always-seg-amt::-webkit-inner-spin-button{-webkit-appearance:none; margin:0;}
+.tx-always-seg-amt::placeholder{color:rgba(255,255,255,.6);}
+.tx-always-seg-above.on .tx-always-seg-amt{display:block;}
+.tx-assign-box > .tx-assign-hdr, .tx-assign-box > .tx-assign-sub{text-align:center;}
+
 /* .tx-assign-hdr/.tx-assign-sub are shared with the assign-transaction modal (.tx-assign-box),
    whose flex gap:12px is what the -8px above is calibrated against; .inline-source-panel has
    no such gap, so it needs its own positive spacing instead. */
@@ -2338,10 +2347,10 @@ try{
       <span class="tx-always-box"></span>
       <span class="tx-always-lbl" id="txAssignAlwaysLbl">Always send this here</span>
     </button>
-    <div class="tx-always-min" id="txAssignAlwaysMin" style="display:none;">
-      <button type="button" class="tx-always-exact" id="txAssignAlwaysExact" aria-pressed="false"></button>
-      <span class="tx-always-above" id="txAssignAlwaysAboveLbl"><span>Only above</span>
-      <input type="number" step="0.01" id="txAssignAlwaysAmt" placeholder="any amount" class="tx-assign-threshold-amt"></span>
+    <div class="tx-always-min" id="txAssignAlwaysMin" role="radiogroup" aria-label="Which amounts" style="display:none;">
+      <button type="button" class="tx-always-seg" data-always-mode="any" role="radio">Any amount</button>
+      <button type="button" class="tx-always-seg" data-always-mode="exact" role="radio" id="txAssignAlwaysExact"></button>
+      <div class="tx-always-seg tx-always-seg-above" data-always-mode="above" role="radio" tabindex="0"><span class="tx-always-seg-lbl">Above</span><span class="tx-always-seg-dots">…</span><span class="tx-always-seg-cur">$</span><input type="number" step="0.01" min="0" id="txAssignAlwaysAmt" placeholder="0.00" class="tx-always-seg-amt" aria-label="Minimum amount"></div>
     </div>
     <div class="tx-assign-list" id="txAssignList"></div>
     <div class="modal-actions">
@@ -10735,6 +10744,7 @@ function openTxAssignModal(txId, amt, desc, date, transferAccountId){
   const rule = exactRule || (merchantKey ? txRules[merchantKey] : null);
   txAssignCurrent.alwaysOn = !!rule;
   txAssignCurrent.alwaysExact = !!exactRule;
+  txAssignCurrent.alwaysAbove = !exactRule && !!rule && rule.threshold != null;
   document.getElementById('txAssignAlwaysAmt').value = (!exactRule && rule && rule.threshold != null) ? rule.threshold : '';
   renderAlwaysControl();
   const search = document.getElementById('txAssignSearch');
@@ -11105,15 +11115,14 @@ function renderAlwaysControl(){
   // would otherwise read "Always going to <current line>" for a rule that does not exist.
   const target = rule ? rule.itemName : (on ? null : (currentAssignedTarget() || {}).itemName);
   const desc = (txAssignCurrent.desc || '').trim() + (exact ? ` for ${amtLbl}` : '');
-  const exactBtn = document.getElementById('txAssignAlwaysExact');
-  exactBtn.textContent = `Only when it’s exactly ${amtLbl}`;
-  exactBtn.classList.toggle('on', exact);
-  exactBtn.setAttribute('aria-pressed', exact ? 'true' : 'false');
-  // Both refinements belong to a rule being on, so neither shows until the toggle is. A minimum
-  // means nothing beside an exact amount.
-  const showAbove = on && !exact;
-  document.getElementById('txAssignAlwaysAboveLbl').style.display = showAbove ? '' : 'none';
-  document.getElementById('txAssignAlwaysAmt').style.display = showAbove ? '' : 'none';
+  // "Only", not "Exactly": a third of a phone-width dialog is ~90px, and "Exactly $89.95" clipped.
+  document.getElementById('txAssignAlwaysExact').textContent = `Only ${amtLbl}`;
+  const mode = exact ? 'exact' : (txAssignCurrent.alwaysAbove ? 'above' : 'any');
+  min.querySelectorAll('[data-always-mode]').forEach(seg => {
+    const sel = seg.dataset.alwaysMode === mode;
+    seg.classList.toggle('on', sel);
+    seg.setAttribute('aria-checked', sel ? 'true' : 'false');
+  });
   row.style.display = '';
   row.classList.toggle('on', on);
   row.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -11184,13 +11193,37 @@ document.getElementById('txAssignAlwaysRow').addEventListener('click', () => {
 // the toggle is on, and the toggle stays on across a switch - otherwise choosing an exact rule
 // that does not exist yet would hide the very chip that was just pressed. An unwritten choice is
 // armed, and is saved by the line picked below.
-document.getElementById('txAssignAlwaysExact').addEventListener('click', () => {
-  if(!txAssignCurrent || !txAssignCurrent.merchantKey) return;
-  txAssignCurrent.alwaysExact = !txAssignCurrent.alwaysExact;
-  const rule = txRules[activeAlwaysKey()];
+// "Any" and "Above" are both the merchant's general rule - one without a minimum, one with - so
+// moving between them rewrites that rule through the minimum's own change handler. "Exactly" is
+// a separate rule and only changes which one is shown.
+document.getElementById('txAssignAlwaysMin').addEventListener('click', (e) => {
+  const seg = e.target.closest('[data-always-mode]');
+  if(!seg || !txAssignCurrent || !txAssignCurrent.merchantKey) return;
+  const mode = seg.dataset.alwaysMode;
+  const amt = document.getElementById('txAssignAlwaysAmt');
+  const wasExact = !!txAssignCurrent.alwaysExact;
   txAssignCurrent.alwaysOn = true;
-  if(!txAssignCurrent.alwaysExact) document.getElementById('txAssignAlwaysAmt').value = (rule && rule.threshold != null) ? rule.threshold : '';
+  txAssignCurrent.alwaysExact = mode === 'exact';
+  if(mode === 'exact'){ renderAlwaysControl(); return; }
+  if(wasExact){
+    const rule = txRules[txAssignCurrent.merchantKey];
+    amt.value = (rule && rule.threshold != null) ? rule.threshold : '';
+    txAssignCurrent.alwaysAbove = mode === 'above';
+    renderAlwaysControl();
+    if(mode === 'above') amt.focus();
+    return;
+  }
+  if(mode === 'above'){
+    if(!txAssignCurrent.alwaysAbove){ txAssignCurrent.alwaysAbove = true; renderAlwaysControl(); }
+    if(e.target !== amt) amt.focus();
+    return;
+  }
+  txAssignCurrent.alwaysAbove = false;
   renderAlwaysControl();
+  if(amt.value !== ''){ amt.value = ''; amt.dispatchEvent(new Event('change')); }
+});
+document.getElementById('txAssignAlwaysMin').addEventListener('keydown', (e) => {
+  if((e.key === 'Enter' || e.key === ' ') && e.target.matches('.tx-always-seg-above')){ e.preventDefault(); e.target.click(); }
 });
 // Changing the minimum while a rule is already written has to rewrite it, or the field would
 // show a figure the rule doesn't have. Armed-but-unwritten needs nothing: the value is read
