@@ -1142,7 +1142,11 @@ body.saver-dragging-active{user-select:none; -webkit-user-select:none;}
 .tx-always.on .tx-always-box{background:var(--gold); border-color:var(--gold);}
 .tx-always-box::after{content:''; position:absolute; left:6px; top:2px; width:4px; height:9px; border:solid #fff; border-width:0 2px 2px 0; transform:rotate(45deg) scale(0); transform-origin:center; transition:transform .16s cubic-bezier(.34,1.56,.64,1);}
 .tx-always.on .tx-always-box::after{transform:rotate(45deg) scale(1);}
-.tx-always-min{display:flex; align-items:center; gap:8px; margin-top:-6px; padding-left:12px; font-size:.8rem; color:var(--ink-faint); font-weight:600;}
+.tx-always-min{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:-6px; padding-left:12px; font-size:.8rem; color:var(--ink-faint); font-weight:600;}
+.tx-always-above{display:inline-flex; align-items:center; gap:8px; white-space:nowrap;}
+.tx-always-exact{font-family:'Inter',sans-serif; font-size:.78rem; font-weight:700; color:var(--ink-soft); background:var(--surface); border:1px solid var(--rule); border-radius:999px; padding:5px 11px; cursor:pointer; transition:background-color .15s, border-color .15s, color .15s;}
+.tx-always-exact:hover{border-color:var(--gold);}
+.tx-always-exact.on{background:var(--gold); border-color:var(--gold); color:#fff;}
 /* Wider than the 70px .tx-assign-threshold-amt it inherits: "any amount" clipped to "any am". */
 .tx-always-min .tx-assign-threshold-amt{width:96px;}
 /* .tx-assign-hdr/.tx-assign-sub are shared with the assign-transaction modal (.tx-assign-box),
@@ -2313,8 +2317,9 @@ try{
       <span class="tx-always-lbl" id="txAssignAlwaysLbl">Always send this here</span>
     </button>
     <div class="tx-always-min" id="txAssignAlwaysMin" style="display:none;">
-      <span>Only above</span>
-      <input type="number" step="0.01" id="txAssignAlwaysAmt" placeholder="any amount" class="tx-assign-threshold-amt">
+      <button type="button" class="tx-always-exact" id="txAssignAlwaysExact" aria-pressed="false"></button>
+      <span class="tx-always-above" id="txAssignAlwaysAboveLbl"><span>Only above</span>
+      <input type="number" step="0.01" id="txAssignAlwaysAmt" placeholder="any amount" class="tx-assign-threshold-amt"></span>
     </div>
     <div class="tx-assign-list" id="txAssignList"></div>
     <div class="modal-actions">
@@ -3185,8 +3190,17 @@ function findCatItemByName(categoryName, itemName){
   const item = cat.items.find(i => (i.name||'').trim().toLowerCase() === itemName.trim().toLowerCase());
   return item ? {cat, item} : null;
 }
+// "Only when it's exactly $95" lives beside the merchant's general rule under its own key, so one
+// merchant can send its $95 monthly pass to one line and everything else to another. The key is
+// namespaced like blockedGuessKey's "!" rows because merchant_key is the table's only free-text
+// key - no migration. The exact rule wins: it is the more specific instruction.
+function exactRuleKey(merchantKey, amt){
+  return '=' + merchantKey + '|' + Math.abs(Number(amt) || 0).toFixed(2);
+}
 function getRuleTargetForTx(desc, amt){
   const key = extractMerchantKey(desc, amt);
+  const exact = key ? txRules[exactRuleKey(key, amt)] : null;
+  if(exact) return {categoryName: exact.categoryName, itemName: exact.itemName};
   const rule = txRules[key];
   if(!rule) return null;
   // threshold, when set, is a minimum: below it, this rule simply doesn't apply and the
@@ -3385,7 +3399,7 @@ function findRawGuessForTx(desc, amt, tx){  if(isInternalTransfer(tx)){
   if(Number(amt) > 0 && Number(amt) < 200) return null;
   const key = extractMerchantKey(desc, amt);
   if(key){
-    if(txRules[key]){
+    if(txRules[key] || txRules[exactRuleKey(key, amt)]){
       // A saved rule exists for this merchant — defer to it (it already applies
       // threshold logic correctly for this specific amount) instead of the naive
       // "copy whatever a past transaction from this merchant was assigned to" guess
@@ -3679,6 +3693,11 @@ document.addEventListener('visibilitychange', () => {
 // bfcache restore (the usual way a backgrounded phone browser comes back) doesn't always fire
 // visibilitychange, but always fires this.
 window.addEventListener('pageshow', (e) => { if(e.persisted) refreshFromServerOnReturn(); });
+// A desktop window sitting behind others is still "visible", so visibilitychange never fires
+// while the phone is being used - and the desktop went on showing what it read at load. Losing
+// and regaining focus is the signal that does fire, under the same 15s rule.
+window.addEventListener('blur', () => { if(document.visibilityState === 'visible') hiddenSince = Date.now(); });
+window.addEventListener('focus', () => refreshFromServerOnReturn());
 // loadEverything() runs exactly once, at init, and nothing else ever re-reads the database - so
 // a tab left open on the desktop showed whatever was true when it was opened, however long ago.
 // A change made on the phone was invisible there until a manual reload, and the first edit on
@@ -10684,9 +10703,11 @@ function openTxAssignModal(txId, amt, desc, date, transferAccountId){
   // their own account-keyed popup.
   const merchantKey = transferAccountId ? '' : extractMerchantKey(desc, txAssignCurrent.amt);
   txAssignCurrent.merchantKey = merchantKey;
-  const rule = merchantKey ? txRules[merchantKey] : null;
+  const exactRule = merchantKey ? txRules[exactRuleKey(merchantKey, txAssignCurrent.amt)] : null;
+  const rule = exactRule || (merchantKey ? txRules[merchantKey] : null);
   txAssignCurrent.alwaysOn = !!rule;
-  document.getElementById('txAssignAlwaysAmt').value = (rule && rule.threshold != null) ? rule.threshold : '';
+  txAssignCurrent.alwaysExact = !!exactRule;
+  document.getElementById('txAssignAlwaysAmt').value = (!exactRule && rule && rule.threshold != null) ? rule.threshold : '';
   renderAlwaysControl();
   const search = document.getElementById('txAssignSearch');
   // Pre-filled with the merchant: the common reason for landing here is that no existing line
@@ -10988,21 +11009,44 @@ function renderAlwaysControl(){
   const key = txAssignCurrent && txAssignCurrent.merchantKey;
   if(!key){ row.style.display = 'none'; min.style.display = 'none'; return; }
   const on = !!txAssignCurrent.alwaysOn;
-  const rule = txRules[key];
+  const exact = !!txAssignCurrent.alwaysExact;
+  const amtLbl = money(Math.abs(txAssignCurrent.amt));
+  const rule = txRules[activeAlwaysKey()];
   const target = rule ? rule.itemName : (currentAssignedTarget() || {}).itemName;
-  const desc = (txAssignCurrent.desc || '').trim();
+  const desc = (txAssignCurrent.desc || '').trim() + (exact ? ` for ${amtLbl}` : '');
+  const exactBtn = document.getElementById('txAssignAlwaysExact');
+  exactBtn.textContent = `Only when it’s exactly ${amtLbl}`;
+  exactBtn.classList.toggle('on', exact);
+  exactBtn.setAttribute('aria-pressed', exact ? 'true' : 'false');
+  // The chip stays on screen whatever the state - it is how you get to an exact rule that does not
+  // exist yet. A minimum means nothing beside an exact amount, and nothing before a rule is on.
+  const showAbove = on && !exact;
+  document.getElementById('txAssignAlwaysAboveLbl').style.display = showAbove ? '' : 'none';
+  document.getElementById('txAssignAlwaysAmt').style.display = showAbove ? '' : 'none';
   row.style.display = '';
   row.classList.toggle('on', on);
   row.setAttribute('aria-pressed', on ? 'true' : 'false');
   document.getElementById('txAssignAlwaysLbl').textContent = on
     ? (target ? `Always going to “${target}” — tap to stop` : 'Always — applies to the line you pick below')
     : (target ? `Always send “${desc}” to “${target}”` : `Always send “${desc}” here`);
-  min.style.display = on ? '' : 'none';
+  min.style.display = '';
 }
 // The one place a positive rule is written other than press-and-hold. Nothing is ever concluded
 // from a merchant being assigned the same way more than once (CLAUDE.md item 98 - repetition is
 // a habit, not an instruction).
+function activeAlwaysKey(){
+  const key = txAssignCurrent && txAssignCurrent.merchantKey;
+  if(!key) return '';
+  return txAssignCurrent.alwaysExact ? exactRuleKey(key, txAssignCurrent.amt) : key;
+}
 function writeAlwaysRule(merchantKey, categoryName, itemName){
+  if(txAssignCurrent && txAssignCurrent.alwaysExact){
+    const amt = Math.abs(txAssignCurrent.amt);
+    txRules[exactRuleKey(merchantKey, amt)] = {categoryName, itemName};
+    delete txRules[blockedGuessKey(merchantKey, itemName)];
+    saveTxRules();
+    return `Always sending “${humanizeMerchantKey(merchantKey)}” for exactly ${money(amt)} to “${itemName}”.`;
+  }
   const typed = Number(document.getElementById('txAssignAlwaysAmt').value);
   const threshold = typed > 0 ? typed : null;
   txRules[merchantKey] = threshold != null ? {categoryName, itemName, threshold} : {categoryName, itemName};
@@ -11017,10 +11061,13 @@ document.getElementById('txAssignAlwaysRow').addEventListener('click', () => {
   const key = txAssignCurrent.merchantKey;
   if(txAssignCurrent.alwaysOn){
     txAssignCurrent.alwaysOn = false;
-    if(txRules[key]){
-      delete txRules[key];
+    const active = activeAlwaysKey();
+    if(txRules[active]){
+      delete txRules[active];
       saveTxRules();
-      toast(`No longer always sending “${humanizeMerchantKey(key)}” anywhere.`, {wide:true});
+      toast(txAssignCurrent.alwaysExact
+        ? `No longer always sending “${humanizeMerchantKey(key)}” for exactly ${money(Math.abs(txAssignCurrent.amt))} anywhere.`
+        : `No longer always sending “${humanizeMerchantKey(key)}” anywhere.`, {wide:true});
     }
     renderAlwaysControl();
     return;
@@ -11040,11 +11087,24 @@ document.getElementById('txAssignAlwaysRow').addEventListener('click', () => {
   }
   renderAlwaysControl();
 });
+// The chip chooses WHICH rule the control is about - the merchant's general one or the one for
+// this exact amount - and never moves or rewrites either. Both can exist at once, and moving one
+// onto the other's key silently replaced the general rule in testing. Only an armed choice with
+// nothing written yet carries across, since there is no rule to lose.
+document.getElementById('txAssignAlwaysExact').addEventListener('click', () => {
+  if(!txAssignCurrent || !txAssignCurrent.merchantKey) return;
+  const armedUnwritten = txAssignCurrent.alwaysOn && !txRules[activeAlwaysKey()];
+  txAssignCurrent.alwaysExact = !txAssignCurrent.alwaysExact;
+  const rule = txRules[activeAlwaysKey()];
+  txAssignCurrent.alwaysOn = armedUnwritten || !!rule;
+  if(!txAssignCurrent.alwaysExact) document.getElementById('txAssignAlwaysAmt').value = (rule && rule.threshold != null) ? rule.threshold : '';
+  renderAlwaysControl();
+});
 // Changing the minimum while a rule is already written has to rewrite it, or the field would
 // show a figure the rule doesn't have. Armed-but-unwritten needs nothing: the value is read
 // when the line is picked.
 document.getElementById('txAssignAlwaysAmt').addEventListener('change', () => {
-  if(!txAssignCurrent || !txAssignCurrent.alwaysOn || !txAssignCurrent.merchantKey) return;
+  if(!txAssignCurrent || !txAssignCurrent.alwaysOn || !txAssignCurrent.merchantKey || txAssignCurrent.alwaysExact) return;
   const rule = txRules[txAssignCurrent.merchantKey];
   if(!rule) return;
   toast(writeAlwaysRule(txAssignCurrent.merchantKey, rule.categoryName, rule.itemName), {wide:true});
@@ -11054,8 +11114,9 @@ function applyAlwaysRuleFromModal(merchantKey, categoryName, itemName){
   if(!txAssignCurrent.alwaysOn){
     // Turning it off is the one way to retire a rule from here. Leaving it in place would make
     // the control a lie about what happens to the next transaction from this merchant.
-    if(!txRules[merchantKey]) return '';
-    delete txRules[merchantKey];
+    const active = activeAlwaysKey();
+    if(!txRules[active]) return '';
+    delete txRules[active];
     saveTxRules();
     return ` No longer always sending “${humanizeMerchantKey(merchantKey)}” anywhere.`;
   }
@@ -11332,6 +11393,8 @@ function renderTxRulesList(){
   // they'd otherwise render here as though they were rules doing the opposite of what they do.
   // Listed in their own section below instead, where they can still be removed.
   const allKeys = Object.keys(txRules).filter(k => k[0] !== '!');
+  const ruleMerchant = key => key[0] === '=' ? humanizeMerchantKey(key.slice(1).split('|')[0]) : humanizeMerchantKey(key);
+  const ruleCondition = (key, r) => key[0] === '=' ? ` — exactly ${money(Number(key.split('|')[1]))}` : (r.threshold!=null ? ` — above ${money(r.threshold)}` : '');
   const blockedKeys = Object.keys(txRules).filter(k => k[0] === '!');
   const blockedHtml = blockedKeys.length ? `<div class="tx-rules-subhead">Never suggested</div>` + blockedKeys.map(key => {
     const r = txRules[key];
@@ -11346,14 +11409,14 @@ function renderTxRulesList(){
   const keys = term
     ? allKeys.filter(key => {
         const r = txRules[key];
-        return humanizeMerchantKey(key).toLowerCase().includes(term) || (r.itemName||'').toLowerCase().includes(term) || (r.categoryName||'').toLowerCase().includes(term);
+        return ruleMerchant(key).toLowerCase().includes(term) || (r.itemName||'').toLowerCase().includes(term) || (r.categoryName||'').toLowerCase().includes(term);
       })
     : allKeys;
   if(!keys.length){ list.innerHTML = '<div class="tx-assign-empty">No merchant rules match your search.</div>'; return; }
   list.innerHTML = keys.map(key => {
     const r = txRules[key];
-    const targetLbl = `${categoryEmoji(r.categoryName)} ${escapeAttr(r.itemName)}${r.threshold!=null ? ` — above ${money(r.threshold)}` : ''}`;
-    return `<div class="tx-rule-row"><div><div class="tx-rule-merchant">${escapeAttr(humanizeMerchantKey(key))}</div><div class="tx-rule-target">${targetLbl}</div></div><button class="tx-rule-del" data-tx-rule-del="${escapeAttr(key)}" title="Remove this rule">${X_SVG}</button></div>`;
+    const targetLbl = `${categoryEmoji(r.categoryName)} ${escapeAttr(r.itemName)}${ruleCondition(key, r)}`;
+    return `<div class="tx-rule-row"><div><div class="tx-rule-merchant">${escapeAttr(ruleMerchant(key))}</div><div class="tx-rule-target">${targetLbl}</div></div><button class="tx-rule-del" data-tx-rule-del="${escapeAttr(key)}" title="Remove this rule">${X_SVG}</button></div>`;
   }).join('') + blockedHtml;
 }
 function renderTransferRulesList(){

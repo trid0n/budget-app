@@ -2641,3 +2641,27 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     Verified: Coffee 94.99 with $95 linked, planned 100 → typed 95 → crossed, planned 95; typed
     120 → uncrossed, "/ $120"; back to 95 → crossed; hand-ticked Eating out ($50 of 200) typed 60
     → still ticked; Pay $2,900 of $6,000 typed 2900 → crossed, nothing still to come.
+
+109. **Exact-amount rules, and a desktop window refreshes when it regains focus.** Two asks.
+    (a) "Specify if a transaction is an exact amount which item to always attribute it to",
+    confirmed as **that merchant only**. Stored in `tx_rules` under `exactRuleKey(merchantKey,
+    amt)` = `"=key|95.00"` — namespaced like the `"!"` block rows (item 48), so no migration.
+    `getRuleTargetForTx` checks it before the general rule (the more specific instruction wins),
+    and `findRawGuessForTx` defers to either. In the assign dialog a pill under the always-send
+    toggle, `Only when it's exactly $95.00`, chooses WHICH rule the control is about.
+    **It never moves or rewrites a rule** — the first version moved the written rule onto the
+    other key, and switching exact→general silently replaced the merchant's existing general
+    rule (PTV → Public trips became PTV → Monthly pass). Both rules can exist at once; only an
+    armed-but-unwritten choice carries across a switch. The pill is always visible, since it is
+    how you reach an exact rule that does not exist yet; the "Only above" minimum shows only for
+    an active general rule. Manage rules lists exact ones as `item — exactly $95.00`.
+    Like every rule here, a new one files only UNASSIGNED transactions — one the general rule
+    already filed stays put until moved by hand.
+    (b) "Up-tab changes often don't show on the Budget tab until a refresh." **Not reproduced on
+    one device**: assign, re-assign, confirm guess, exclude, unlink and create-and-assign all
+    redraw the ledger, checked by diffing a snapshot of every row/total against a forced
+    re-render. The gap found is two devices: item 80 re-reads only on visibilitychange, and a
+    desktop window left visible behind others never goes hidden while the phone is used. Window
+    `blur` now starts the same 15s clock and `focus` triggers `refreshFromServerOnReturn`, with
+    all its guards (appReady, open modal, flush first). Verified: a quick blur/focus does not
+    re-read, one past 15s does. If the report recurs on a single device, it is not this.
