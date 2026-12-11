@@ -2665,3 +2665,29 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     `blur` now starts the same 15s clock and `focus` triggers `refreshFromServerOnReturn`, with
     all its guards (appReady, open modal, flush first). Verified: a quick blur/focus does not
     re-read, one past 15s does. If the report recurs on a single device, it is not this.
+
+110. **Assign dialog and Up search polish — four asks in a row.**
+    - **Rule refinements only show while "Always send" is on.** The exact-amount pill and "Only
+      above" are hidden until the toggle is pressed. For that to work the pill keeps the toggle ON
+      across a switch (armed, saved by the line picked below) — otherwise choosing an exact rule
+      that does not exist yet would hide the pill just pressed. While on, the label names a
+      destination only for a WRITTEN rule, so an armed exact rule reads "applies to the line you
+      pick below" rather than claiming the current line.
+    - **The Up search box is inline in the actions row** (`.up-search-inline`, reusing
+      `.admin-search-inline`), not a `position:fixed` dropdown — the dropdown sat over the first
+      transactions, which are what a search is for. Same fix the Manage users search got. On a
+      phone it takes its own line under the buttons (`order:10; width:100%`). It is no longer
+      relocated to `<body>`, and `closeFixedFloatingPanelsOnScroll` spares its toggle's `.open`.
+      **Trap found by testing**: `focus()` on the box while it is still 0px wide made the browser
+      scroll `#viewPagerViewport` (overflow-x:hidden is still scrollable programmatically) 457px
+      sideways to reveal it, stranding the pager between two tabs. `focus({preventScroll:true})`.
+      Any focusable thing that expands inside the pager needs the same.
+    - **The month picker is drawn, not a native `<select>`.** `#txAssignMonthBtn` opens
+      `#txAssignMonthMenu` (absolute inside `.tx-assign-box`, grouped by year, the month on screen
+      marked). The `<select>` is kept, hidden, as the source of truth — the menu sets its value and
+      dispatches `change`, so `moveTxsToMonth` and `completeTxAssignment`'s read are untouched.
+    - **The item list ends on a row boundary.** `fitTxAssignListToRows()` trims `max-height` to
+      the last row that fits whole, run after `.show` and on every re-render while open. **Uses
+      offsetTop/offsetHeight, not getBoundingClientRect** — it runs during the modal's scale-in
+      animation and rects come back scaled, which cut the last row again (`.tx-assign-list` is
+      `position:relative` so it is its rows' offsetParent).

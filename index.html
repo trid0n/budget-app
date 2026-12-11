@@ -904,8 +904,10 @@ html:has(.modal-overlay.show){overflow:hidden;}
 .ballet-sub{font-size:.78rem; color:var(--ink-faint); margin-top:10px; text-align:center;}
 .timeframe-row{display:flex; gap:6px; margin-bottom:16px; flex-wrap:wrap;}
 .up-status-row{display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap; margin-top:16px;}
-.up-search-menu{min-width:260px;}
-.up-search-menu .up-tx-search{margin-bottom:0;}
+/* Inline in the actions row, not a dropdown - as a position:fixed panel below its button it sat
+   over the first transactions, which are exactly what a search is meant to show. Same fix
+   #adminSearchInline got for covering the first user rows. */
+.up-search-inline .up-tx-search-clear{bottom:0;}
 .up-tx-actions-row{display:flex; align-items:center; gap:8px; margin-bottom:8px;}
 .up-income-chip{display:flex; align-items:center; gap:6px; background:var(--gold-bg); border:1px solid var(--gold); border-radius:999px; padding:5px 6px 5px 10px;}
 .up-income-chip-ic{font-size:.85rem; line-height:1;}
@@ -1125,6 +1127,21 @@ body.saver-dragging-active{user-select:none; -webkit-user-select:none;}
 .tx-assign-hdr span{color:var(--gold);}
 .tx-assign-sub{font-size:.8rem; color:var(--ink-faint); margin-top:-8px;}
 .tx-assign-month-pick{font-family:inherit; font-size:.78rem; padding:2px 6px; border:1px solid var(--rule); border-radius:7px; background:var(--paper-dim); color:var(--ink);}
+/* A drawn menu rather than the native <select>, whose popup is the OS's own list and reads as a
+   form. The hidden select stays the source of truth, so its change handler is untouched. */
+.tx-assign-box{position:relative;}
+.tx-month-btn{display:inline-flex; align-items:center; gap:6px; font-family:'Inter',sans-serif; font-size:.78rem; font-weight:700; color:var(--ink); background:var(--paper-dim); border:1px solid var(--rule); border-radius:8px; padding:3px 9px; cursor:pointer; transition:border-color .15s, color .15s;}
+.tx-month-btn:hover, .tx-month-btn[aria-expanded="true"]{border-color:var(--gold); color:var(--gold);}
+.tx-month-btn svg{transition:transform .15s ease;}
+.tx-month-btn[aria-expanded="true"] svg{transform:rotate(180deg);}
+.tx-month-menu{position:absolute; z-index:5; width:190px; max-height:264px; overflow-y:auto; background:var(--surface); border:1px solid var(--rule); border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.28); padding:6px; opacity:0; pointer-events:none; transform:translateY(-4px); transition:opacity .15s ease, transform .15s ease; scrollbar-width:thin; scrollbar-color:var(--rule) transparent;}
+.tx-month-menu.open{opacity:1; pointer-events:auto; transform:translateY(0);}
+.tx-month-yr{padding:8px 10px 4px; font-size:.66rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-faint);}
+.tx-month-opt{display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left; font-family:'Inter',sans-serif; font-size:.84rem; font-weight:600; color:var(--ink); background:none; border:none; border-radius:8px; padding:7px 10px; cursor:pointer;}
+.tx-month-opt:hover{background:var(--paper-dim);}
+.tx-month-opt.sel{background:var(--gold-bg); color:var(--gold);}
+.tx-month-opt .tx-month-now{font-size:.68rem; font-weight:700; color:var(--ink-faint);}
+.tx-month-opt.sel .tx-month-now{color:var(--gold);}
 .tx-assign-current{font-size:.78rem; color:var(--gold); font-weight:700; margin-top:-2px;}
 /* The visible way to make a merchant always land on one line. This replaced a 9s popover
    anchored to the row AFTER the assignment: a control you had to already know about and then
@@ -1157,7 +1174,7 @@ body.saver-dragging-active{user-select:none; -webkit-user-select:none;}
 .tx-view-fix-btn{display:inline-flex; align-items:center; background:var(--gold-bg); border:1px solid var(--gold); color:var(--gold); font-family:'Inter',sans-serif; font-size:.78rem; font-weight:700; padding:6px 14px; border-radius:16px; cursor:pointer; margin-bottom:10px; transition:background-color .15s, color .15s;}
 .tx-view-fix-btn:hover{background:var(--gold); color:#fff;}
 .tx-rules-box .tx-assign-sub{margin-top:4px;}
-.tx-assign-list{max-height:260px; overflow-y:auto; border:1px solid var(--rule); border-radius:10px; scrollbar-width:thin; scrollbar-color:var(--rule) var(--paper-dim);}
+.tx-assign-list{position:relative; max-height:260px; overflow-y:auto; border:1px solid var(--rule); border-radius:10px; scrollbar-width:thin; scrollbar-color:var(--rule) var(--paper-dim);}
 .tx-rules-box{max-width:420px;}
 .tx-rules-list{max-height:320px; overflow-y:auto; border:1px solid var(--rule); border-radius:10px; scrollbar-width:thin; scrollbar-color:var(--rule) var(--paper-dim); margin-top:14px;}
 .tx-rule-row{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; border-top:1px solid var(--rule); font-size:.85rem;}
@@ -1650,6 +1667,10 @@ select.mini-select{font-family:'Inter',sans-serif; font-size:.78rem; border:1px 
   .rc-sub{display:none;}
   .dash-running-col{display:none;}
   .up-tx-actions-row{justify-content:center; flex-wrap:wrap;}
+  /* Four buttons already fill a phone's row, so the box takes a line of its own below them
+     rather than wrapping the buttons around itself. */
+  .up-search-inline{order:10;}
+  .up-search-inline.open{width:100%;}
   /* The live/manual balance is only meaningful for whichever period is actually "now" -
      browsing a past/future month already excludes it from the math (see updateSummary's
      applyBalanceToTotal), so showing the box there too just invited "why is this number
@@ -2026,6 +2047,12 @@ try{
         <div class="up-tx-actions-row">
           <button class="mini-btn up-refresh-btn" id="upRefreshBtn" title="Refresh"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button>
           <button class="mini-btn month-actions-gear" id="upTxMoreToggle" title="Timeframe"><span class="btn-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2.5"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span></button>
+          <div class="admin-search-inline up-search-inline" id="upTxSearchPanel">
+            <div class="up-tx-search-wrap">
+              <input type="text" id="upTxSearch" class="up-tx-search" placeholder="Search by name or amount...">
+              <button type="button" class="up-tx-search-clear" id="upTxSearchClear" title="Clear" style="display:none;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg></button>
+            </div>
+          </div>
           <button class="mini-btn month-actions-gear" id="upTxSearchToggle" title="Search"><span class="btn-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span></button>
           <button class="mini-btn" id="manageTxRulesBtn">Manage rules</button>
         </div>
@@ -2075,12 +2102,6 @@ try{
             </div>
           </div>
           <button class="mini-btn gold" id="upTxApplyRangeBtn">Apply</button>
-        </div>
-        <div class="month-actions-panel up-search-menu" id="upTxSearchPanel">
-          <div class="up-tx-search-wrap">
-            <input type="text" id="upTxSearch" class="up-tx-search" placeholder="Search by name or amount...">
-            <button type="button" class="up-tx-search-clear" id="upTxSearchClear" title="Clear" style="display:none;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg></button>
-          </div>
         </div>
         <div class="tx-loading-bar" id="upTxLoadingBar" style="display:none;"><div class="tx-loading-bar-inner"></div></div>
         <div class="tx-group-banner" id="txGroupBanner" style="display:none;">
@@ -2309,7 +2330,8 @@ try{
 <div class="modal-overlay" id="txAssignOverlay">
   <div class="modal-box tx-assign-box">
     <div class="tx-assign-hdr">Assign <span id="txAssignAmt"></span> from <span id="txAssignDesc"></span></div>
-    <div class="tx-assign-sub">to a line item in <select id="txAssignMonthPick" class="tx-assign-month-pick"></select></div>
+    <div class="tx-assign-sub">to a line item in <select id="txAssignMonthPick" class="tx-assign-month-pick" hidden></select><button type="button" class="tx-month-btn" id="txAssignMonthBtn" aria-haspopup="listbox" aria-expanded="false"><span id="txAssignMonthBtnLbl"></span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button></div>
+    <div class="tx-month-menu" id="txAssignMonthMenu" role="listbox"></div>
     <div class="tx-assign-current" id="txAssignCurrentLbl" style="display:none;"></div>
     <input type="text" id="txAssignSearch" class="up-tx-search" placeholder="Search items, or type a new name to create one…">
     <button type="button" class="tx-always" id="txAssignAlwaysRow" aria-pressed="false" data-tip="Turn this on and every future transaction from this merchant goes to the same line automatically, with no asking. It saves the moment you press it. Matching is on the first word of the description; saved rules are listed under Manage rules.">
@@ -6340,7 +6362,7 @@ function positionFloatingMenu(panel, anchorEl){
 // the (currently slid-off-screen) track" instead. Relocating them to be direct children
 // of <body> once, up front, sidesteps that entirely - same fix already used elsewhere in
 // this file for #floatTip/#inlinePanelHost/.modal-overlay/.toast.
-['monthActionsPanel', 'upTxMorePanel', 'upTxSearchPanel', 'itemRowMenuPanel'].forEach(id => {
+['monthActionsPanel', 'upTxMorePanel', 'itemRowMenuPanel'].forEach(id => {
   const el = document.getElementById(id);
   if(el) document.body.appendChild(el);
 });
@@ -8763,7 +8785,7 @@ function closeFixedFloatingPanelsOnScroll(e){
   // the inline box it controls and the next click would read as "close" on something
   // that's still open.
   document.querySelectorAll('.month-actions-gear.open').forEach(b => {
-    if(b.id !== 'adminSearchToggle') b.classList.remove('open');
+    if(b.id !== 'adminSearchToggle' && b.id !== 'upTxSearchToggle') b.classList.remove('open');
   });
 }
 window.addEventListener('scroll', closeFixedFloatingPanelsOnScroll, {passive:true, capture:true});
@@ -10475,7 +10497,10 @@ document.getElementById('upTxSearchToggle').addEventListener('click', () => {
   const btn = document.getElementById('upTxSearchToggle');
   const open = !panel.classList.contains('open');
   closeFloatingMenus();
-  if(open){ positionFloatingMenu(panel, btn); panel.classList.add('open'); btn.classList.add('open'); document.getElementById('upTxSearch').focus(); }
+  // preventScroll: the box is still 0px wide when focused, so the browser scrolls whatever
+  // clips it to bring it into view - on a phone that is #viewPagerViewport, which slid the
+  // whole pager sideways and left it stranded between two tabs.
+  if(open){ panel.classList.add('open'); btn.classList.add('open'); document.getElementById('upTxSearch').focus({preventScroll: true}); }
 });
 document.getElementById('upChooseIncomeBtn').addEventListener('click', toggleChoosingIncome);
 document.getElementById('upIncomeOnlyToggle').addEventListener('click', () => {
@@ -10648,6 +10673,7 @@ function renderTxAssignList(filterTerm){
     html += monthData.categories.map(c => `<div class="tx-assign-item create" data-create-cat="${escapeAttr(c.id)}" data-create-name="${escapeAttr(rawTerm)}"><span class="tx-assign-item-name">${getCategoryEmoji(c)} ${escapeAttr(c.name)}</span><span class="tx-assign-item-amt">new</span></div>`).join('');
   }
   list.innerHTML = anyShown ? html : '<div class="tx-assign-empty">No matching items.</div>';
+  if(document.getElementById('txAssignOverlay').classList.contains('show')) fitTxAssignListToRows();
   if(!term){
     const currentEl = list.querySelector('.tx-assign-item.current');
     if(currentEl) currentEl.scrollIntoView({block:'nearest'});
@@ -10690,6 +10716,8 @@ function openTxAssignModal(txId, amt, desc, date, transferAccountId){
   document.getElementById('txAssignDesc').textContent = desc;
   const pick = document.getElementById('txAssignMonthPick');
   pick.innerHTML = assignableMonthKeys().map(k => `<option value="${escapeAttr(k)}"${k === settings.currentMonth ? ' selected' : ''}>${escapeAttr(monthLabel(k))}</option>`).join('');
+  closeTxMonthMenu();
+  document.getElementById('txAssignMonthBtnLbl').textContent = monthLabel(pick.value || settings.currentMonth);
   const currentLbl = document.getElementById('txAssignCurrentLbl');
   if(existing && existing.itemName){
     const existingCatName = assignmentCategoryName(existing);
@@ -10721,8 +10749,69 @@ function openTxAssignModal(txId, amt, desc, date, transferAccountId){
   // narrows the existing items and offers to create what you typed.
   search.focus();
   search.select();
+  fitTxAssignListToRows();
 }
+// The list's max-height rarely lands on a row boundary, so the last visible row was cut part-way
+// with a strip of empty list below it. Trimmed to the last row that fits whole - the scrollbar
+// still says there is more. Needs the modal on screen, since hidden rows have no height.
+// offsetTop/offsetHeight rather than getBoundingClientRect: this runs while the modal's opening
+// animation is still scaling it, and rects come back scaled - which cut the last row again.
+function fitTxAssignListToRows(){
+  const list = document.getElementById('txAssignList');
+  list.style.maxHeight = '';
+  const cap = parseFloat(getComputedStyle(list).maxHeight);
+  if(!cap || list.scrollHeight <= list.clientHeight) return;
+  const border = list.offsetHeight - list.clientHeight;
+  let fit = 0;
+  for(const el of list.children){
+    const bottom = el.offsetTop + el.offsetHeight;
+    if(bottom + border > cap) break;
+    fit = bottom;
+  }
+  if(fit > 0) list.style.maxHeight = Math.ceil(fit + border) + 'px';
+}
+function closeTxMonthMenu(){
+  document.getElementById('txAssignMonthMenu').classList.remove('open');
+  document.getElementById('txAssignMonthBtn').setAttribute('aria-expanded', 'false');
+}
+document.getElementById('txAssignMonthBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const menu = document.getElementById('txAssignMonthMenu');
+  if(menu.classList.contains('open')){ closeTxMonthMenu(); return; }
+  const pick = document.getElementById('txAssignMonthPick');
+  const keys = [...pick.options].map(o => o.value);
+  let html = '', year = '';
+  keys.forEach(k => {
+    const y = k.slice(0, 4);
+    if(y !== year){ html += `<div class="tx-month-yr">${y}</div>`; year = y; }
+    const sel = k === pick.value;
+    html += `<button type="button" class="tx-month-opt${sel ? ' sel' : ''}" role="option" aria-selected="${sel}" data-month-key="${escapeAttr(k)}"><span>${escapeAttr(keyToDate(k).toLocaleDateString('en-AU', {month:'long'}))}</span>${k === settings.currentMonth ? '<span class="tx-month-now">on screen</span>' : ''}</button>`;
+  });
+  menu.innerHTML = html;
+  const btn = e.currentTarget, box = btn.closest('.tx-assign-box');
+  const b = btn.getBoundingClientRect(), bx = box.getBoundingClientRect();
+  menu.style.left = Math.max(8, Math.min(b.left - bx.left, bx.width - 198)) + 'px';
+  menu.style.top = (b.bottom - bx.top + 6) + 'px';
+  menu.classList.add('open');
+  btn.setAttribute('aria-expanded', 'true');
+  const selEl = menu.querySelector('.tx-month-opt.sel');
+  if(selEl) menu.scrollTop = selEl.offsetTop - menu.clientHeight / 2 + selEl.offsetHeight / 2;
+});
+document.getElementById('txAssignMonthMenu').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const opt = e.target.closest('[data-month-key]');
+  if(!opt) return;
+  const pick = document.getElementById('txAssignMonthPick');
+  pick.value = opt.dataset.monthKey;
+  document.getElementById('txAssignMonthBtnLbl').textContent = monthLabel(pick.value);
+  closeTxMonthMenu();
+  pick.dispatchEvent(new Event('change'));
+});
+document.getElementById('txAssignOverlay').addEventListener('click', (e) => {
+  if(!e.target.closest('#txAssignMonthMenu, #txAssignMonthBtn')) closeTxMonthMenu();
+});
 function closeTxAssignModal(){
+  closeTxMonthMenu();
   document.getElementById('txAssignOverlay').classList.remove('show');
   txAssignCurrent = null;
 }
@@ -11012,14 +11101,16 @@ function renderAlwaysControl(){
   const exact = !!txAssignCurrent.alwaysExact;
   const amtLbl = money(Math.abs(txAssignCurrent.amt));
   const rule = txRules[activeAlwaysKey()];
-  const target = rule ? rule.itemName : (currentAssignedTarget() || {}).itemName;
+  // While on, only a WRITTEN rule names a destination: one switched to exact but not yet saved
+  // would otherwise read "Always going to <current line>" for a rule that does not exist.
+  const target = rule ? rule.itemName : (on ? null : (currentAssignedTarget() || {}).itemName);
   const desc = (txAssignCurrent.desc || '').trim() + (exact ? ` for ${amtLbl}` : '');
   const exactBtn = document.getElementById('txAssignAlwaysExact');
   exactBtn.textContent = `Only when it’s exactly ${amtLbl}`;
   exactBtn.classList.toggle('on', exact);
   exactBtn.setAttribute('aria-pressed', exact ? 'true' : 'false');
-  // The chip stays on screen whatever the state - it is how you get to an exact rule that does not
-  // exist yet. A minimum means nothing beside an exact amount, and nothing before a rule is on.
+  // Both refinements belong to a rule being on, so neither shows until the toggle is. A minimum
+  // means nothing beside an exact amount.
   const showAbove = on && !exact;
   document.getElementById('txAssignAlwaysAboveLbl').style.display = showAbove ? '' : 'none';
   document.getElementById('txAssignAlwaysAmt').style.display = showAbove ? '' : 'none';
@@ -11029,7 +11120,7 @@ function renderAlwaysControl(){
   document.getElementById('txAssignAlwaysLbl').textContent = on
     ? (target ? `Always going to “${target}” — tap to stop` : 'Always — applies to the line you pick below')
     : (target ? `Always send “${desc}” to “${target}”` : `Always send “${desc}” here`);
-  min.style.display = '';
+  min.style.display = on ? '' : 'none';
 }
 // The one place a positive rule is written other than press-and-hold. Nothing is ever concluded
 // from a merchant being assigned the same way more than once (CLAUDE.md item 98 - repetition is
@@ -11089,14 +11180,15 @@ document.getElementById('txAssignAlwaysRow').addEventListener('click', () => {
 });
 // The chip chooses WHICH rule the control is about - the merchant's general one or the one for
 // this exact amount - and never moves or rewrites either. Both can exist at once, and moving one
-// onto the other's key silently replaced the general rule in testing. Only an armed choice with
-// nothing written yet carries across, since there is no rule to lose.
+// onto the other's key silently replaced the general rule in testing. It is only on screen while
+// the toggle is on, and the toggle stays on across a switch - otherwise choosing an exact rule
+// that does not exist yet would hide the very chip that was just pressed. An unwritten choice is
+// armed, and is saved by the line picked below.
 document.getElementById('txAssignAlwaysExact').addEventListener('click', () => {
   if(!txAssignCurrent || !txAssignCurrent.merchantKey) return;
-  const armedUnwritten = txAssignCurrent.alwaysOn && !txRules[activeAlwaysKey()];
   txAssignCurrent.alwaysExact = !txAssignCurrent.alwaysExact;
   const rule = txRules[activeAlwaysKey()];
-  txAssignCurrent.alwaysOn = armedUnwritten || !!rule;
+  txAssignCurrent.alwaysOn = true;
   if(!txAssignCurrent.alwaysExact) document.getElementById('txAssignAlwaysAmt').value = (rule && rule.threshold != null) ? rule.threshold : '';
   renderAlwaysControl();
 });
