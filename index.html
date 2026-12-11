@@ -6755,12 +6755,6 @@ let yearWindowStart = pickerYear - 5;
 let monthLabelAnimating = false;
 function renderMonthDropdown(){
   if(!monthLabelAnimating) renderMonthLabelSlots();
-  const now = new Date();
-  const [y,m] = settings.currentMonth.split('-').map(Number);
-  const isRealCurrentMonth = (y === now.getFullYear() && m === now.getMonth()+1);
-  const dropdown = document.getElementById('monthDropdown');
-  if(isRealCurrentMonth) dropdown.setAttribute('data-tip', 'Displaying current month');
-  else dropdown.removeAttribute('data-tip');
   renderMonthPicker();
 }
 function monthLabelSlotWidth(){ return document.getElementById('monthDropdownBtn').clientWidth || 150; }
