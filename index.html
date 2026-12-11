@@ -300,7 +300,9 @@ input.name-input:hover, input.name-input:focus{outline:none;}
 /* "/ $6,000" under a partly paid line's amount - read with the figure above it as 2,900 / 6,000.
    The wrap grows to hold both and gives the room back with negative margins, so the pair sits
    centred in the row and the row stays the same height as every other. */
-.amt-wrap.has-of{padding-bottom:15px; margin-top:-7px; margin-bottom:-8px;}
+/* Measured, not guessed: 8.5px above the amount's digits and 8.5px below the blue figure, with ~4px
+   between them. The blue sits inside the input's own bottom padding, so the row height is unchanged. */
+.amt-wrap.has-of{padding-bottom:8px; margin-top:-8px; margin-bottom:0;}
 .amt-of{position:absolute; right:7px; bottom:0; font-size:.76rem; font-weight:700; color:var(--gold); font-variant-numeric:tabular-nums; white-space:nowrap; cursor:default; line-height:1;}
 .amt-of[data-tip]::before{left:auto; right:0;}
 .biggest-movers-list{display:flex; flex-direction:column;}
