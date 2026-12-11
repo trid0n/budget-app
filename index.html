@@ -7968,6 +7968,32 @@ document.getElementById('view-ledger').addEventListener('focusout', async (e) =>
         updateSummary(); scheduleSave();
         toast(`Can’t be less than ${money(linkedTotal)} — that’s what its linked transactions add up to.`);
       }
+      // Reported as "corrected 94.99 to 95, its $95 transaction is linked, and it didn't cross
+      // off": a figure typed onto a line that already has money on it is the user saying what
+      // the line SHOULD come to, so it becomes the expected figure and the cross-off is
+      // re-judged against it - in both directions, keyed on the transition so a hand tick on a
+      // line still short is left alone.
+      if(item){
+        const met = t.dataset.cat === 'income' ? incomeReceived : budgetUsedUp;
+        const wasMet = met(item, linkedTotal);
+        item.planned = Number(item.amount) || 0;
+        const nowMet = met(item, linkedTotal);
+        if((nowMet !== wasMet || nowMet) && nowMet !== !!item.charged){
+          toggleItemCharged(t.dataset.cat, item.id, t.closest('.lrow'));
+        } else {
+          // Patched in place rather than re-rendered: focus has usually just moved to the next
+          // field in the same section, and a re-render would take it away.
+          const wrap = t.closest('.amt-wrap');
+          if(wrap){
+            wrap.querySelector('.amt-of')?.remove();
+            const html = partialOfHtml(t.dataset.cat, item);
+            if(html) wrap.insertAdjacentHTML('beforeend', html);
+            wrap.classList.toggle('has-of', !!html);
+          }
+          updateSummary();
+        }
+        scheduleSave();
+      }
     }
     return;
   }

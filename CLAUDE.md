@@ -2622,3 +2622,22 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     $0); a second 3,100 pay crosses Pay with 6,000 received; Nov (closed) with the same short pay
     → Pay and Coffee crossed, Eating out and Mums work (nothing linked) untouched, no fractions,
     and identical totals computed before and after the write.
+
+108. **Typing a line's amount re-judges its cross-off.** Reported as "I corrected a line from 94.99
+    to 95 with a linked $95 transaction and it didn't cross out". Cross-off was only ever decided
+    when a transaction was attributed (and on month load), never on a hand edit — and with
+    transactions linked, a typed amount deliberately did NOT move `planned` (item 104: "a
+    correction to what it cost"). So the expected figure stayed at whatever it was and nothing
+    re-checked. With the partial display (106/107) a typed amount now reads as "what this line
+    should come to", so the ledger's amount `focusout` (after the floor) sets `planned` to it and
+    re-runs `budgetUsedUp`/`incomeReceived` against the linked total, toggling through
+    `toggleItemCharged` (undo + strike animation + resort) on the transition only: typing it down
+    to what landed crosses it; typing it above uncrosses a line that was crossed by the rule; a
+    line hand-ticked while still short stays ticked. Otherwise the `/ $X` caption is patched in
+    place rather than re-rendering, since focus has usually just moved to the next field.
+    Source-synced lines are untouched (the handler already returns early for them).
+    **Harness trap**: `inp.blur()` fires no `focusout` when the Browser pane is hidden/unfocused —
+    the first run tested nothing. Dispatch `new FocusEvent('focusout',{bubbles:true})` instead.
+    Verified: Coffee 94.99 with $95 linked, planned 100 → typed 95 → crossed, planned 95; typed
+    120 → uncrossed, "/ $120"; back to 95 → crossed; hand-ticked Eating out ($50 of 200) typed 60
+    → still ticked; Pay $2,900 of $6,000 typed 2900 → crossed, nothing still to come.
