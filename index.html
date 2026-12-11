@@ -249,8 +249,9 @@ header.mast.mast-empty{padding-bottom:0; margin-bottom:0; max-height:0; overflow
 .pc-sub{font-size:.72rem; color:var(--ink-faint);}
 .pc-faint{font-size:.68rem; opacity:.7; margin-top:2px;}
 #upMeta{margin-top:14px; margin-bottom:14px;}
-.uncross-all-btn{background:none; border:none; padding:0; margin:0; font-family:'Inter',sans-serif; font-size:.72rem; font-weight:700; color:var(--gold); cursor:pointer; text-decoration:underline; text-underline-offset:2px;}
-.uncross-all-btn:hover{color:var(--debit);}
+#miniUncrossWrap{display:flex; justify-content:center;}
+.uncross-all-btn{display:inline-flex; align-items:center; gap:5px; margin:0; padding:5px 12px; font-family:'Inter',sans-serif; font-size:.74rem; font-weight:700; color:var(--gold); background:var(--gold-bg); border:1px solid transparent; border-radius:999px; cursor:pointer; transition:color .15s, background-color .15s, border-color .15s;}
+.uncross-all-btn:hover{color:var(--debit); background:var(--debit-bg); border-color:var(--debit);}
 .summary-mini{background:var(--surface); border:1px solid var(--rule); border-radius:12px; display:flex; flex-direction:column; justify-content:center; gap:14px; padding:18px 22px; font-size:.8rem; color:var(--ink-soft); flex:0 0 350px; width:350px; height:150px; min-width:0; overflow:hidden;}
 .mini-stat-row{display:flex; align-items:center; gap:0;}
 .mini-stat{display:flex; flex-direction:column; gap:5px; padding:0 20px; position:relative; flex:1; min-width:0;}
@@ -1704,14 +1705,12 @@ select.mini-select{font-family:'Inter',sans-serif; font-size:.78rem; border:1px 
      rather than wrapping the buttons around itself. */
   .up-search-inline{order:10;}
   .up-search-inline.open{width:100%;}
-  /* The live/manual balance is only meaningful for whichever period is actually "now" -
-     browsing a past/future month already excludes it from the math (see updateSummary's
-     applyBalanceToTotal), so showing the box there too just invited "why is this number
-     here" confusion. Desktop has room to keep it visible with its explanatory sub-text
-     instead. */
-  .balance-bar{display:none;}
-  .balance-bar.current-period{display:block;}
 }
+/* The live/manual balance only belongs to a period it counts towards (balanceCountsFor: the
+   current one, or a finished one not yet closed). Anywhere else the math already leaves it out,
+   so showing it - even captioned "not counted" - only invited "why is this number here". This
+   used to be phone-only; desktop kept it with its caption, which still read as relevant. */
+.balance-bar:not(.current-period){display:none;}
 @media (max-width:420px){
   .up-savers-grid .up-account-chip{flex-basis:100%;}
   .insight-grid{grid-template-columns:1fr;}

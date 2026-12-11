@@ -2744,3 +2744,9 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
 114. **"mark sent" disappears once a month has a recorded close** (`!latestCloseFor(key)` on
     `#goalSentBtn`). The money has moved and the record says where; ticking it afterwards would
     only change what the card reports. Deleting the close brings the button back.
+
+115. **The balance bar hides wherever the balance does not count**, on desktop too
+    (`.balance-bar:not(.current-period){display:none}`, no longer inside the phone media query).
+    Desktop used to keep it with a "Not counted — this month is closed" caption, which still read
+    as relevant. It still shows on a finished month that is not yet closed, since the balance
+    counts there (item 79). Also: "Uncross all" is a centred `--gold-bg` chip, not an underlined link.
