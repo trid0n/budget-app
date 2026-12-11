@@ -1136,8 +1136,8 @@ body.saver-dragging-active{user-select:none; -webkit-user-select:none;}
 .tx-month-btn[aria-expanded="true"] svg{transform:rotate(180deg);}
 .tx-month-menu{position:absolute; z-index:5; width:190px; max-height:264px; overflow-y:auto; background:var(--surface); border:1px solid var(--rule); border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.28); padding:6px; opacity:0; pointer-events:none; transform:translateY(-4px); transition:opacity .15s ease, transform .15s ease; scrollbar-width:thin; scrollbar-color:var(--rule) transparent;}
 .tx-month-menu.open{opacity:1; pointer-events:auto; transform:translateY(0);}
-.tx-month-yr{padding:8px 10px 4px; font-size:.66rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-faint);}
-.tx-month-opt{display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left; font-family:'Inter',sans-serif; font-size:.84rem; font-weight:600; color:var(--ink); background:none; border:none; border-radius:8px; padding:7px 10px; cursor:pointer;}
+.tx-month-yr{text-align:center; padding:8px 10px 4px; font-size:.66rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-faint);}
+.tx-month-opt{display:flex; align-items:center; justify-content:center; gap:8px; width:100%; text-align:center; font-family:'Inter',sans-serif; font-size:.84rem; font-weight:600; color:var(--ink); background:none; border:none; border-radius:8px; padding:7px 10px; cursor:pointer;}
 .tx-month-opt:hover{background:var(--paper-dim);}
 .tx-month-opt.sel{background:var(--gold-bg); color:var(--gold);}
 .tx-month-opt .tx-month-now{font-size:.68rem; font-weight:700; color:var(--ink-faint);}
@@ -10790,7 +10790,7 @@ document.getElementById('txAssignMonthBtn').addEventListener('click', (e) => {
   menu.innerHTML = html;
   const btn = e.currentTarget, box = btn.closest('.tx-assign-box');
   const b = btn.getBoundingClientRect(), bx = box.getBoundingClientRect();
-  menu.style.left = Math.max(8, Math.min(b.left - bx.left, bx.width - 198)) + 'px';
+  menu.style.left = Math.max(8, Math.min(b.left - bx.left + b.width / 2 - 95, bx.width - 198)) + 'px';
   menu.style.top = (b.bottom - bx.top + 6) + 'px';
   menu.classList.add('open');
   btn.setAttribute('aria-expanded', 'true');
