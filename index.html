@@ -4089,6 +4089,32 @@ function updateSummary(){
   else if(Math.abs(inHand) < 0.5){ card.classList.add('zero'); lbl.textContent = applyBalanceToTotal ? 'Projected to break even (after your goal)' : 'Spent exactly what you\u2019ve earned, after your goal'; }
   else if(inHand < 0){ card.classList.add('over'); lbl.textContent = applyBalanceToTotal ? 'Projected to go over, after your goal' : 'Over budget once your goal is set aside'; }
   else { lbl.textContent = goal > 0 ? 'Left over after your goal' : 'Left over right now'; }
+  // A finished month the balance no longer counts towards answers one question at a glance: was
+  // the goal met. So the big figure becomes the goal itself (the month's own, i.e. what it was at
+  // the time) rather than a left-over that is usually $0.00 once everything has gone out.
+  // Placed last so it overrides every branch above without each having to know about it.
+  if(goal > 0 && isClosedPeriod(settings.currentMonth) && !applyBalanceToTotal){
+    card.classList.remove('over','zero');
+    // A recorded close is the authority: a month whose goal went out AT the close (never ticked
+    // "sent") reads -goal from its own figures once everything is crossed off. The goal is the
+    // first claim on the figure a close moved (sweepDestinations), so what it got is the recorded
+    // amount capped at the goal. Not the record's `destinations`: that is not a stored column,
+    // so it is gone after a reload.
+    const rec = latestCloseFor(settings.currentMonth);
+    const recGoal = rec && rec.breakdown && Number(rec.breakdown.goal) > 0 ? rec : null;
+    const short = recGoal
+      ? (recGoal.breakdown.goalAlreadyTransferred ? 0 : Math.max(0, Math.round((goal - Math.min(goal, Math.max(0, Number(recGoal.amount) || 0))) * 100) / 100))
+      : goalSent ? 0 : Math.min(goal, Math.max(0, Math.round(-inHand * 100) / 100));
+    if(short > 0.5){
+      card.classList.add('over');
+      document.getElementById('rtaAmt').textContent = money(goal - short);
+      lbl.textContent = 'Goal missed';
+      statusEl.textContent = `${money(short)} short of ${money(goal)}`;
+    } else {
+      document.getElementById('rtaAmt').textContent = money(goal);
+      lbl.textContent = 'Goal met';
+    }
+  }
   card.classList.toggle('with-goal-status', !!statusEl.textContent);
   const goalEl = document.getElementById('goalInput');
   const goalDisplayEl = document.getElementById('goalDisplay');

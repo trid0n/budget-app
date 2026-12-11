@@ -2719,3 +2719,16 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     so `featureFlags.mtg` is always true on load and removal is purely `platform_hidden`.
     Also: the assign dialog's "Always" toggle and its three options join into one card while on
     (shared gold border and tint), and sit closer to the search box.
+
+112. **A finished month's card says whether the goal was met.** On a closed period the balance no
+    longer counts towards (`isClosedPeriod && !applyBalanceToTotal`, so an unclosed month still
+    being settled is untouched), with a goal set, the green card's big figure becomes the month's
+    OWN goal — i.e. what it was at the time — labelled "Goal met"; or red "Goal missed" with what
+    it reached and "$X short of $Y". Placed last in `updateSummary` so it overrides every branch.
+    **A recorded close is the authority**: a goal sent AT the close (never ticked "sent") reads
+    `-goal` from the month's own figures once everything is crossed off. The goal is the close's
+    first claim (`sweepDestinations`), so what it got is `min(goal, rec.amount)`, or all of it
+    when `breakdown.goalAlreadyTransferred`. **Not the record's `destinations`** — that field is
+    built in `commitMonthClose` but is NOT one of the columns `db.saveMonthClose` stores, so it
+    is gone after a reload (same shape as item 97's stale fields). Without a record, the "sent"
+    tick and the month's own figures decide.
