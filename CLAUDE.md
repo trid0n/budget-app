@@ -2789,3 +2789,15 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     charge settles a $95 line and a $95 charge settles a $94.99 one. **Only .99** — $94.50 against
     $95 is still a shortfall and still shows `/ $95`. Totals are untouched; this only decides
     whether a line is paid.
+
+119. **"Only $X" never saved on an already-assigned transaction.** Reported as "it's not
+    remembering my exact amount — it just sets it to any amount". Pressing Always saves the
+    GENERAL rule there and then (item 100), but pressing Only after it only armed the exact rule
+    for "the line you pick below" — and on a transaction already attributed there is no line left
+    to pick, so closing the dialog dropped it and the general rule was all that remained. Switching
+    kind now saves the chosen kind against `currentAssignedTarget()` immediately, and removes the
+    other kind **only if this dialog created it** (`txAssignCurrent.rulesAtOpen`) — the general
+    rule the toggle press wrote as a side effect goes, a rule that existed before is left alone
+    (item 109: both may coexist). With nothing attributed yet it still arms, as before.
+    Verified: toggle → Only leaves just `=steam__out|89.95`, reopening shows Only selected; a
+    pre-existing general rule to another line survives choosing Only.

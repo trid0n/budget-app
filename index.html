@@ -10972,6 +10972,7 @@ function openTxAssignModal(txId, amt, desc, date, transferAccountId){
   const rule = exactRule || (merchantKey ? txRules[merchantKey] : null);
   txAssignCurrent.alwaysOn = !!rule;
   txAssignCurrent.alwaysExact = !!exactRule;
+  txAssignCurrent.rulesAtOpen = {general: !!(merchantKey && txRules[merchantKey]), exact: !!exactRule};
   txAssignCurrent.alwaysAbove = !exactRule && !!rule && rule.threshold != null;
   document.getElementById('txAssignAlwaysAmt').value = (!exactRule && rule && rule.threshold != null) ? rule.threshold : '';
   renderAlwaysControl();
@@ -11433,13 +11434,30 @@ document.getElementById('txAssignAlwaysMin').addEventListener('click', (e) => {
   const wasExact = !!txAssignCurrent.alwaysExact;
   txAssignCurrent.alwaysOn = true;
   txAssignCurrent.alwaysExact = mode === 'exact';
-  if(mode === 'exact'){ renderAlwaysControl(); return; }
-  if(wasExact){
-    const rule = txRules[txAssignCurrent.merchantKey];
-    amt.value = (rule && rule.threshold != null) ? rule.threshold : '';
-    txAssignCurrent.alwaysAbove = mode === 'above';
+  if(mode === 'exact' || wasExact){
+    const key = txAssignCurrent.merchantKey, exactKey = exactRuleKey(key, txAssignCurrent.amt);
+    if(mode !== 'exact'){
+      const rule = txRules[key];
+      amt.value = (rule && rule.threshold != null) ? rule.threshold : '';
+      txAssignCurrent.alwaysAbove = mode === 'above';
+    }
+    // Switching kind on a transaction that is already attributed has to SAVE the chosen kind -
+    // there is no line left to pick, so an armed choice would just be dropped on close. Pressing
+    // the toggle a moment earlier saved the other kind as a side effect; that one is undone, but
+    // only if this dialog created it - a rule that was there when it opened is left alone.
+    const target = currentAssignedTarget();
+    if(target){
+      const at = txAssignCurrent.rulesAtOpen || {};
+      if(mode === 'exact' && !at.general) delete txRules[key];
+      if(mode !== 'exact' && !at.exact) delete txRules[exactKey];
+      const rule = txRules[mode === 'exact' ? exactKey : key];
+      if(!rule || rule.itemName !== target.itemName || rule.categoryName !== target.categoryName){
+        toast(writeAlwaysRule(key, target.categoryName, target.itemName), {wide:true});
+        renderUpTxList();
+      } else saveTxRules();
+    }
     renderAlwaysControl();
-    if(mode === 'above') amt.focus();
+    if(mode === 'above') amt.focus({preventScroll:true});
     return;
   }
   if(mode === 'above'){
