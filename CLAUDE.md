@@ -2840,3 +2840,28 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     "would now give" figure: an altered amount is no longer the result of the sum that replays.
     The alter view is laid out as a form (`#monthCloseBody.mc-editing`): labels left, equal-width
     boxes right with the sign and $ inside them, one shared right edge across both sections.
+
+124. **A closed month's lines say what changed since the close.** Asked for because moving receipts
+    between months later would otherwise lose the reason a transfer was the size it was. The close
+    is the frozen side, the month is the live side, and the difference is drawn ON the line.
+    - `monthCloseSnapshot` now stores item ids and each line's receipts (`txs`), inside the
+      `snapshot` jsonb, so no migration. `matchCloseLines(rec, m)` pairs frozen and live lines by
+      id, then category + name, then name alone (closes before this have names only).
+    - Budget tab: a moved line gets a gold edge and a `+$32.20` / `−$84.20` under its amount
+      (`.amt-was`, sharing `.amt-of`'s slot; green = good for the month, not "up"). Tapping it opens
+      the record at that line. A deleted line leaves a ghost row (`closeRemovedLines`), so category
+      rows must be drawn with `catRowsHtml(cat)`. A changed category does not auto-fold.
+    - Record: the figure as a sum (`closeSumHtml`; "Carried in and other months" is the remainder
+      the month's own lines don't explain), then `closePortraitHtml`: the lines at close, changed
+      ones open with the receipts that left, where they went, and those that arrived.
+    - Alter only edits the total and where it went. Balance and kept-back figures are locked: they
+      are the explanation of the transfer.
+    - **Older closes get receipts only when "Add transactions" is pressed** (`addCloseReceipts`),
+      and only on lines still matching their saved spend. Never automatic: it writes to a record.
+    - `settledToReceipts`: once a period is closed, a source-synced line's amount follows receipts
+      moved on or off it straight away. It used to wait for the month to be reopened, so moving a
+      Groceries receipt showed no change.
+    `closeTotalsDiffer`, `closeFigureNow` and `closeRecordEdited` are gone; the bar counts changed
+    lines instead of quoting a "would now be" figure.
+    **Harness trap**: the old stub's `saveMonth` was a no-op, so a reopened month came back with its
+    original amounts and looked like an app bug.

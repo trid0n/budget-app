@@ -305,6 +305,15 @@ input.name-input:hover, input.name-input:focus{outline:none;}
 .amt-wrap.has-of{padding-bottom:8px; margin-top:-8px; margin-bottom:0;}
 .amt-of{position:absolute; right:7px; bottom:0; font-size:.76rem; font-weight:700; color:var(--gold); font-variant-numeric:tabular-nums; white-space:nowrap; cursor:default; line-height:1;}
 .amt-of[data-tip]::before{left:auto; right:0;}
+/* A line that has moved since its month was closed. Full strength even though it is crossed off:
+   it is the one row in a finished month with something to say. */
+button.amt-was{background:none; border:none; padding:0; font-family:'Inter',sans-serif; cursor:pointer;}
+button.amt-was:hover{text-decoration:underline;}
+.lrow.close-changed, .lrow.close-changed.charged{opacity:1; border-left-color:var(--gold);}
+.lrow-removed{display:flex; align-items:center; gap:8px; padding:9px 16px 9px 30px; font-size:.8rem; color:var(--ink-faint); border-bottom:1px solid var(--rule); border-left:3px solid var(--gold);}
+.lrow-removed span{text-decoration:line-through;}
+.lrow-removed em{font-size:.7rem; flex:1;}
+.lrow-removed b{color:var(--credit); font-size:.76rem; font-variant-numeric:tabular-nums;}
 .biggest-movers-list{display:flex; flex-direction:column;}
 .mover-row{display:flex; align-items:center; gap:12px; padding:12px 4px; border-bottom:1px solid var(--rule);}
 .mover-row:last-child{border-bottom:none;}
@@ -585,12 +594,44 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 .mc-editing .mc-figure-amt .mc-edit-box{width:190px; margin:0 auto; background:var(--surface); font-size:1.2rem;}
 .mc-editing .mc-figure-amt .mc-edit{font-size:1.5rem; font-weight:800; color:inherit;}
 .mc-editing .mc-figure-amt .mc-edit-box{color:inherit;}
-.mc-editing .mc-terms{margin-top:14px; gap:0;}
-.mc-editing .mc-term, .mc-editing .mc-dest-top{display:grid; grid-template-columns:1fr 118px; gap:10px; align-items:center; text-align:left;}
-.mc-editing .mc-term{grid-template-columns:16px 1fr 118px; border:none; border-top:1px solid var(--rule); border-radius:0; background:none; padding:7px 12px; font-size:.8rem; line-height:1.3;}
+.mc-editing .mc-figure{padding-bottom:14px;}
+.mc-editing .mc-dest-top{display:grid; grid-template-columns:1fr 118px; gap:10px; align-items:center; text-align:left;}
 .mc-editing .mc-dest{padding:7px 12px;}
 .mc-editing .mc-dest-top.no-pick .mc-dest-name{grid-column:auto; text-align:left;}
 .mc-editing .mc-dest-amt{padding-right:9px;}
+/* ---- a closed month's record: the sum, then the frozen lines ---- */
+.mc-sum{margin-top:12px; text-align:left; font-size:.78rem;}
+.mc-sum-row{display:flex; justify-content:space-between; gap:12px; padding:4px 2px; color:var(--ink-soft); font-variant-numeric:tabular-nums;}
+.mc-sum-row span:last-child{flex:none; font-weight:600;}
+.mc-sum-row.total{color:var(--ink); font-weight:700; border-top:1px solid var(--rule); margin-top:3px; padding-top:7px;}
+.mc-sum-row.total span:last-child{font-weight:800;}
+.cl-summary{margin:-4px 0 10px;}
+.cl-cat{border-bottom:1px solid var(--rule);}
+.cl-cat:last-child{border-bottom:none;}
+.cl-cat summary{list-style:none; cursor:pointer;}
+.cl-cat summary::-webkit-details-marker{display:none;}
+.cl-cat > summary, .cl-line > summary, .cl-flat{display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding:8px 12px; font-size:.8rem;}
+.cl-cat > summary{font-weight:700; padding:10px 12px;}
+.cl-cat > summary:hover, .cl-line > summary:hover{background:var(--paper-dim);}
+.cl-cat > summary .cl-name::before{content:'▸'; display:inline-block; width:14px; color:var(--ink-faint); transition:transform .15s; transform-origin:4px 50%;}
+.cl-cat[open] > summary .cl-name::before{transform:rotate(90deg);}
+.cl-name{min-width:0; overflow-wrap:anywhere;}
+.cl-fig{flex:none; text-align:right; font-variant-numeric:tabular-nums;}
+.cl-fig small{display:block; font-size:.7rem; font-weight:700; margin-top:1px;}
+.cl-fig small.good, .amt-was.good{color:var(--credit);}
+.cl-fig small.bad, .amt-was.bad{color:var(--debit);}
+.cl-line{border-left:3px solid transparent; color:var(--ink-soft);}
+.cl-line > summary, .cl-flat{padding-left:23px;}
+.cl-line.changed{border-left-color:var(--gold); color:var(--ink);}
+.cl-line.changed .cl-name{font-weight:700;}
+.cl-tx{display:flex; justify-content:space-between; gap:10px; padding:4px 12px 4px 34px; font-size:.74rem; color:var(--ink-faint); font-variant-numeric:tabular-nums;}
+.cl-tx-desc{min-width:0; overflow-wrap:anywhere;}
+.cl-tx > span:last-child{flex:none;}
+.cl-tx small{display:block; font-size:.68rem;}
+.cl-tx.out, .cl-tx.in{color:var(--ink); font-weight:600;}
+.cl-tx.out small, .cl-tx.in small{color:var(--gold);}
+.cl-line > .cl-tx:last-child{padding-bottom:9px;}
+.cl-none{padding:0 12px 9px 34px; font-size:.72rem; color:var(--ink-faint);}
 .mc-dest-amt.done{color:var(--ink-faint); text-decoration:line-through;}
 .mc-dest-pick{width:100%; min-width:0; padding:3px 4px; font-size:.72rem; border:1px solid var(--rule); border-radius:7px; background:var(--paper-dim); color:var(--ink);}
 .tx-only-banner{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:var(--gold-bg); border:1px solid var(--gold); border-radius:10px; padding:8px 12px; margin-bottom:10px; font-size:.8rem; color:var(--gold); font-weight:700;}
@@ -4519,36 +4560,118 @@ function sweepSuggestions(){
 }
 function closesFor(key){ return monthCloses.filter(c => c.monthKey === key); }
 function latestCloseFor(key){ const all = closesFor(key); return all.length ? all[all.length-1] : null; }
-// A close records the month's own totals, not just the figure, because the figure also moves
-// when the balance moves - and the balance moving is normal. Comparing the totals isolates the
-// thing actually worth flagging: the budget being edited after the fact.
-function closeTotalsDiffer(rec){
-  if(!rec || !monthData) return false;
-  const t = monthTotals(monthData);
-  const r = rec.totals || {};
-  const off = (a, b) => Math.abs((Number(a)||0) - (Number(b)||0)) > 0.005;
-  // Paid totals are left out on a finished month: crossing state cannot move its figure (item 73),
-  // and a short line settling to what arrived changes `charged` without anyone editing anything.
-  const paidMatters = !isClosedPeriod(rec.monthKey);
-  return off(r.income, t.income) || off(r.cost, t.cost) || (paidMatters && off(r.charged, t.charged)) || off(r.goal, Number(monthData.goal)||0);
+// The frozen side of a close, compared line by line with the month as it stands. A close keeps
+// every line and the transactions on it, so a receipt moved afterwards changes the month without
+// taking away the explanation of the transfer that was made.
+// Matched by id, then category + name, then name alone: closes from before ids were stored have
+// only the names, and a line can be renamed or moved to another category.
+function matchCloseLines(rec, m){
+  const snap = rec && rec.snapshot;
+  if(!snap || !Array.isArray(snap.categories) || !m) return null;
+  const norm = s => (s||'').trim().toLowerCase();
+  const was = [], now = [];
+  (snap.income||[]).forEach(i => was.push({...i, cat:'Income', isIncome:true}));
+  snap.categories.forEach(c => (c.items||[]).forEach(i => was.push({...i, cat:c.name, isIncome:false})));
+  (m.income||[]).forEach(i => now.push({item:i, catId:'income', cat:'Income', isIncome:true}));
+  (m.categories||[]).forEach(c => (c.items||[]).forEach(i => now.push({item:i, catId:c.id, cat:c.name, isIncome:false})));
+  was.forEach(w => { w.nc = norm(w.cat); w.nn = norm(w.name); });
+  now.forEach(n => { n.nc = norm(n.cat); n.nn = norm(n.item.name); });
+  const tests = [
+    (w, n) => !!w.id && w.id === n.item.id,
+    (w, n) => w.nc === n.nc && w.nn === n.nn,
+    (w, n) => !!w.nn && w.nn === n.nn
+  ];
+  tests.forEach(test => was.forEach(w => {
+    if(w.match) return;
+    const hit = now.find(n => !n.was && n.isIncome === w.isIncome && test(w, n));
+    if(hit){ w.match = hit; hit.was = w; }
+  }));
+  return {was, now};
 }
-// What the swept figure would have come to with the balance it was taken on, but this month's
-// numbers as they now stand - so the effect of the later edit is shown on its own, rather than
-// mixed in with every dollar that has moved through the account since.
-function closeFigureNow(rec){
-  const t = monthTotals(monthData);
-  const b = rec.breakdown || {};
-  const bal = Number(b.balance) || 0;
-  // The recorded laterCredits, not a fresh one, for the same reason as the balance: this isolates
-  // what the EDIT did, so every other term has to be held at what it was.
-  const later = Number(b.laterCredits) || 0;
-  const reserve = Number(b.reserve) || 0;
-  const runway = Number(b.runway) || 0;
-  // Recomputed from the CURRENT totals, exactly like heldBackRemaining beside it: those two are
-  // the terms an edit moves, which is the whole point of this figure, while the balance and the
-  // kept-back amounts are held at what they were. Both are 0 on a finished month, so a record
-  // taken at a normal close replays byte-for-byte.
-  return Math.round((bal + incomingThisPeriod(rec.monthKey, unreceivedIncomeNow(monthData)) - heldBackRemaining(rec.monthKey, t.remaining) - later - reserve - runway) * 100) / 100;
+const closeRound = n => Math.round((Number(n)||0) * 100) / 100;
+// null = unchanged (or nothing to compare with); otherwise what it was and how far it has moved.
+function closeChangeFor(catId, item){
+  const rec = latestCloseFor(settings.currentMonth);
+  const lines = rec && matchCloseLines(rec, monthData);
+  const hit = lines && lines.now.find(n => n.item.id === item.id && n.catId === catId);
+  if(!hit) return null;
+  const delta = closeRound((Number(item.amount)||0) - (hit.was ? Number(hit.was.amount)||0 : 0));
+  return Math.abs(delta) < 0.005 ? null : {delta, was: hit.was ? Number(hit.was.amount)||0 : null, isIncome: hit.isIncome};
+}
+function closeDeltaText(d){ return (d > 0 ? '+' : '−') + money(Math.abs(d)); }
+// Good or bad for the month, not up or down: less spent and more earned are both green.
+function closeDeltaClass(d, isIncome){ return (d > 0) === !!isIncome ? 'good' : 'bad'; }
+function closeMarkHtml(catId, item){
+  const c = closeChangeFor(catId, item);
+  if(!c) return '';
+  return `<button type="button" class="amt-of amt-was ${closeDeltaClass(c.delta, c.isIncome)}" data-close-line="${escapeAttr(item.id)}" data-tip="${c.was === null ? 'Added since you closed this month' : `Was ${money(c.was)} when you closed this month`} — click to see why">${closeDeltaText(c.delta)}</button>`;
+}
+function closeRemovedLines(cat){
+  const rec = latestCloseFor(settings.currentMonth);
+  const lines = rec && matchCloseLines(rec, monthData);
+  return lines ? lines.was.filter(w => !w.match && !w.isIncome && Math.abs(Number(w.amount)||0) >= 0.005 && (w.cat||'').trim().toLowerCase() === (cat.name||'').trim().toLowerCase()) : [];
+}
+function catRowsHtml(cat){
+  return itemsForDisplay(cat.items).map(i => leafRowHtml(cat.id, i)).join('')
+    + closeRemovedLines(cat).map(w => `<div class="lrow-removed"><span>${escapeAttr(w.name || 'Unnamed')}</span><em>removed since closing</em><b>−${money(w.amount)}</b></div>`).join('');
+}
+function closeChangeCount(){
+  const rec = latestCloseFor(settings.currentMonth);
+  const lines = rec && matchCloseLines(rec, monthData);
+  if(!lines) return 0;
+  return lines.now.filter(n => Math.abs((Number(n.item.amount)||0) - (n.was ? Number(n.was.amount)||0 : 0)) >= 0.005).length
+    + lines.was.filter(w => !w.match && Math.abs(Number(w.amount)||0) >= 0.005).length;
+}
+// What happened to a line's receipts: the frozen ones that have left it (and where to), and the
+// ones on it now that were not there at the close.
+function closeReceiptMoves(line, key, lines){
+  if(!Array.isArray(line.txs)) return null;
+  const n = line.match;
+  const here = a => !!(a && n && !a.excluded && a.monthKey === key && a.catId === n.catId && a.itemId === n.item.id);
+  const frozen = new Set(line.txs.map(t => t.id));
+  const kept = [], left = [];
+  line.txs.forEach(t => {
+    const a = txAssignments[t.id];
+    if(here(a)){ kept.push(t); return; }
+    left.push({...t, where: !a || !a.itemId && !a.excluded ? 'no longer assigned' : a.excluded ? 'now excluded'
+      : a.monthKey !== key ? `moved to ${monthLabel(a.monthKey)}${a.itemName ? ` · ${a.itemName}` : ''}` : `moved to ${a.itemName || 'another line'}`});
+  });
+  const added = n ? getTxsForItem(n.catId, n.item.id).filter(t => !frozen.has(t.txId)).map(t => {
+    const from = lines.was.find(w => w !== line && (w.txs||[]).some(x => x.id === t.txId));
+    return {id: t.txId, desc: t.desc, amt: t.amt, date: t.date, where: from ? `moved from ${from.name || 'another line'}` : 'added since'};
+  }) : [];
+  return {kept, left, added};
+}
+// Closes taken before receipts were stored can have them added, from how they are assigned now -
+// but only on a line where they still add up to the spend saved at the time. That match is the
+// evidence they are the same ones; any other line keeps its totals and says so. Only ever on
+// request: it writes to a record whose whole point is not changing by itself.
+async function addCloseReceipts(){
+  const rec = latestCloseFor(settings.currentMonth);
+  const lines = rec && matchCloseLines(rec, monthData);
+  if(!lines || rec.snapshot.receiptsAt) return;
+  const fill = (i, w) => {
+    if(!w.match) return i;
+    const txs = closeTxs(w.match.catId, w.match.item.id);
+    const total = closeRound(txs.reduce((s, t) => s + Math.abs(t.amt), 0));
+    const saved = w.isIncome ? (txs.length ? Number(w.amount)||0 : 0) : Number(w.spent)||0;
+    return Math.abs(total - saved) < 0.005 ? {...i, id: w.match.item.id, txs} : {...i, id: w.match.item.id};
+  };
+  let n = 0;
+  const snap = rec.snapshot;
+  const next = {...rec, snapshot: {...snap, receiptsAt: new Date().toISOString(), receiptsLater: true,
+    income: (snap.income||[]).map(i => fill(i, lines.was[n++])),
+    categories: snap.categories.map(c => ({...c, items: (c.items||[]).map(i => fill(i, lines.was[n++]))}))}};
+  try{
+    await writeWithSession(() => db.saveMonthClose(next));
+  }catch(e){
+    toast(`Not added — ${describeDbError(e, 'month_closes').short}.`, {error: true});
+    console.warn('[budget] could not add transactions to the close record', e);
+    return;
+  }
+  const at = monthCloses.findIndex(c => c.id === next.id);
+  if(at > -1) monthCloses[at] = next;
+  renderMonthClosePanel();
 }
 // A dot on the button when something still needs doing before the figure can be trusted.
 // Computed on a debounce and patched in afterwards, NOT inside renderMonthCloseBar, because that
@@ -4593,13 +4716,10 @@ function renderMonthCloseBar(){
   scheduleCloseWarnBadge();
   bar.classList.add('closed');
   const when = new Date(rec.closedAt).toLocaleDateString('en-AU', {day:'numeric', month:'short'});
-  const {edited, nowFig, moved} = closeRecordEdited(rec);
-  // An edit to a finished month usually can't move the figure at all, since its uncrossed items
-  // are not a term in it - so quoting a "would now be" identical to the recorded one reads as a
-  // contradiction. Say only what is true: the budget changed, the figure didn't.
+  const changes = closeChangeCount();
   bar.innerHTML = `<span class="month-close-state">Closed ${escapeAttr(when)} at <strong>${money(rec.amount)}</strong></span>`
-    + (edited ? `<span class="month-close-edited">budget edited since${moved ? ` — would now be ${money(nowFig)}` : ''}</span>` : '')
-    + `<button class="mini-btn month-close-open" id="monthCloseOpenBtn">${moved?'Review':'View record'}</button>`;
+    + (changes ? `<span class="month-close-edited">${changes} line${changes===1?'':'s'} changed since</span>` : '')
+    + `<button class="mini-btn month-close-open" id="monthCloseOpenBtn">View record</button>`;
 }
 // Every line as it stood at the moment of the close. Stored in full rather than as a total,
 // because "why was Groceries holding $240 back?" is the question you actually come back with.
@@ -4644,13 +4764,15 @@ async function maybePromptPreviousMonthClose(){
   await switchToMonth(prev);
   openMonthClosePanel();
 }
+function closeTxs(catId, itemId){ return getTxsForItem(catId, itemId).map(t => ({id: t.txId, desc: t.desc || '', amt: Number(t.amt)||0, date: t.date || null})); }
 function monthCloseSnapshot(){
   return {
     goal: Number(monthData.goal)||0,
-    income: monthData.income.map(i => ({name: i.name||'', amount: Number(i.amount)||0, charged: !!i.charged})),
+    receiptsAt: new Date().toISOString(),
+    income: monthData.income.map(i => ({id: i.id, name: i.name||'', amount: Number(i.amount)||0, charged: !!i.charged, txs: closeTxs('income', i.id)})),
     categories: monthData.categories.map(c => ({
       name: c.name||'',
-      items: c.items.map(i => ({name: i.name||'', amount: Number(i.amount)||0, charged: !!i.charged, spent: spentOnItem(c.id, i.id)}))
+      items: c.items.map(i => ({id: i.id, name: i.name||'', amount: Number(i.amount)||0, charged: !!i.charged, spent: spentOnItem(c.id, i.id), txs: closeTxs(c.id, i.id)}))
     }))
   };
 }
@@ -4815,17 +4937,10 @@ function renderMonthClosePanel(){
   `;
 }
 // A closed month shows what was recorded and nothing live: today's balance and the checks are
-// about a transfer that has already been made. `editing` draws the same layout with every stored
-// figure as an input, so altering a record never means re-deriving it from today's balance.
+// about a transfer that has already been made. `editing` draws the same layout with each
+// amount SENT as an input. How the figure was worked out stays locked: it is the explanation of
+// the transfer, and an explanation that can be edited explains nothing.
 let monthCloseEditing = false;
-function closeRecordEdited(r){
-  const edited = closeTotalsDiffer(r);
-  // A figure corrected by hand is no longer the result of the sum closeFigureNow replays, so a
-  // gap between the two says nothing about the budget having been edited.
-  const altered = !!(r.breakdown||{}).alteredAt;
-  const nowFig = edited && !altered ? closeFigureNow(r) : 0;
-  return {edited, altered, nowFig, moved: edited && !altered && Math.abs(nowFig - (Number(r.amount)||0)) > 0.005};
-}
 // A close from before destinations were stored has none, so altering it offers the savers the
 // money would have gone to - otherwise there would be no way to fill the section in.
 function closeRecordDestinations(r, editing){
@@ -4836,16 +4951,82 @@ function closeRecordDestinations(r, editing){
   out.push({name: saverNameById(excessSaverAccountId) || 'Misc saver', why:'Leftover', amount:0});
   return out;
 }
+// The month as it stood at the close, with what has moved since marked on the lines it moved on.
+// Categories with nothing changed stay shut, so an untouched month is a short list and a changed
+// one opens at the part worth reading.
+function closePortraitHtml(r){
+  const lines = matchCloseLines(r, monthData);
+  if(!lines || !lines.was.length) return '';
+  const key = r.monthKey;
+  const day = iso => iso ? new Date(iso).toLocaleDateString('en-AU', {day:'numeric', month:'short'}) : '';
+  const receipt = (t, cls) => `<div class="cl-tx${cls ? ' ' + cls : ''}"><span class="cl-tx-desc">${escapeAttr(t.desc || 'Transaction')}<small>${escapeAttr([day(t.date), t.where].filter(Boolean).join(' · '))}</small></span><span>${cls === 'in' ? '+' : cls === 'out' ? '−' : ''}${money(Math.abs(Number(t.amt)||0))}</span></div>`;
+  const row = (name, wasAmt, nowAmt, isIncome, id, inner, changed, removed) => {
+    const delta = closeRound(nowAmt - wasAmt);
+    const head = `<span class="cl-name">${escapeAttr(name || 'Unnamed')}</span><span class="cl-fig">${money(wasAmt)}${Math.abs(delta) >= 0.005 ? `<small class="${closeDeltaClass(delta, isIncome)}">${closeDeltaText(delta)} · ${removed ? 'removed' : `now ${money(nowAmt)}`}</small>` : ''}</span>`;
+    return inner
+      ? `<details class="cl-line${changed ? ' changed' : ''}" data-cl="${escapeAttr(id)}"${changed ? ' open' : ''}><summary>${head}</summary>${inner}</details>`
+      : `<div class="cl-line${changed ? ' changed' : ''}" data-cl="${escapeAttr(id)}"><div class="cl-flat">${head}</div></div>`;
+  };
+  let changedLines = 0;
+  const groups = new Map();
+  lines.was.forEach(w => {
+    const wasAmt = Number(w.amount)||0, nowAmt = w.match ? Number(w.match.item.amount)||0 : 0;
+    if(!(w.name||'').trim() && !wasAmt) return;
+    const mv = closeReceiptMoves(w, key, lines);
+    const changed = Math.abs(nowAmt - wasAmt) >= 0.005 || !!(mv && (mv.left.length || mv.added.length));
+    if(changed) changedLines++;
+    const inner = mv
+      ? mv.left.map(t => receipt(t, 'out')).join('') + mv.added.map(t => receipt(t, 'in')).join('') + mv.kept.map(t => receipt(t)).join('')
+      : r.snapshot.receiptsAt && Number(w.spent) > 0 ? '<div class="cl-none">Its transactions weren’t saved with this close</div>' : '';
+    const g = groups.get(w.cat) || {was:0, changed:false, rows:[], isIncome: w.isIncome};
+    g.was += wasAmt; g.changed = g.changed || changed;
+    g.rows.push({changed, html: row(w.name, wasAmt, nowAmt, w.isIncome, w.match ? w.match.item.id : '', inner, changed, !w.match)});
+    groups.set(w.cat, g);
+  });
+  const fresh = lines.now.filter(n => !n.was && Math.abs(Number(n.item.amount)||0) >= 0.005);
+  if(fresh.length){
+    changedLines += fresh.length;
+    groups.set('Added since closing', {was:0, changed:true, rows: fresh.map(n => ({changed:true, html:
+      row(n.item.name, 0, Number(n.item.amount)||0, n.isIncome, n.item.id, getTxsForItem(n.catId, n.item.id).map(t => receipt({...t, where:''}, 'in')).join(''), true)}))});
+  }
+  const t = r.totals || {}, cur = monthTotals(monthData);
+  const net = closeRound((Number(t.income)||0) - (Number(t.cost)||0)), netNow = closeRound(cur.income - cur.cost);
+  const summary = changedLines
+    ? `${changedLines} line${changedLines===1?' has':'s have'} changed since${Math.abs(net - netNow) >= 0.005 ? `. Income less costs was ${money(net)}, now ${money(netNow)}` : ', without changing the month’s result'}.`
+    : 'Nothing has changed since you closed it.';
+  return `<div class="mc-sec-lbl">What made it up</div>
+    <div class="mc-note cl-summary">${summary}</div>
+    <div class="mc-list">${[...groups].map(([name, g]) => `<details class="cl-cat${g.changed ? ' changed' : ''}"${g.changed ? ' open' : ''}><summary><span class="cl-name">${escapeAttr(name || 'Unnamed')}</span><span class="cl-fig">${g.was || !g.changed ? money(g.was) : ''}</span></summary>${g.rows.sort((a, b) => (b.changed?1:0) - (a.changed?1:0)).map(x => x.html).join('')}</details>`).join('')}</div>
+    ${r.snapshot.receiptsAt ? '' : `<div class="mc-note">This close was recorded before transactions were kept with it. They can be added now, on every line that still matches its saved total.</div><div class="modal-actions" style="margin-top:10px; justify-content:center;"><button class="mini-btn" id="mcAddReceiptsBtn">Add transactions</button></div>`}
+    ${r.snapshot.receiptsLater ? '<div class="mc-note">Transactions were added to this record later, only where they still matched the totals saved at closing.</div>' : ''}`;
+}
+// How the month led to the balance, and the balance to the figure. "Carried in" is whatever the
+// month's own lines don't explain: the balance it started with, and later months' money.
+function closeSumHtml(r){
+  const b = r.breakdown || {}, snap = r.snapshot || {};
+  const out = [];
+  const line = (label, v, cls) => out.push(`<div class="mc-sum-row${cls ? ' ' + cls : ''}"><span>${label}</span><span>${v == null ? '—' : v < 0 ? '−' + money(-v) : money(v)}</span></div>`);
+  if(!b.projecting && b.balance != null && Array.isArray(snap.categories)){
+    const paid = list => closeRound((list||[]).filter(i => i.charged).reduce((s, i) => s + (Number(i.amount)||0), 0));
+    const inc = paid(snap.income), cost = paid(snap.categories.flatMap(c => c.items||[]));
+    const goal = b.goalAlreadyTransferred ? Number(b.goal)||0 : 0;
+    line('Carried in and other months', closeRound(b.balance - inc + cost + goal));
+    line('Income received', inc);
+    line('Costs paid', -cost);
+    if(goal) line('Goal, sent earlier', -goal);
+  }
+  line('Spending balance', b.balance, 'total');
+  const n = f => Number(b[f])||0;
+  [['Income still to come','incoming',1],['Not yet crossed off','heldRemaining',-1],['Received for a later month','laterCredits',-1],['Kept back to level next months','reserve',-1],['Kept back to reach next pay','runway',-1]]
+    .forEach(([label, f, s]) => { if(n(f) > 0) line(label, s * n(f)); });
+  const result = closeRound(n('balance') + n('incoming') - n('heldRemaining') - n('laterCredits') - n('reserve') - n('runway'));
+  line(result > 0 ? 'Safe to transfer' : 'Nothing spare to transfer', result, 'total');
+  return `<div class="mc-sum">${out.join('')}</div>`;
+}
 function monthCloseRecordHtml(r, editing){
   const day = iso => new Date(iso).toLocaleDateString('en-AU', {day:'numeric', month:'short', year:'numeric'});
   const b = r.breakdown || {};
-  const {edited, altered, nowFig, moved} = closeRecordEdited(r);
   const input = (field, v, label, sign) => `<span class="mc-edit-box${sign === '−' ? ' neg' : ''}">${sign || ''}$<input class="mc-edit" type="number" step="0.01" inputmode="decimal" data-mc-edit="${field}" aria-label="${escapeAttr(label)}" value="${v == null ? '' : Number(v)||0}"></span>`;
-  const term = (label, field, icon, sign) => {
-    const v = b[field];
-    if(field !== 'balance' && !(Number(v) > 0)) return '';
-    return `<div class="mc-term"><span class="mc-term-ic">${icon}</span><span class="mc-term-lbl">${label}</span><span class="mc-term-val${sign === '−' ? ' neg' : ''}">${editing ? input('b.' + field, v, label, sign) : v == null ? '—' : sign + money(v)}</span></div>`;
-  };
   const dest = (name, amount, field, done) => `<div class="mc-dest"><div class="mc-dest-top no-pick"><span class="mc-dest-name">${escapeAttr(name)}</span>${field && editing ? input(field, amount, name) : `<span class="mc-dest-amt${done ? ' done' : ''}">${money(amount)}</span>`}</div></div>`;
   const rows = [];
   if(editing || Number(r.staysInSpending) > 0) rows.push(dest('Stayed in spending', r.staysInSpending || 0, 'stays'));
@@ -4859,20 +5040,13 @@ function monthCloseRecordHtml(r, editing){
     <div class="mc-figure">
       <div><span class="mc-figure-lbl${r.amount > 0 ? '' : ' short'}">Closed ${escapeAttr(day(r.closedAt))}</span></div>
       <div class="mc-figure-amt${r.amount > 0 ? '' : ' short'}">${editing ? input('amount', r.amount, 'Amount transferred out') : money(r.amount)}</div>
-      <div class="mc-terms">
-        ${term('Spending balance', 'balance', MC_IC.balance, '')}
-        ${term('Income still to come', 'incoming', MC_IC.waiting, '+')}
-        ${term('Not yet crossed off', 'heldRemaining', MC_IC.ledger, '−')}
-        ${term('Already received for a later period', 'laterCredits', MC_IC.waiting, '−')}
-        ${term('Kept back to keep next months level', 'reserve', MC_IC.held, '−')}
-        ${term('Kept back to reach your next pay', 'runway', MC_IC.held, '−')}
-      </div>
+      ${editing ? '' : closeSumHtml(r)}
     </div>
     ${rows.length ? `<div class="mc-sec-lbl">Where it went</div><div class="mc-list">${rows.join('')}</div>` : ''}
-    ${editing ? '<div class="mc-note" id="mcEditSum"></div>' : ''}
+    ${editing ? '<div class="mc-note" id="mcEditSum"></div>' : closePortraitHtml(r)}
     ${warns.length && !editing ? `<div class="mc-sec-lbl">Closed with</div><div class="mc-list">${warns.map(w => `<div class="mc-check warn"><span class="mc-check-ic">!</span><span class="mc-check-main">${escapeAttr(w.text)}</span></div>`).join('')}</div>` : ''}
-    ${altered && !editing ? `<div class="mc-note">Altered by hand ${escapeAttr(day(b.alteredAt))}</div>` : ''}
-    ${edited && !editing ? `<div class="mc-note"${moved ? ' style="color:var(--debit);"' : ''}>This month has been edited since${altered ? '' : moved ? ` — the same balance would now give ${money(nowFig)}` : ', but not in a way that moves the figure'}.</div>` : ''}`;
+    ${b.alteredAt && !editing ? `<div class="mc-note">Amounts sent altered by hand ${escapeAttr(day(b.alteredAt))}</div>` : ''}
+`;
 }
 function readCloseEdits(){
   const out = {};
@@ -4896,7 +5070,6 @@ async function saveMonthCloseEdits(){
   if(!prev) return;
   const v = readCloseEdits();
   const breakdown = {...prev.breakdown, alteredAt: new Date().toISOString()};
-  Object.keys(v).filter(k => k.startsWith('b.')).forEach(k => { breakdown[k.slice(2)] = v[k]; });
   const rec = {...prev, amount: v.amount || 0, breakdown, staysInSpending: v.stays || 0,
     destinations: closeRecordDestinations(prev, true).map((d, i) => ({...d, amount: v['d.' + i] != null ? v['d.' + i] : (('d.' + i) in v ? 0 : d.amount)}))};
   toast('Saving…', {loading: true});
@@ -5001,6 +5174,8 @@ async function deleteMonthCloseRecord(id){
   monthCloses = monthCloses.filter(c => c.monthKey !== rec.monthKey);
   dismissToast();
   toast('Close record deleted');
+  // The rows carry marks against the record that has just gone.
+  renderIncome(); renderGroups();
   renderMonthClosePanel();
   renderMonthCloseBar();
 }
@@ -5009,6 +5184,7 @@ async function deleteMonthCloseRecord(id){
 document.addEventListener('click', e => {
   if(e.target.closest('#monthCloseOpenBtn')){ openMonthClosePanel(); return; }
   if(e.target.closest('#monthCloseCommitBtn')){ commitMonthClose(); return; }
+  if(e.target.closest('#mcAddReceiptsBtn')){ addCloseReceipts(); return; }
   if(e.target.closest('#mcEditBtn')){ monthCloseEditing = true; renderMonthClosePanel(); return; }
   if(e.target.closest('#mcEditCancelBtn')){ monthCloseEditing = false; renderMonthClosePanel(); return; }
   if(e.target.closest('#mcEditSaveBtn')){ saveMonthCloseEdits(); return; }
@@ -5134,7 +5310,7 @@ function rerenderCategoryRows(catId){
   else {
     const cat = monthData.categories.find(c => c.id === catId);
     if(!cat) return;
-    container.innerHTML = itemsForDisplay(cat.items).map(i => leafRowHtml(catId, i)).join('');
+    container.innerHTML = catRowsHtml(cat);
     applyCatFold(catId);
   }
   updateAllItemNameWidths();
@@ -5149,10 +5325,11 @@ function renderIncome(){
     const txPanelOpen = expandedTxPanels.has(`income:${i.id}`);
     const txOver = linkedTxCount > 0 && itemAmountExceedsTxTotal('income', i.id, i.amount);
     const txBadge = linkedTxCount > 0 ? `<button class="tx-link-badge${txPanelOpen?' open':''}${txOver?' over':''}" data-tx-view-item="${i.id}" data-tx-view-cat="income" data-tip="${linkedTxCount} transaction${linkedTxCount>1?'s':''} linked${txOver?' \u2014 amount is higher than they add up to':''} \u2014 click to ${txPanelOpen?'hide':'view'}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a5.5 5.5 0 0 1-7.78-7.78l9.19-9.19a3.5 3.5 0 0 1 4.95 4.95l-9.19 9.19a1.5 1.5 0 0 1-2.12-2.12l8.49-8.49"/></svg></button>` : '';
-    return `<div class="lrow ${charged?'charged strike-instant':''}" data-item-row="${i.id}" data-cat="income" data-item="${i.id}">
+    const under = partialOfHtml('income', i) || closeMarkHtml('income', i);
+    return `<div class="lrow ${charged?'charged strike-instant':''}${under.includes('amt-was')?' close-changed':''}" data-item-row="${i.id}" data-cat="income" data-item="${i.id}">
       <div class="leaf-name"><input class="name-input" type="text" placeholder="e.g. salary" value="${escapeAttr(i.name)}" data-cat="income" data-item="${i.id}" data-field="name"></div>
       ${txBadge}
-      <div class="amt-wrap plain${partialExpected('income', i)!==null?' has-of':''}"><input class="amt-input" type="number" step="0.01" inputmode="decimal" value="${i.amount||''}" data-cat="income" data-item="${i.id}" data-field="amount">${partialOfHtml('income', i)}</div>
+      <div class="amt-wrap plain${under?' has-of':''}"><input class="amt-input" type="number" step="0.01" inputmode="decimal" value="${i.amount||''}" data-cat="income" data-item="${i.id}" data-field="amount">${under}</div>
       <div class="del-cell"><button data-cat="income" data-item="${i.id}" class="item-del" title="Remove">${X_SVG}</button></div>
     </div>`;
   }).join('');
@@ -5506,6 +5683,9 @@ function tplSourceFor(name){
 // an edit that wouldn't save. Reported exactly that way for a Ballet row synced from Recurring.
 // Broader than isApportionedItem, which is specifically about day-apportionment.
 function isSourceSyncedItem(name){ return !!tplSourceFor(name); }
+// Once its period has closed a source-synced line is its transactions (settleSourceItemsIfPeriodClosed),
+// so moving a receipt on or off it has to move the amount too, not wait for the month to be reopened.
+function settledToReceipts(name, key){ return isSourceSyncedItem(name) && isClosedPeriod(key); }
 function isApportionedItem(name){
   const source = tplSourceFor(name);
   return source === 'grocery' || source === 'monthlycost';
@@ -6397,12 +6577,13 @@ function leafRowHtml(catId, item){
     ? `<span class="amt-spent" data-tip="${money(spent)} spent so far this month across ${linkedTxCount} transaction${linkedTxCount>1?'s':''} — separate from the goal, which covers the days still to come">${money(spent)}</span>`
     : '';
   const txBadge = linkedTxCount > 0 ? `<button class="tx-link-badge${txPanelOpen?' open':''}${txOver?' over':''}" data-tx-view-item="${item.id}" data-tx-view-cat="${catId}" data-tip="${linkedTxCount} transaction${linkedTxCount>1?'s':''} linked${txOver?' \u2014 amount is higher than they add up to':''} \u2014 click to ${txPanelOpen?'hide':'view'}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a5.5 5.5 0 0 1-7.78-7.78l9.19-9.19a3.5 3.5 0 0 1 4.95 4.95l-9.19 9.19a1.5 1.5 0 0 1-2.12-2.12l8.49-8.49"/></svg></button>` : '';
-  return `<div class="lrow leaf ${charged?'charged strike-instant':''}" data-leaf-row="${item.id}" data-cat="${catId}" data-item="${item.id}">
+  const under = partialOfHtml(catId, item) || closeMarkHtml(catId, item);
+  return `<div class="lrow leaf ${charged?'charged strike-instant':''}${under.includes('amt-was')?' close-changed':''}" data-leaf-row="${item.id}" data-cat="${catId}" data-item="${item.id}">
     <span class="grip-handle" title="Drag to reorder">${GRIP_SVG}</span>
     ${priceChangeHtml(item)}
     ${txBadge}
     <div class="leaf-name"><input class="name-input" type="text" placeholder="e.g. rent" value="${escapeAttr(item.name)}" data-cat="${catId}" data-item="${item.id}" data-field="name"></div>
-    <div class="gcell${spentHtml?' has-spent':''}">${linkBtn}${spentHtml}<div class="amt-wrap${partialExpected(catId, item)!==null?' has-of':''}"><span class="sign"></span><input class="amt-input" type="number" step="0.01" inputmode="decimal" value="${item.amount===0?'0':(item.amount||'')}" data-cat="${catId}" data-item="${item.id}" data-field="amount" ${locked?'readonly':''}>${partialOfHtml(catId, item)}</div></div>
+    <div class="gcell${spentHtml?' has-spent':''}">${linkBtn}${spentHtml}<div class="amt-wrap${under?' has-of':''}"><span class="sign"></span><input class="amt-input" type="number" step="0.01" inputmode="decimal" value="${item.amount===0?'0':(item.amount||'')}" data-cat="${catId}" data-item="${item.id}" data-field="amount" ${locked?'readonly':''}>${under}</div></div>
     <div class="del-cell">${canRestoreItemToTemplate(catId, item) ? `<button data-item-menu-toggle="${catId}:${item.id}" class="item-menu-toggle month-actions-gear" title="More options">›</button>` : ''}<button data-cat="${catId}" data-item="${item.id}" class="item-del" title="Remove">${X_SVG}</button></div>
   </div>`;
 }
@@ -6815,7 +6996,9 @@ function catColor(cat){
 const catFoldState = {};
 function isCatFolded(catId, items){
   const named = (items||[]).filter(i => (i.name||'').trim() || Number(i.amount));
-  const done = named.length > 0 && named.every(i => i.charged);
+  // A line that has moved since the month was closed is the one thing worth seeing in it.
+  const done = named.length > 0 && named.every(i => i.charged) && !named.some(i => closeChangeFor(catId, i))
+    && !(catId !== 'income' && closeRemovedLines(monthData.categories.find(c => c.id === catId) || {}).length);
   const key = `${settings.currentMonth}:${catId}`;
   const prev = catFoldState[key];
   if(!prev || prev.done !== done) catFoldState[key] = {done, folded: done};
@@ -6844,7 +7027,7 @@ function groupHtml(cat){
       <div class="del-cell"><button class="sh-del" data-del-cat="${cat.id}" title="Delete category">${X_SVG}</button></div>
     </div>
     <div class="group-body"><div class="group-body-inner">
-      <div class="leaf-wrap" data-cat-rows="${cat.id}">${itemsForDisplay(cat.items).map(i=>leafRowHtml(cat.id, i)).join('')}</div>
+      <div class="leaf-wrap" data-cat-rows="${cat.id}">${catRowsHtml(cat)}</div>
       <div class="add-line-row"><button class="add-line-btn" data-add="${cat.id}">+ add line</button></div>
     </div></div>
   </div>`;
@@ -8214,7 +8397,7 @@ function addLine(catId){
     pendingNewItemIds.add(newItem.id);
     const container = document.querySelector(`[data-cat-rows="${catId}"]`);
     const cat = monthData.categories.find(c=>c.id===catId);
-    if(container) container.innerHTML = itemsForDisplay(cat.items).map(i=>leafRowHtml(catId,i)).join('');
+    if(container) container.innerHTML = catRowsHtml(cat);
   }
   updateSummary(); scheduleSave(); updateAllNameTooltips(); updateAllStrikeWidths(); updateAllCatNameWidths(); updateAllItemNameWidths();
   const rows = document.querySelectorAll(catId==='income' ? '#incomeRows .name-input' : `[data-cat-rows="${catId}"] .name-input`);
@@ -8405,9 +8588,10 @@ document.getElementById('view-ledger').addEventListener('focusout', async (e) =>
           const wrap = t.closest('.amt-wrap');
           if(wrap){
             wrap.querySelector('.amt-of')?.remove();
-            const html = partialOfHtml(t.dataset.cat, item);
+            const html = partialOfHtml(t.dataset.cat, item) || closeMarkHtml(t.dataset.cat, item);
             if(html) wrap.insertAdjacentHTML('beforeend', html);
             wrap.classList.toggle('has-of', !!html);
+            t.closest('.lrow').classList.toggle('close-changed', html.includes('amt-was'));
           }
           updateSummary();
         }
@@ -8663,6 +8847,13 @@ document.getElementById('view-ledger').addEventListener('dblclick', (e) => {
 });
 document.getElementById('view-ledger').addEventListener('click', async (e) => {
   if(suppressNextClick){ suppressNextClick = false; return; }
+  const closeLine = e.target.closest('[data-close-line]');
+  if(closeLine){
+    openMonthClosePanel();
+    const el = document.querySelector(`#monthCloseBody [data-cl="${CSS.escape(closeLine.dataset.closeLine)}"]`);
+    if(el) el.scrollIntoView({block:'center'});
+    return;
+  }
   const inlineToggle = e.target.closest('[data-inline-toggle]');
   if(inlineToggle){
     const id = inlineToggle.dataset.inlineToggle;
@@ -8694,7 +8885,7 @@ document.getElementById('view-ledger').addEventListener('click', async (e) => {
     if(catId==='income') renderIncome(); else {
       const container = document.querySelector(`[data-cat-rows="${catId}"]`);
       const cat = monthData.categories.find(c=>c.id===catId);
-      if(container) container.innerHTML = itemsForDisplay(cat.items).map(i=>leafRowHtml(catId,i)).join('');
+      if(container) container.innerHTML = catRowsHtml(cat);
       applyCatFold(catId);
     }
     updateSummary(); scheduleSave(); updateAllNameTooltips(); updateAllStrikeWidths(); updateAllCatNameWidths(); updateAllItemNameWidths();
@@ -9777,7 +9968,8 @@ async function refileAssignmentsToCurrentMode(moves, opts){
       return (id !== skipTxId && !x.excluded && x.monthKey === key && x.catId === catId && x.itemId === itemId)
         ? s + (Number(x.txAmt) || 0) : s;
     }, 0);
-    if(srcItem && !isApportionedItem(srcItem.name)){
+    if(srcItem && !isIncome && settledToReceipts(srcItem.name, mv.from)) srcItem.amount = Math.round(landedOn(mv.from, mv.a.catId, mv.a.itemId, mv.txId) * 100) / 100;
+    else if(srcItem && !isApportionedItem(srcItem.name)){
       // The mirror of the destination rule below: income's FIRST pay replaces the template
       // estimate rather than adding to it, so moving the last one out has to put the estimate
       // back rather than subtract the pay from it and leave a bare 0.
@@ -9800,7 +9992,8 @@ async function refileAssignmentsToCurrentMode(moves, opts){
       }
     }
     const prior = Object.values(txAssignments).filter(x => !x.excluded && x.monthKey === mv.to && x.catId === dstCatId && x.itemId === dstItem.id).length;
-    if(!isApportionedItem(dstItem.name)){
+    if(!isIncome && settledToReceipts(dstItem.name, mv.to)) dstItem.amount = Math.round((landedOn(mv.to, dstCatId, dstItem.id, null) + amt) * 100) / 100;
+    else if(!isApportionedItem(dstItem.name)){
       // Income keeps its first-pay-replaces-the-estimate rule, same as applyTxAmountToItem.
       if(isIncome && prior === 0) dstItem.amount = Math.round(amt * 100) / 100;
       else dstItem.amount = Math.round(((Number(dstItem.amount)||0) + amt) * 100) / 100;
@@ -11281,7 +11474,7 @@ function reverseTxAssignment(txId){
   const prevItem = prevCat && prevCat.items.find(i=>i.id===prev.itemId);
   // Mirror of applyTxAmountToItem's guard - a goal that was never added to must not be
   // subtracted from when the transaction moves away or gets excluded.
-  if(prevItem && !isSourceSyncedItem(prevItem.name)){
+  if(prevItem && (!isSourceSyncedItem(prevItem.name) || isClosedPeriod(prev.monthKey))){
     prevItem.amount = Math.round(((Number(prevItem.amount)||0) - prev.txAmt) * 100) / 100;
     // The mirror of applyTxAmountToItem crossing a line off once what was expected of it has
     // landed. Keyed on the reversal being what takes it back under, so a line crossed off BY HAND
@@ -11306,8 +11499,11 @@ async function reverseTxAssignmentInOtherMonth(prev){
       ? other.income
       : (other.categories.find(c => c.id === prev.catId) || {}).items;
     const item = list && list.find(i => i.id === prev.itemId);
-    if(!item || isApportionedItem(item.name)) return;
-    item.amount = Math.round(((Number(item.amount)||0) - prev.txAmt) * 100) / 100;
+    const settled = item && settledToReceipts(item.name, prev.monthKey);
+    if(!item || (isApportionedItem(item.name) && !settled)) return;
+    // That month may not have been opened since it closed, so its amount can still be the goal.
+    item.amount = settled ? Math.round((linkedTotalsForMonth(prev.monthKey).get(prev.catId + '|' + prev.itemId) || 0) * 100) / 100
+      : Math.round(((Number(item.amount)||0) - prev.txAmt) * 100) / 100;
     await db.saveMonth(prev.monthKey, other);
     saveLog('tx.reverse.otherMonth', {key: prev.monthKey, item: item.name, by: prev.txAmt});
   }catch(e){
@@ -11349,7 +11545,7 @@ function applyTxAmountToItem(catId, item, txAmt){
   // the two are separate figures shown side by side on the row (see isApportionedItem).
   // Without this the goal got overwritten with the month's actual spend every time a
   // transaction landed, then re-synced back on the next load, flip-flopping all month.
-  if(isSourceSyncedItem(item.name)) return;
+  if(isSourceSyncedItem(item.name) && !isClosedPeriod(settings.currentMonth)) return;
   const amt = Math.abs(Number(txAmt)) || 0;
   const existing = getTxsForItem(catId, item.id);
   // A line crosses itself off once what has landed meets what was expected of it - its budget
