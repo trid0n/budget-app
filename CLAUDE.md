@@ -3026,3 +3026,20 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
       rows first. `withRenderMemo` holds per-draw lookups (transactions by item, close lines).
     - The splash lifts once the Budget tab is drawn; Up fills in after. The two start-up dialogs still
       wait for Up. Assignment pages load in parallel, using last time's count as the guess.
+
+147. **Every `<select>` opens a drawn list on a mouse** (`openPick`/`pickMenu`), via one document-level
+    `mousedown`/`keydown` in capture. The select stays the source of truth and still fires `change`
+    (only `change`: the Recurring table's `input` handler would parse the value as a number). Phones keep
+    their own picker. A select's own rule must set `background-color`, not `background`, or it wipes the
+    chevron. Recurring's "Last charged" shares the Tech date panel through `pdateTarget(id)`.
+148. **Records cards have a colour, icon, item count and live figure** (`renderRecHeads`, called from each
+    card's totals function). Colours are the `--cv-*` tokens, keyed by `data-rec`. Every table column but
+    the name is centred by CSS; don't put alignment inline on a `<th>`.
+    **Archived sections are a visible list** under the cards (`#recArchivedList`), with Bring back. It
+    also lists a card that is switched off but still holds live data, which comes back by being shown,
+    not restored. "+ Add a record type" is still the blank start.
+149. **Up tab**: an Uncategorised button (`upUnassignedOnly`, same test as the close's checks, so a guess
+    counts as uncategorised); the updated time sits under the Spending balance. The closed search box is
+    0px wide but still a flex item, so it needs a negative margin or it doubles the gap.
+    **Template tab**: title line, then card / Income and Costs / default goal with a bar of where a
+    month's income goes (`renderTemplateSplit`). The closed-month strip is as tall as the balance bar.
