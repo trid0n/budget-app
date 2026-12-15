@@ -1996,6 +1996,7 @@ body.dark .auth-box{box-shadow:0 24px 60px -20px rgba(0,0,0,.6), var(--shadow);}
   @keyframes splashTrace{to{transform:rotate(360deg)}}
   /* Always dark, whatever the app theme - it's a brand moment, not a themed surface. */
   #appSplash.done{opacity:0; pointer-events:none;}
+  .load-failed{position:fixed; inset:0; z-index:1200; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:24px; text-align:center; background:var(--paper); color:var(--ink);}
 </style>
 <script>
 // Applying the theme happens after the async Supabase settings load, which is too late
@@ -2670,9 +2671,22 @@ const authStorage = {
 };
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { storage: authStorage } });
 let authUserId = null;
-// tx_ids known to be stored server-side, so a save can prune exactly what was removed instead
-// of clearing the table and rewriting it - see db.saveTxAssignments.
-let lastSavedTxIds = new Set();
+// What the server was last known to hold, so a save sends only what changed here and a stash left
+// by an earlier session can tell whether another device has written since - see replayStashedSave.
+let serverTx = new Map();              // tx_id -> txRowKey
+const serverMonths = new Map();        // month_key -> monthRowKey
+let serverTemplate = null;
+// jsonb hands keys back in its own order, so contents are compared with the keys sorted.
+function canonJson(v){
+  return JSON.stringify(v === undefined ? null : v, (k, x) => x && typeof x === 'object' && !Array.isArray(x)
+    ? Object.fromEntries(Object.keys(x).sort().map(n => [n, x[n]])) : x);
+}
+function monthRowKey(m){ return m ? canonJson([m.income, m.categories, m.notes || '', Number(m.goal)||0]) : null; }
+function templateRowKey(t){ return t ? canonJson([t.income, t.categories, Number(t.goal)||0]) : null; }
+function txRowKey(a){
+  return a ? JSON.stringify([a.catId||null, a.itemId||null, a.monthKey||null, a.desc||null, a.itemName||null,
+    a.date ? new Date(a.date).getTime() : null, a.txAmt == null ? null : Number(a.txAmt), !!a.excluded]) : null;
+}
 // Columns the database turned out not to have - warned about once each, see db.saveSettings.
 const warnedMissingColumns = new Set();
 /* ---- save diagnostics ----------------------------------------------------------------
@@ -3152,31 +3166,31 @@ const db = {
       from += rows.length;
     }
     try{ localStorage.setItem('txRowCount', from); }catch(e){}
-    // Seeded here so the first save of the session knows what's already stored and can tell a
-    // genuine removal from a row it simply hasn't seen yet - see saveTxAssignments.
-    lastSavedTxIds = new Set(Object.keys(out));
-    saveLog('tx.load', {n: lastSavedTxIds.size});
+    saveLog('tx.load', {n: Object.keys(out).length});
     return out;
   },
   // Upsert what exists, then prune only what genuinely went away. This used to delete every
   // row and re-insert them: two sequential requests with a window between them where the table
   // was EMPTY, so a refresh mid-save (or an insert that failed for any reason) wiped the lot.
   // Done this way round, the worst an interruption can leave behind is a stale row that the
-  // next save corrects. Pruning is driven by lastSavedTxIds rather than a blanket delete, so
-  // the usual save - where nothing was removed - costs one request and no delete at all.
+  // next save corrects. Both halves are driven by serverTx: sending every row each time put this
+  // device's old copy of every OTHER link back over whatever the second device had changed.
   async saveTxAssignments(assignments){
-    const rows = Object.entries(assignments).map(([txId, a]) => ({ tx_id: txId, user_id: authUserId, cat_id: a.catId, item_id: a.itemId, month_key: a.monthKey, description: a.desc, item_name: a.itemName, tx_date: a.date || null, tx_amount: a.txAmt==null ? null : Number(a.txAmt), excluded: !!a.excluded }));
+    const keys = new Map(Object.entries(assignments).map(([txId, a]) => [txId, txRowKey(a)]));
+    const changed = Object.entries(assignments).filter(([txId]) => serverTx.get(txId) !== keys.get(txId));
+    const rows = changed.map(([txId, a]) => ({ tx_id: txId, user_id: authUserId, cat_id: a.catId, item_id: a.itemId, month_key: a.monthKey, description: a.desc, item_name: a.itemName, tx_date: a.date || null, tx_amount: a.txAmt==null ? null : Number(a.txAmt), excluded: !!a.excluded }));
     if(rows.length){
       const { error } = await sb.from('tx_assignments').upsert(rows, { onConflict: 'user_id,tx_id' });
       if(error) throw error;
     }
-    const now = new Set(Object.keys(assignments));
-    const gone = [...lastSavedTxIds].filter(id => !now.has(id));
-    if(gone.length){
-      const { error } = await sb.from('tx_assignments').delete().eq('user_id', authUserId).in('tx_id', gone);
+    changed.forEach(([txId]) => serverTx.set(txId, keys.get(txId)));
+    const gone = [...serverTx.keys()].filter(id => !keys.has(id));
+    for(let i = 0; i < gone.length; i += 100){   // the ids travel in the URL, which has a length limit
+      const part = gone.slice(i, i + 100);
+      const { error } = await sb.from('tx_assignments').delete().eq('user_id', authUserId).in('tx_id', part);
       if(error) throw error;
+      part.forEach(id => serverTx.delete(id));
     }
-    lastSavedTxIds = now;
   },
   async loadTxRules(){
     const { data, error } = await sb.from('tx_rules').select('*').eq('user_id', authUserId);
@@ -3387,6 +3401,8 @@ let saveTimer = null;
 // day replayed its stale month over whatever the other device had done since - a two-device
 // household losing work with nobody having edited anything. See stashUnsavedState().
 let monthDirty = false, templateDirty = false, txDirty = false;
+let localEdits = 0;                    // counts edits made here, so a read can tell one happened during it
+let txSaveChain = Promise.resolve(), txSavesWaiting = 0;
 let techItems = [];
 let txAssignments = {};
 // Bumped whenever the assignments change, so payScheduleForYear()'s memo signature can notice
@@ -3860,8 +3876,14 @@ async function saveTxAssignments(){
   saveLog('tx.save.start', {n});
   markTxAssignmentsChanged();
   txDirty = true;
-  try{ await db.saveTxAssignments(txAssignments); txDirty = false; clearSaveStashIfClean(); saveLog('tx.save.ok', {n}); }
+  const mine = ++localEdits;
+  // One at a time: each works out what to send from what the one before it left on the server.
+  const run = txSaveChain.then(() => db.saveTxAssignments(txAssignments));
+  txSaveChain = run.catch(() => {});
+  txSavesWaiting++;
+  try{ await run; if(txSavesWaiting === 1) txDirty = false; clearSaveStashIfClean(); saveLog('tx.save.ok', {n, edit: mine}); }
   catch(e){ saveLog('tx.save.FAILED', {n, err: String(e && e.message || e)}); }
+  finally{ txSavesWaiting--; }
 }
 let priceChangeNotes = {};
 async function savePriceChangeNotes(){ try{ await db.savePriceChangeNotes(priceChangeNotes); }catch(e){} }
@@ -3977,7 +3999,7 @@ async function saveCurrentMonth(){
     setSyncStatus('Saved just now');
   }catch(e){ saveLog('month.save.FAILED', {key, err: String(e && e.message || e)}); setSyncStatus('Save failed', true); }
 }
-function scheduleSave(){ monthDirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = null; saveCurrentMonth(); }, 500); }
+function scheduleSave(){ localEdits++; monthDirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = null; saveCurrentMonth(); }, 500); }
 // Nothing used to flush pending work when the page went away, so refreshing within the 500ms
 // debounce silently threw away whatever had just been done - which is exactly the rhythm of
 // categorising a few transactions and reloading to check them.
@@ -4003,16 +4025,24 @@ function stashUnsavedState(){
   const anyMonth = Object.keys(months).length > 0;
   if(!anyMonth && !templateDirty && !txDirty){ saveLog('stash.skipped', {reason:'nothing pending'}); return; }
   try{
+    // Each part carries what the server held when it was edited, and links only the ones that
+    // changed. Without that, a stash replayed days later is an old copy of everything.
+    const tx = {};
+    if(txDirty) new Set([...Object.keys(txAssignments), ...serverTx.keys()]).forEach(id => {
+      const base = serverTx.get(id) || null;
+      if(txRowKey(txAssignments[id]) !== base) tx[id] = {now: txAssignments[id] || null, base};
+    });
     const payload = JSON.stringify({
-      v: 1, userId: authUserId, monthKey: settings.currentMonth, savedAt: Date.now(),
-      ...(anyMonth ? {months} : {}),
-      ...(templateDirty && monthTemplate ? {template: monthTemplate} : {}),
-      ...(txDirty ? {txAssignments} : {})
+      v: 2, userId: authUserId, monthKey: settings.currentMonth, savedAt: Date.now(),
+      ...(anyMonth ? {months: Object.fromEntries(Object.entries(months).map(([k, m]) => [k, {now: m, base: serverMonths.get(k) || null}]))} : {}),
+      ...(templateDirty && monthTemplate ? {template: {now: monthTemplate, base: serverTemplate}} : {}),
+      ...(txDirty ? {tx} : {})
     });
     localStorage.setItem(SAVE_STASH_KEY, payload);
     saveLog('stash.written', {bytes: payload.length, month: anyMonth, template: templateDirty, tx: txDirty, n: Object.keys(txAssignments).length, key: settings.currentMonth});
   }catch(e){ saveLog('stash.FAILED', {err: String(e && e.message || e)}); }
 }
+function keepStashCopy(s){ try{ localStorage.setItem('pendingSaveNotApplied', JSON.stringify(s)); }catch(e){} }
 function clearSaveStash(){ try{ localStorage.removeItem(SAVE_STASH_KEY); }catch(e){} }
 function clearSaveStashIfClean(){ if(!monthDirty && !pendingMonthSaves.size && !templateDirty && !txDirty) clearSaveStash(); }
 // Replayed before loadEverything() so the server is correct by the time anything reads it,
@@ -4022,15 +4052,37 @@ async function replayStashedSave(){
   try{ s = JSON.parse(localStorage.getItem(SAVE_STASH_KEY) || 'null'); }catch(e){ clearSaveStash(); return; }
   // A stash from a different account on this browser is not ours to write.
   if(!s){ saveLog('stash.replay.none'); return; }
-  if(s.v !== 1 || s.userId !== authUserId){ saveLog('stash.replay.rejected', {stashUser: s.userId, me: authUserId}); clearSaveStash(); return; }
-  saveLog('stash.replay.start', {key: s.monthKey, n: Object.keys(s.txAssignments||{}).length, age: Date.now() - (s.savedAt||0)});
+  if(s.v === 1 && s.userId === authUserId){
+    // Written before stashes recorded what they were based on, so there is no telling whether it
+    // is newer than the server. Kept, not applied.
+    saveLog('stash.replay.oldFormat', {age: Date.now() - (s.savedAt||0)});
+    keepStashCopy(s); clearSaveStash(); return;
+  }
+  if(s.v !== 2 || s.userId !== authUserId){ saveLog('stash.replay.rejected', {stashUser: s.userId, me: authUserId}); clearSaveStash(); return; }
+  saveLog('stash.replay.start', {key: s.monthKey, n: Object.keys(s.tx||{}).length, age: Date.now() - (s.savedAt||0)});
+  // A part goes back only where the server still holds what it was edited from. Anything else was
+  // written since, by the other device or by this one's own save landing after all.
+  let skipped = 0;
+  const still = (theirs, part, mine) => { if(theirs === part.base) return true; if(theirs !== mine) skipped++; return false; };
   try{
-    if(s.txAssignments){ lastSavedTxIds = new Set(); await db.saveTxAssignments(s.txAssignments); }
-    if(s.month && s.monthKey) await db.saveMonth(s.monthKey, s.month);
-    for(const k of Object.keys(s.months || {})) await db.saveMonth(k, s.months[k]);
-    if(s.template) await db.saveMonthTemplate(s.template);
+    if(Object.keys(s.tx || {}).length){
+      const server = await db.loadTxAssignments();
+      serverTx = new Map(Object.entries(server).map(([id, a]) => [id, txRowKey(a)]));
+      for(const id in s.tx){
+        const p = s.tx[id];
+        if(!still(serverTx.get(id) || null, p, txRowKey(p.now))) continue;
+        if(p.now) server[id] = p.now; else delete server[id];
+      }
+      await db.saveTxAssignments(server);
+    }
+    for(const k of Object.keys(s.months || {})){
+      const p = s.months[k];
+      if(still(monthRowKey(await db.loadMonth(k)), p, monthRowKey(p.now))) await db.saveMonth(k, p.now);
+    }
+    if(s.template && still(templateRowKey(await db.loadMonthTemplate()), s.template, templateRowKey(s.template.now))) await db.saveMonthTemplate(s.template.now);
+    if(skipped) keepStashCopy(s);
     clearSaveStash();
-    saveLog('stash.replay.ok');
+    saveLog('stash.replay.ok', {skipped});
   }catch(e){
     // Kept, not dropped - the next load tries again. Logged because a stash that silently
     // fails to replay every time looks exactly like "it didn't save" from the outside.
@@ -4043,7 +4095,7 @@ function flushPendingSaves(){
   if(saveTimer){ clearTimeout(saveTimer); saveTimer = null; saveCurrentMonth(); }
   if(templateSaveTimer){
     clearTimeout(templateSaveTimer); templateSaveTimer = null;
-    if(monthTemplate) db.saveMonthTemplate(monthTemplate).then(() => { templateDirty = false; }).catch(()=>{});
+    if(monthTemplate) storeTemplate().catch(()=>{});
   }
 }
 // pagehide rather than beforeunload: beforeunload is unreliable on mobile Safari and blocks
@@ -4073,6 +4125,15 @@ window.addEventListener('focus', () => refreshFromServerOnReturn());
 // picking the phone up and putting it down.
 const REFRESH_AFTER_HIDDEN_MS = 15000;
 let appReady = false, refreshOnReturnBusy = false, hiddenSince = 0;
+function serverSignature(){
+  return JSON.stringify([[...serverMonths].sort(), [...serverTx].sort(), serverTemplate]);
+}
+async function storeTemplate(){
+  const sent = JSON.parse(JSON.stringify(monthTemplate));
+  await db.saveMonthTemplate(sent);
+  serverTemplate = templateRowKey(sent);
+  if(!templateSaveTimer) templateDirty = false;
+}
 async function refreshFromServerOnReturn(){
   if(!appReady || refreshOnReturnBusy || !authUserId) return;
   if(Date.now() - hiddenSince < REFRESH_AFTER_HIDDEN_MS) return;
@@ -4086,14 +4147,21 @@ async function refreshFromServerOnReturn(){
     // txAssignments wholesale, so anything still inside its 500ms debounce would be discarded
     // rather than merged.
     if(saveTimer){ clearTimeout(saveTimer); saveTimer = null; await saveCurrentMonth(); }
-    if(templateSaveTimer){
-      clearTimeout(templateSaveTimer); templateSaveTimer = null;
-      if(monthTemplate){ try{ await db.saveMonthTemplate(monthTemplate); templateDirty = false; }catch(e){} }
-    }
+    if(templateSaveTimer){ clearTimeout(templateSaveTimer); templateSaveTimer = null; }
+    if(templateDirty && monthTemplate){ try{ await storeTemplate(); }catch(e){} }
+    if(monthDirty && !saveTimer) await saveCurrentMonth();
+    if(txDirty && !txSavesWaiting) await saveTxAssignments();
+    await Promise.all([monthSaveChain, txSaveChain, ...[...tableSaveChains.values()].map(st => st.busy)].map(p => Promise.resolve(p).catch(() => {})));
+    // Still unsaved means the save failed, and what is here is the only copy of it.
+    if(monthDirty || templateDirty || txDirty || pendingMonthSaves.size) return;
     // user_settings.current_month is whichever month the OTHER device last looked at, so
     // loadEverything() would otherwise drag this one there just for coming back to the tab.
     const viewing = settings.currentMonth;
-    await loadEverything();
+    const before = serverSignature();
+    if(!await loadEverything({unlessEdited: true})) return;
+    // Each entry is a whole month and every link as they were, so undoing one would take the other
+    // device's work back out with it.
+    if(serverSignature() !== before) undoStack = [];
     if(existingMonths.includes(viewing)) settings.currentMonth = viewing;
     saveLog('refresh.return', {key: settings.currentMonth});
     applyTheme();
@@ -4123,6 +4191,7 @@ function queueTableSave(table, run){
   const st = tableSaveChains.get(table) || {};
   tableSaveChains.set(table, st);
   st.next = run;
+  localEdits++;
   if(st.busy) return st.busy;
   st.busy = (async () => {
     let firstErr = null;
@@ -4174,7 +4243,7 @@ function noteMonthWrite(key, data, writing){
 function putMonth(key, data){
   const json = JSON.stringify(data), copy = JSON.parse(json);
   pendingMonthSaves.set(key, json);
-  const run = monthSaveChain.then(() => writeWithSession(() => db.saveMonth(key, copy)));
+  const run = monthSaveChain.then(() => writeWithSession(() => db.saveMonth(key, copy))).then(() => { serverMonths.set(key, monthRowKey(copy)); });
   monthSaveChain = run.catch(() => {});
   return noteMonthWrite(key, data, run.then(() => {
     if(pendingMonthSaves.get(key) === json) pendingMonthSaves.delete(key);
@@ -4187,6 +4256,7 @@ function monthReadGuard(){ return {versions: {...monthVersion}, busy: new Set(Ob
 function absorbMonthRow(key, row, guard){
   if(guard.busy.has(key) || pendingMonthSaves.has(key) || (monthVersion[key]||0) !== (guard.versions[key]||0)) return;
   const before = row && JSON.stringify([row.income, row.categories]);
+  if(row) serverMonths.set(key, monthRowKey(row)); else serverMonths.delete(key);
   const data = monthRowToData(row);
   if(data && before !== JSON.stringify([data.income, data.categories])) monthsMissingIds.add(key); else monthsMissingIds.delete(key);
   monthCache.set(key, data ? JSON.stringify(data) : null);
@@ -4234,7 +4304,23 @@ function computeRollingAverageFromMonths(dataList){
   return result;
 }
 
-async function loadEverything(){
+// A failed read must never pass for an empty one: the app would carry on as though there were no
+// links, no months or no records, and the next save would make that true.
+async function readOrFail(read){
+  for(let tries = 0; ; tries++){
+    try{ return await read(); }
+    catch(e){ if(tries >= 2) throw e; await new Promise(r => setTimeout(r, 400 * (tries + 1))); }
+  }
+}
+// For tables that may not have been created yet, which is the one failure that does mean empty.
+async function readIfThere(read, missing){
+  try{ return await read(); }
+  catch(e){ if(e && (e.code === '42P01' || e.code === 'PGRST205')) return missing; return readOrFail(read); }
+}
+// Answers false, having changed nothing, when unlessEdited is set and something was edited here
+// while the reads were out.
+async function loadEverything(opts){
+  const editsBefore = localEdits;
   // All 12 of these are independent reads with no dependency on each other's result —
   // firing them one at a time (the original code awaited each before starting the
   // next) turned every login/app-load into a 12-deep chain of Supabase round-trips.
@@ -4245,27 +4331,28 @@ async function loadEverything(){
     monthlyCostItems, templateRow, txAssignmentsRes, txRulesRes, transferRulesRes, incomeSourceRow, priceChangeNotesRes,
     monthClosesRes, recordArchivesRes
   ] = await Promise.all([
-    db.loadSettings().catch(() => null),
+    readOrFail(() => db.loadSettings()),
     // Every month whole rather than a list of their names: it is one request either way, and it
     // is what the first month, the dashboard and changing month all go on to need.
-    db.loadAllMonths().catch(() => null),
-    db.loadTechItems().catch(() => []),
-    db.loadGrocery().catch(() => ({items:[], days:30, eatOut:5})),
-    db.loadRecurringCosts().catch(() => []),
-    db.loadMtg().catch(() => ({rows:[]})),
-    db.loadMonthlyCosts().catch(() => []),
-    db.loadMonthTemplate().catch(() => null),
-    db.loadTxAssignments().catch(() => ({})),
-    db.loadTxRules().catch(() => ({})),
+    readOrFail(() => db.loadAllMonths()),
+    readOrFail(() => db.loadTechItems()),
+    readOrFail(() => db.loadGrocery()),
+    readOrFail(() => db.loadRecurringCosts()),
+    readOrFail(() => db.loadMtg()),
+    readOrFail(() => db.loadMonthlyCosts()),
+    readOrFail(() => db.loadMonthTemplate()),
+    readOrFail(() => db.loadTxAssignments()),
+    readOrFail(() => db.loadTxRules()),
     // Falls back to {} until the up_transfer_rules migration has been run - see schema.sql.
-    db.loadTransferRules().catch(() => ({})),
-    db.loadIncomeSource().catch(() => null),
-    db.loadPriceChangeNotes().catch(() => ({})),
+    readIfThere(() => db.loadTransferRules(), {}),
+    readOrFail(() => db.loadIncomeSource()),
+    readOrFail(() => db.loadPriceChangeNotes()),
     // null (not []) marks "the month_closes table isn't there yet" so the close panel can say
     // so rather than silently presenting itself as able to record anything - see schema.sql.
-    db.loadMonthCloses().catch(() => null),
-    db.loadRecordArchives().catch(() => null)
+    readIfThere(() => db.loadMonthCloses(), null),
+    readIfThere(() => db.loadRecordArchives(), null)
   ]);
+  if(opts && opts.unlessEdited && localEdits !== editsBefore) return false;
   recordArchivesAvailable = recordArchivesRes !== null;
   recordArchives = recordArchivesRes || [];
   monthClosesAvailable = monthClosesRes !== null;
@@ -4306,16 +4393,11 @@ async function loadEverything(){
     try{ await db.saveSettings({ display_name: pendingName }); displayName = pendingName; }catch(e){}
     try{ localStorage.removeItem('pendingDisplayName'); }catch(e){}
   }
-  if(monthRows){
-    const read = new Set(monthRows.map(r => r.month_key));
-    [...monthCache.keys()].forEach(k => { if(!read.has(k)) absorbMonthRow(k, null, monthsGuard); });
-    monthRows.forEach(r => absorbMonthRow(r.month_key, r, monthsGuard));
-    allMonthsLoadedAt = Date.now();
-    existingMonths = [...monthCache.keys()].filter(k => monthCache.get(k)).sort();
-  } else {
-    allMonthsLoadedAt = 0;
-    existingMonths = (await db.listMonthKeys().catch(() => []) || []).sort();
-  }
+  const read = new Set(monthRows.map(r => r.month_key));
+  [...monthCache.keys()].forEach(k => { if(!read.has(k)) absorbMonthRow(k, null, monthsGuard); });
+  monthRows.forEach(r => absorbMonthRow(r.month_key, r, monthsGuard));
+  allMonthsLoadedAt = Date.now();
+  existingMonths = [...monthCache.keys()].filter(k => monthCache.get(k)).sort();
   techItems = techItemsRes || [];
   grocery = groceryRes || {items:[], days:30, eatOut:5};
   recurringCosts = { items: recurringRes || [] };
@@ -4324,7 +4406,9 @@ async function loadEverything(){
   // to start blank, and the seed would refill it on every load.
   monthlyCosts = { items: monthlyCostItems || [] };
   monthTemplate = templateRow ? { income: templateRow.income, categories: templateRow.categories, goal: Number(templateRow.goal)||0, ...(templateRow.income_emoji!=null?{incomeEmoji:templateRow.income_emoji}:{}) } : null;
+  serverTemplate = templateRowKey(templateRow);
   txAssignments = txAssignmentsRes || {};
+  serverTx = new Map(Object.entries(txAssignments).map(([id, a]) => [id, txRowKey(a)]));
   markTxAssignmentsChanged();
   txRules = txRulesRes || {};
   transferRules = transferRulesRes || {};
@@ -4333,6 +4417,7 @@ async function loadEverything(){
   priceChangeNotes = priceChangeNotesRes || {};
   ensureTemplateIds();
   if(!existingMonths.includes(settings.currentMonth) && existingMonths.length){ settings.currentMonth = existingMonths[existingMonths.length-1]; }
+  return true;
 }
 
 /* ===================== ledger rendering ===================== */
@@ -7799,10 +7884,11 @@ async function seedStarterDataIfNewAccount(currentMonthKey){
 let templateSaveTimer = null;
 function scheduleTemplateSave(){
   templateDirty = true;
+  localEdits++;
   clearTimeout(templateSaveTimer);
   templateSaveTimer = setTimeout(async () => {
     templateSaveTimer = null;
-    try{ await db.saveMonthTemplate(monthTemplate); templateDirty = false; clearSaveStashIfClean(); updateTemplateStatus(); }catch(e){}
+    try{ await storeTemplate(); clearSaveStashIfClean(); updateTemplateStatus(); }catch(e){}
   }, 500);
 }
 // What the job's pay line SHOULD say, from the annual income and cadence - 0 when that can't be
@@ -8824,6 +8910,7 @@ async function switchToMonth(key){
   if(!allMonthsLoadedAt) await loadMonthsBatch(keys);
   if(mine !== monthSwitch) return;
   const shown = JSON.stringify(keys.map(k => monthCache.get(k) || null));
+  const serverBefore = serverMonths.get(key);
   const needsSave = showMonth(key, avgKeys);
   if(fresh || !allMonthsLoadedAt){ if(needsSave) scheduleSave(); return; }
   // Shown from memory, so check it against the server. Nothing the app adjusted by itself on the
@@ -8832,6 +8919,7 @@ async function switchToMonth(key){
   const untouched = () => mine === monthSwitch && !monthDirty && !saveTimer && (monthData && JSON.stringify(monthData)) === asDrawn;
   loadMonthsBatch(keys).then(() => {
     if(!untouched()) return;
+    if(serverMonths.get(key) !== serverBefore) undoStack = [];
     const changed = JSON.stringify(keys.map(k => monthCache.get(k) || null)) !== shown;
     if(changed && document.activeElement && document.activeElement.closest('#view-ledger input, #view-ledger textarea')) return;
     if(changed ? showMonth(key, avgKeys) : needsSave) scheduleSave();
@@ -15136,7 +15224,14 @@ document.getElementById('acctSaveBtn').addEventListener('click', async () => {
   // Before loading, so anything a previous session couldn't finish writing is on the server by
   // the time the load reads it - see stashUnsavedState.
   await replayStashedSave();
-  await loadEverything();
+  try{ await loadEverything(); }
+  catch(e){
+    console.warn('[budget] could not load:', e);
+    // Stops here. An app drawn from nothing looks like lost data and would save over the real thing.
+    document.body.insertAdjacentHTML('beforeend', `<div class="load-failed" role="alert"><p>Your budget couldn’t be loaded. Nothing has been changed.</p><button class="mini-btn gold" onclick="location.reload()">Try again</button></div>`);
+    dismissSplash();
+    return;
+  }
   // Names are measured as they are drawn, so a late font is given a moment - but not the app.
   await Promise.race([fontsIn, new Promise(r => setTimeout(r, 400))]);
   applyTheme();

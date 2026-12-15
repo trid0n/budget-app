@@ -3054,3 +3054,16 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     in `platform_hidden.recordNames`, since that jsonb column already exists and a new one would need a
     migration. Use `recordLabel(f)`, never `FEATURE_LABELS[f]`, for anything shown. Display only:
     `tplSourceFor` still matches template lines by the lines' own names.
+153. **Four ways the app could uncross lines or drop links by itself, all reproduced and fixed.**
+    Reported as "you uncrossed a bunch of my December items and de-linked them". **Which one hit the
+    live data is NOT known, and that data has NOT been repaired yet.**
+    - A stash left by a device killed mid-save was replayed at its next open, however much later, as a
+      whole old month plus every link. It now carries what it was based on (`base`) and only applies
+      where the server still holds that. Otherwise it is kept in `localStorage.pendingSaveNotApplied`,
+      as are old-format (v1) stashes. **Either may help with recovery.**
+    - A failed read on return passed for an empty one (`.catch(() => ({}))`), and the next save deleted
+      every link. Reads go through `readOrFail`/`readIfThere`; a failed load changes nothing.
+    - Anything edited while a refresh was running was overwritten (`unlessEdited`, `localEdits`).
+    - Undo after picking up the other device's work took that work out too; the stack is cleared then.
+    `saveTxAssignments` sends only changed links (`serverTx`). **Still open**: a month is saved whole, so
+    two devices editing the same month at once can still overwrite each other.
