@@ -3011,3 +3011,18 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     height instead.
 145. **A section header shows its change since the close only when folded** (CSS on `.close-delta`).
     Open, it repeated its lines' own changes and read as another item.
+
+146. **Months are kept in memory, so changing month draws at once.** `loadEverything` reads every month
+    in one request into `monthCache` (JSON per key, so a caller can't edit the kept copy).
+    `switchToMonth` draws from it, then re-reads in the background (unless read in the last 15s) and
+    redraws only if the server differs and nothing has been touched. Measured on 18 months / 1,944
+    assignments at 150ms a round trip: month change ~700ms → ~100ms, start-up 2.3s → 0.66s.
+    - **Every whole-month write goes through `putMonth`**: queued in order, from a copy taken at call
+      time, kept in `pendingMonthSaves` until confirmed. The stash carries all of those, not just the
+      open month. Never call `db.saveMonth` directly, or the cache goes stale.
+    - A month merely visited is written only if opening it changed something, and only once the server
+      copy has been compared, or a stale copy would overwrite the other device.
+    - Half the old cost was layout: row measuring read and wrote in turn. `measureThenApply` reads all
+      rows first. `withRenderMemo` holds per-draw lookups (transactions by item, close lines).
+    - The splash lifts once the Budget tab is drawn; Up fills in after. The two start-up dialogs still
+      wait for Up. Assignment pages load in parallel, using last time's count as the guess.

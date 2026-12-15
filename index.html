@@ -10,6 +10,8 @@
      replaced had too many strokes to survive that size, and heavier ones to compensate. -->
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236F93E8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.6' stroke-width='1.5'/%3E%3Cline x1='12' y1='7.4' x2='12' y2='16.6' stroke-width='1.4'/%3E%3Cpath d='M14.1 9.9c0-.95-.95-1.6-2.1-1.6s-2.1.65-2.1 1.6.95 1.45 2.1 1.9 2.1.95 2.1 1.9-.95 1.6-2.1 1.6-2.1-.65-2.1-1.6' stroke-width='1.4'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://ajhsebrgpcsvkefcezdz.supabase.co" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -2913,6 +2915,11 @@ const db = {
     const { error } = await sb.from('months').upsert({ user_id: authUserId, month_key: key, goal_transferred: !!v }, { onConflict: 'user_id,month_key' });
     if(error) throw error;
   },
+  async loadAllMonths(){
+    const { data, error } = await sb.from('months').select('*').eq('user_id', authUserId);
+    if(error) throw error;
+    return data || [];
+  },
   async listMonthKeys(){
     const { data, error } = await sb.from('months').select('month_key').eq('user_id', authUserId);
     if(error) throw error;
@@ -3049,16 +3056,28 @@ const db = {
   // Ordered because range() without a stable sort can overlap or skip rows between pages.
   async loadTxAssignments(){
     const out = {};
-    let from = 0;
-    for(;;){
-      const { data, error } = await sb.from('tx_assignments').select('*').eq('user_id', authUserId)
+    let total = null;
+    const page = async (from, count) => {
+      const res = await sb.from('tx_assignments').select('*', count ? {count: 'exact'} : undefined).eq('user_id', authUserId)
         .order('tx_id', { ascending: true }).range(from, from + 999);
-      if(error) throw error;
-      const rows = data || [];
-      rows.forEach(r => { out[r.tx_id] = { catId: r.cat_id, itemId: r.item_id, monthKey: r.month_key, desc: r.description, itemName: r.item_name, date: r.tx_date, txAmt: r.tx_amount, excluded: r.excluded }; });
+      if(res.error) throw res.error;
+      if(count) total = res.count;
+      return res.data || [];
+    };
+    const keep = rows => rows.forEach(r => { out[r.tx_id] = { catId: r.cat_id, itemId: r.item_id, monthKey: r.month_key, desc: r.description, itemName: r.item_name, date: r.tx_date, txAmt: r.tx_amount, excluded: r.excluded }; });
+    // As many pages at once as there were last time, then one at a time for any the guess missed.
+    let hint = 0;
+    try{ hint = Number(localStorage.getItem('txRowCount')) || 0; }catch(e){}
+    const pages = await Promise.all(Array.from({length: Math.floor(hint / 1000) + 1}, (_, i) => page(i * 1000, i === 0)));
+    let from = 0;
+    for(const rows of pages){ keep(rows); from += rows.length; if(rows.length < 1000) break; }
+    while(total == null || from < total){
+      const rows = await page(from);
       if(!rows.length) break;
+      keep(rows);
       from += rows.length;
     }
+    try{ localStorage.setItem('txRowCount', from); }catch(e){}
     // Seeded here so the first save of the session knows what's already stored and can tell a
     // genuine removal from a row it simply hasn't seen yet - see saveTxAssignments.
     lastSavedTxIds = new Set(Object.keys(out));
@@ -3394,9 +3413,27 @@ function incomeReceived(item, landed){
   const b = incomeBudget(item);
   return b > 0 ? coversBudget(landed, b) : landed > 0;
 }
+// Lookups every row needs, worked out once per draw instead of once per row. Only ever alive
+// inside one synchronous render, so nothing can change underneath it.
+let renderMemo = null;
+function withRenderMemo(draw){
+  if(renderMemo) return draw();
+  renderMemo = {};
+  try{ return draw(); } finally { renderMemo = null; }
+}
+function txIdsByItem(){
+  const out = new Map();
+  for(const txId in txAssignments){
+    const a = txAssignments[txId], k = a.catId + '|' + a.itemId;
+    if(a.excluded || a.monthKey !== settings.currentMonth) continue;
+    if(out.has(k)) out.get(k).push(txId); else out.set(k, [txId]);
+  }
+  return out;
+}
 function getTxsForItem(catId, itemId){
   const results = [];
-  for(const txId in txAssignments){
+  const ids = renderMemo ? ((renderMemo.tx = renderMemo.tx || txIdsByItem()).get(catId + '|' + itemId) || []) : Object.keys(txAssignments);
+  for(const txId of ids){
     const a = txAssignments[txId];
     if(a.excluded) continue;
     if(a.catId === catId && a.itemId === itemId && a.monthKey === settings.currentMonth){
@@ -3855,13 +3892,11 @@ async function saveCurrentMonth(){
   const key = settings.currentMonth;
   saveLog('month.save.start', {key, items: monthData.categories.reduce((s,c)=>s+c.items.length,0)});
   try{
-    // `key`, not settings.currentMonth re-read here: writeWithSession can await a refresh
-    // between the attempt and the retry, and item 32 is what happens when a write's target is
-    // read from mutable global state at fire time instead of captured when it was scheduled.
-    await writeWithSession(() => db.saveMonth(key, monthData));
+    await putMonth(key, monthData);
     saveLog('month.save.ok', {key, keyAtFinish: settings.currentMonth});
-    if(!existingMonths.includes(settings.currentMonth)){ existingMonths.push(settings.currentMonth); existingMonths.sort(); }
-    monthDirty = false;
+    if(!existingMonths.includes(key)){ existingMonths.push(key); existingMonths.sort(); }
+    // Not for a month since left, nor with another edit already waiting.
+    if(settings.currentMonth === key && !saveTimer) monthDirty = false;
     // The stash only exists to cover a save that didn't finish. One that did makes it stale,
     // and a stale stash replayed on the next load would undo whatever came after it.
     clearSaveStashIfClean();
@@ -3889,20 +3924,23 @@ const SAVE_STASH_KEY = 'pendingSave';
 // truthiness and an empty object would still be replayed.
 function stashUnsavedState(){
   if(!authUserId){ saveLog('stash.skipped', {reason:'no authUserId'}); return; }
-  if(!monthDirty && !templateDirty && !txDirty){ saveLog('stash.skipped', {reason:'nothing pending'}); return; }
+  const months = Object.fromEntries([...pendingMonthSaves].map(([k, json]) => [k, JSON.parse(json)]));
+  if(monthDirty && monthData) months[settings.currentMonth] = monthData;
+  const anyMonth = Object.keys(months).length > 0;
+  if(!anyMonth && !templateDirty && !txDirty){ saveLog('stash.skipped', {reason:'nothing pending'}); return; }
   try{
     const payload = JSON.stringify({
       v: 1, userId: authUserId, monthKey: settings.currentMonth, savedAt: Date.now(),
-      ...(monthDirty && monthData ? {month: monthData} : {}),
+      ...(anyMonth ? {months} : {}),
       ...(templateDirty && monthTemplate ? {template: monthTemplate} : {}),
       ...(txDirty ? {txAssignments} : {})
     });
     localStorage.setItem(SAVE_STASH_KEY, payload);
-    saveLog('stash.written', {bytes: payload.length, month: monthDirty, template: templateDirty, tx: txDirty, n: Object.keys(txAssignments).length, key: settings.currentMonth});
+    saveLog('stash.written', {bytes: payload.length, month: anyMonth, template: templateDirty, tx: txDirty, n: Object.keys(txAssignments).length, key: settings.currentMonth});
   }catch(e){ saveLog('stash.FAILED', {err: String(e && e.message || e)}); }
 }
 function clearSaveStash(){ try{ localStorage.removeItem(SAVE_STASH_KEY); }catch(e){} }
-function clearSaveStashIfClean(){ if(!monthDirty && !templateDirty && !txDirty) clearSaveStash(); }
+function clearSaveStashIfClean(){ if(!monthDirty && !pendingMonthSaves.size && !templateDirty && !txDirty) clearSaveStash(); }
 // Replayed before loadEverything() so the server is correct by the time anything reads it,
 // rather than having to reconcile a stash against already-loaded state.
 async function replayStashedSave(){
@@ -3915,6 +3953,7 @@ async function replayStashedSave(){
   try{
     if(s.txAssignments){ lastSavedTxIds = new Set(); await db.saveTxAssignments(s.txAssignments); }
     if(s.month && s.monthKey) await db.saveMonth(s.monthKey, s.month);
+    for(const k of Object.keys(s.months || {})) await db.saveMonth(k, s.months[k]);
     if(s.template) await db.saveMonthTemplate(s.template);
     clearSaveStash();
     saveLog('stash.replay.ok');
@@ -3994,8 +4033,8 @@ async function refreshFromServerOnReturn(){
   }catch(e){ console.warn('[budget] could not refresh from the server on return:', e); }
   finally{ refreshOnReturnBusy = false; }
 }
-async function saveMonthIncomeEmoji(){ if(!monthData) return; try{ await db.saveMonthIncomeEmoji(settings.currentMonth, monthData.incomeEmoji); }catch(e){} }
-async function saveGoalTransferred(){ if(!monthData) return; try{ await db.saveMonthGoalTransferred(settings.currentMonth, monthData.goalTransferred); }catch(e){} }
+async function saveMonthIncomeEmoji(){ if(!monthData) return; try{ await noteMonthWrite(settings.currentMonth, monthData, db.saveMonthIncomeEmoji(settings.currentMonth, monthData.incomeEmoji)); }catch(e){} }
+async function saveGoalTransferred(){ if(!monthData) return; try{ await noteMonthWrite(settings.currentMonth, monthData, db.saveMonthGoalTransferred(settings.currentMonth, monthData.goalTransferred)); }catch(e){} }
 async function saveTemplateIncomeEmoji(){ if(!monthTemplate) return; try{ await db.saveTemplateIncomeEmoji(monthTemplate.incomeEmoji); }catch(e){} }
 // Every record table below is written DELETE-all then INSERT-all, and saved on every
 // keystroke. Two saves therefore overlap: both can DELETE before either INSERTs, and the
@@ -4033,23 +4072,72 @@ function monthRowToData(row){
   return row ? withIds({ income: row.income, categories: row.categories, notes: row.notes, goal: Number(row.goal)||0, goalTransferred: row.goal_transferred === true, ...(row.income_emoji!=null?{incomeEmoji:row.income_emoji}:{}) }) : null;
 }
 async function loadMonth(key){
-  try{ const row = await db.loadMonth(key); return monthRowToData(row); }catch(e){ return null; }
+  try{ await monthSaveChain; return monthRowToData(await db.loadMonth(key)); }catch(e){ return null; }
 }
+// Every month read this session, as JSON so a caller can never change the kept copy by editing
+// what it was handed. This is what lets a month be drawn the moment it is asked for; the server
+// is still read behind it, since the other device may have changed it (see switchToMonth).
+const monthCache = new Map();
+let allMonthsLoadedAt = 0;             // 0 until every month has been read once
+const MONTHS_FRESH_MS = 15000;
+const monthVersion = {};               // bumped by each write here, so a read begun before it loses
+const monthWritesInFlight = {};
+const pendingMonthSaves = new Map();   // not confirmed by the server yet: key -> JSON
+const monthsMissingIds = new Set();    // read without ids, so given new ones that need storing
+let monthSaveChain = Promise.resolve();
+function cachedMonth(key){ const s = monthCache.get(key); return s ? JSON.parse(s) : null; }
+function noteMonthWrite(key, data, writing){
+  monthCache.set(key, JSON.stringify(data));
+  monthVersion[key] = (monthVersion[key]||0) + 1;
+  monthWritesInFlight[key] = (monthWritesInFlight[key]||0) + 1;
+  const done = () => { monthWritesInFlight[key]--; monthVersion[key]++; };
+  writing.then(done, done);
+  return writing;
+}
+// The only way a whole month is written. In order, because two writes of one month that land the
+// wrong way round leave the older one stored; and from a copy taken now, because the month on
+// screen can be a different one by the time this one's turn comes.
+function putMonth(key, data){
+  const json = JSON.stringify(data), copy = JSON.parse(json);
+  pendingMonthSaves.set(key, json);
+  const run = monthSaveChain.then(() => writeWithSession(() => db.saveMonth(key, copy)));
+  monthSaveChain = run.catch(() => {});
+  return noteMonthWrite(key, data, run.then(() => {
+    if(pendingMonthSaves.get(key) === json) pendingMonthSaves.delete(key);
+    monthsMissingIds.delete(key);
+  }));
+}
+function monthReadGuard(){ return {versions: {...monthVersion}, busy: new Set(Object.keys(monthWritesInFlight).filter(k => monthWritesInFlight[k] > 0))}; }
+// Keeps what was read, except for a month written to since the read began or not yet saved, where
+// the copy here is the newer one.
+function absorbMonthRow(key, row, guard){
+  if(guard.busy.has(key) || pendingMonthSaves.has(key) || (monthVersion[key]||0) !== (guard.versions[key]||0)) return;
+  const before = row && JSON.stringify([row.income, row.categories]);
+  const data = monthRowToData(row);
+  if(data && before !== JSON.stringify([data.income, data.categories])) monthsMissingIds.add(key); else monthsMissingIds.delete(key);
+  monthCache.set(key, data ? JSON.stringify(data) : null);
+}
+function monthsAreFresh(){ return allMonthsLoadedAt && Date.now() - allMonthsLoadedAt < MONTHS_FRESH_MS; }
 // Loads several months in a single Supabase round-trip. Used anywhere that previously
 // awaited loadMonth() once per month in a loop (rolling averages, the dashboard's full
 // history) — that pattern was N sequential network requests for N months, which is
 // what made the dashboard slow for anyone with more than a few months of history.
 async function loadMonthsBatch(keys){
-  const result = {};
-  try{
-    const byKey = await db.loadMonths(keys);
-    keys.forEach(k => { result[k] = monthRowToData(byKey[k]); });
-    // The open month's latest edit may still be waiting on its save, and the saved copy is
-    // what was just read. Only while dirty: mid month-switch, monthData is the month being left.
-    if(monthDirty && monthData && keys.includes(settings.currentMonth)) result[settings.currentMonth] = JSON.parse(JSON.stringify(monthData));
-  }catch(e){
-    keys.forEach(k => { result[k] = null; });
+  if(!monthsAreFresh()){
+    const guard = monthReadGuard();
+    try{
+      const byKey = await db.loadMonths(keys);
+      keys.forEach(k => absorbMonthRow(k, byKey[k], guard));
+    }catch(e){ /* whatever was read earlier still stands */ }
   }
+  return cachedMonths(keys);
+}
+function cachedMonths(keys){
+  const result = {};
+  keys.forEach(k => { result[k] = cachedMonth(k); });
+  // The open month's latest edit may still be waiting on its save. Only while dirty: mid
+  // month-switch, monthData is the month being left.
+  if(monthDirty && monthData && keys.includes(settings.currentMonth)) result[settings.currentMonth] = JSON.parse(JSON.stringify(monthData));
   return result;
 }
 function computeRollingAverageFromMonths(dataList){
@@ -4077,13 +4165,16 @@ async function loadEverything(){
   // firing them one at a time (the original code awaited each before starting the
   // next) turned every login/app-load into a 12-deep chain of Supabase round-trips.
   // Same root cause as the month-switch delay: run them concurrently instead.
+  const monthsGuard = monthReadGuard();
   const [
-    settingsRow, monthKeys, techItemsRes, groceryRes, recurringRes, mtgRes,
+    settingsRow, monthRows, techItemsRes, groceryRes, recurringRes, mtgRes,
     monthlyCostItems, templateRow, txAssignmentsRes, txRulesRes, transferRulesRes, incomeSourceRow, priceChangeNotesRes,
     monthClosesRes, recordArchivesRes
   ] = await Promise.all([
     db.loadSettings().catch(() => null),
-    db.listMonthKeys().catch(() => []),
+    // Every month whole rather than a list of their names: it is one request either way, and it
+    // is what the first month, the dashboard and changing month all go on to need.
+    db.loadAllMonths().catch(() => null),
     db.loadTechItems().catch(() => []),
     db.loadGrocery().catch(() => ({items:[], days:30, eatOut:5})),
     db.loadRecurringCosts().catch(() => []),
@@ -4141,7 +4232,16 @@ async function loadEverything(){
     try{ await db.saveSettings({ display_name: pendingName }); displayName = pendingName; }catch(e){}
     try{ localStorage.removeItem('pendingDisplayName'); }catch(e){}
   }
-  existingMonths = (monthKeys || []).sort();
+  if(monthRows){
+    const read = new Set(monthRows.map(r => r.month_key));
+    [...monthCache.keys()].forEach(k => { if(!read.has(k)) absorbMonthRow(k, null, monthsGuard); });
+    monthRows.forEach(r => absorbMonthRow(r.month_key, r, monthsGuard));
+    allMonthsLoadedAt = Date.now();
+    existingMonths = [...monthCache.keys()].filter(k => monthCache.get(k)).sort();
+  } else {
+    allMonthsLoadedAt = 0;
+    existingMonths = (await db.listMonthKeys().catch(() => []) || []).sort();
+  }
   techItems = techItemsRes || [];
   grocery = groceryRes || {items:[], days:30, eatOut:5};
   recurringCosts = { items: recurringRes || [] };
@@ -4711,8 +4811,7 @@ function matchCloseLines(rec, m){
 const closeRound = n => Math.round((Number(n)||0) * 100) / 100;
 // null = unchanged (or nothing to compare with); otherwise what it was and how far it has moved.
 function closeChangeFor(catId, item){
-  const rec = latestCloseFor(settings.currentMonth);
-  const lines = rec && matchCloseLines(rec, monthData);
+  const lines = closeLinesNow();
   const hit = lines && lines.now.find(n => n.item.id === item.id && n.catId === catId);
   if(!hit) return null;
   const delta = closeRound((Number(item.amount)||0) - (hit.was ? Number(hit.was.amount)||0 : 0));
@@ -4727,8 +4826,11 @@ function closeMarkHtml(catId, item){
   return `<button type="button" class="amt-of amt-was ${closeDeltaClass(c.delta, c.isIncome)}" data-tx-view-cat="${escapeAttr(catId)}" data-tx-view-item="${escapeAttr(item.id)}" data-tip="${c.was === null ? 'Added since you closed this month' : `Was ${money(c.was)} when you closed this month`} — click to view">${closeDeltaText(c.delta)}</button>`;
 }
 function closeLinesNow(){
+  if(renderMemo && 'close' in renderMemo) return renderMemo.close;
   const rec = latestCloseFor(settings.currentMonth);
-  return rec ? matchCloseLines(rec, monthData) : null;
+  const lines = rec ? matchCloseLines(rec, monthData) : null;
+  if(renderMemo) renderMemo.close = lines;
+  return lines;
 }
 const closeSum = list => closeRound(list.reduce((s, x) => s + (Number((x.item || x).amount)||0), 0));
 function closeHeaderDelta(delta, isIncome){
@@ -4830,8 +4932,7 @@ function closeBarHtml(r, editing){
     ${editing ? '<div class="mc-note" id="mcEditSum"></div>' : notes.length ? `<div class="mc-note">${escapeAttr(notes.join('. '))}</div>` : ''}<div class="close-acts">${acts}</div></div>`);
 }
 function closeRemovedLines(cat){
-  const rec = latestCloseFor(settings.currentMonth);
-  const lines = rec && matchCloseLines(rec, monthData);
+  const lines = closeLinesNow();
   return lines ? lines.was.filter(w => !w.match && !w.isIncome && Math.abs(Number(w.amount)||0) >= 0.005 && (w.cat||'').trim().toLowerCase() === (cat.name||'').trim().toLowerCase()) : [];
 }
 function catRowsHtml(cat){
@@ -5537,7 +5638,8 @@ function rerenderCategoryRows(catId){
   updateAllStrikeWidths();
   playRowMoves(container, before);
 }
-function renderIncome(){
+function renderIncome(){ withRenderMemo(drawIncome); }
+function drawIncome(){
   updateIncomeEmojiSpan(document.getElementById('incomeHdrEmoji'), monthData);
   document.getElementById('incomeRows').innerHTML = itemsForDisplay(monthData.income).map(i => {
     const charged = showsCrossed(i);
@@ -5569,7 +5671,23 @@ function getMirrorSpan(){
   }
   return _mirrorSpan;
 }
+// A name's width never changes for a given font, and putting it in the page to find out costs a
+// layout each time. Emptied when a font arrives, since that is what would change the answer.
+const textWidthMemo = new Map();
+if(document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => textWidthMemo.clear());
 function measureTextWidth(text, cs){
+  const key = [cs.fontFamily, cs.fontSize, cs.fontWeight, cs.fontStyle, cs.letterSpacing, text].join('|');
+  if(textWidthMemo.has(key)) return textWidthMemo.get(key);
+  const w = measureTextWidthInPage(text, cs);
+  if(isWidthSane(text, w)) textWidthMemo.set(key, w);
+  return w;
+}
+// Reads every element before writing any: alternating the two makes the browser lay the whole
+// page out again for each row.
+function measureThenApply(els, measure){
+  [...els].map(measure).forEach(apply => { if(apply) apply(); });
+}
+function measureTextWidthInPage(text, cs){
   const span = getMirrorSpan();
   span.style.fontFamily = cs.fontFamily;
   span.style.fontSize = cs.fontSize;
@@ -5731,9 +5849,10 @@ const strikeBoxObserver = new ResizeObserver(entries => entries.forEach(e => {
   const row = e.target.closest('.lrow');
   if(row && e.target.offsetParent !== null) updateStrikeWidth(row, true);
 }));
-function updateStrikeWidth(row, lengthOnly){
+function updateStrikeWidth(row, lengthOnly){ const apply = measureStrike(row, lengthOnly); if(apply) apply(); }
+function measureStrike(row, lengthOnly){
   const input = row.querySelector('.name-input');
-  if(!input) return;
+  if(!input) return null;
   if(row.classList.contains('charged')) strikeBoxObserver.observe(input);
   const cs = getComputedStyle(input);
   const w = measureTextWidth(input.value, cs);
@@ -5747,15 +5866,17 @@ function updateStrikeWidth(row, lengthOnly){
   // pixels before the first letter and stopped that much short of the last. 1px of overhang
   // each side so the ends read as crossing the letters rather than stopping inside them.
   const textLeft = input.offsetLeft + (parseFloat(cs.paddingLeft)||0);
-  row.style.setProperty('--strike-left', (textLeft - 1) + 'px');
-  row.style.setProperty('--strike-w', Math.max(0, Math.min(safeW + 2, visibleW + 1)) + 'px');
-  if(lengthOnly) return;
-  const strikeTop = computeStrikeTop(input, cs);
-  if(strikeTop != null) row.style.setProperty('--strike-top', strikeTop + 'px');
-  if(!isWidthSane(input.value, w)) requestAnimationFrame(() => requestAnimationFrame(() => updateStrikeWidth(row)));
+  const strikeTop = lengthOnly ? null : computeStrikeTop(input, cs);
+  return () => {
+    row.style.setProperty('--strike-left', (textLeft - 1) + 'px');
+    row.style.setProperty('--strike-w', Math.max(0, Math.min(safeW + 2, visibleW + 1)) + 'px');
+    if(lengthOnly) return;
+    if(strikeTop != null) row.style.setProperty('--strike-top', strikeTop + 'px');
+    if(!isWidthSane(input.value, w)) requestAnimationFrame(() => requestAnimationFrame(() => updateStrikeWidth(row)));
+  };
 }
 function updateAllStrikeWidths(){
-  document.querySelectorAll('#view-ledger .lrow').forEach(r => updateStrikeWidth(r));
+  measureThenApply(document.querySelectorAll('#view-ledger .lrow'), r => measureStrike(r));
   releaseInstantStrikes();
   renderStrikeDebugPanel();
 }
@@ -5770,8 +5891,9 @@ function releaseInstantStrikes(){
   void document.body.offsetHeight;
   rows.forEach(r => r.classList.remove('strike-instant'));
 }
-function updateCatNameWidth(input){
-  if(!input || input.offsetParent === null) return;
+function updateCatNameWidth(input){ const apply = measureCatName(input); if(apply) apply(); }
+function measureCatName(input){
+  if(!input || input.offsetParent === null) return null;
   const cs = getComputedStyle(input);
   const text = input.value || input.getAttribute('placeholder') || '';
   const w = measureTextWidth(text, cs);
@@ -5783,14 +5905,26 @@ function updateCatNameWidth(input){
     const cap = Math.max(60, header.getBoundingClientRect().width - 160);
     desired = Math.min(desired, cap);
   }
-  input.style.setProperty('--name-w', Math.max(20, desired) + 'px');
-  if(!isWidthSane(text, w)) requestAnimationFrame(() => requestAnimationFrame(() => updateCatNameWidth(input)));
+  return () => {
+    input.style.setProperty('--name-w', Math.max(20, desired) + 'px');
+    if(!isWidthSane(text, w)) requestAnimationFrame(() => requestAnimationFrame(() => updateCatNameWidth(input)));
+  };
 }
 function updateAllCatNameWidths(){
-  document.querySelectorAll('.sh-name-input').forEach(updateCatNameWidth);
+  measureThenApply(document.querySelectorAll('.sh-name-input'), measureCatName);
 }
 function updateItemNameWidthFor(input){
-  if(!input || input.offsetParent === null) return;
+  const apply = measureItemName(input);
+  if(!apply) return;
+  apply();
+  // The strike is capped at the input's visible width, so one measured before this resize stays
+  // cut off at the default 80px box - every crossed-off name stopped at the same ~65px however
+  // long it was. Re-measure it against the width just set.
+  const row = input.closest('.lrow');
+  if(row && row.classList.contains('charged') && row.closest('#view-ledger')) updateStrikeWidth(row);
+}
+function measureItemName(input){
+  if(!input || input.offsetParent === null) return null;
   const cs = getComputedStyle(input);
   const text = input.value || input.getAttribute('placeholder') || '';
   const w = measureTextWidth(text, cs);
@@ -5820,12 +5954,10 @@ function updateItemNameWidthFor(input){
     const cap = Math.max(20, row.getBoundingClientRect().width - reserved);
     desired = Math.min(desired, cap);
   }
-  input.style.setProperty('--item-name-w', Math.max(20, desired) + 'px');
-  // The strike is capped at the input's visible width, so one measured before this resize stays
-  // cut off at the default 80px box - every crossed-off name stopped at the same ~65px however
-  // long it was. Re-measure it against the width just set.
-  if(row && row.classList.contains('charged') && row.closest('#view-ledger')) updateStrikeWidth(row);
-  if(!isWidthSane(text, w)) requestAnimationFrame(() => requestAnimationFrame(() => updateItemNameWidthFor(input)));
+  return () => {
+    input.style.setProperty('--item-name-w', Math.max(20, desired) + 'px');
+    if(!isWidthSane(text, w)) requestAnimationFrame(() => requestAnimationFrame(() => updateItemNameWidthFor(input)));
+  };
 }
 function updateRtableNameWidth(input){
   if(!input || input.offsetParent === null) return;
@@ -5847,7 +5979,9 @@ function updateAllRtableNameWidths(){
   document.querySelectorAll('#view-other table.rtable input:not(.num-in)').forEach(updateRtableNameWidth);
 }
 function updateAllItemNameWidths(){
-  document.querySelectorAll('#view-ledger .leaf-name input.name-input').forEach(updateItemNameWidthFor);
+  measureThenApply(document.querySelectorAll('#view-ledger .leaf-name input.name-input'), measureItemName);
+  // After, not before: a strike is capped at its name box, so it has to see the width just set.
+  measureThenApply(document.querySelectorAll('#view-ledger .lrow.charged'), r => measureStrike(r));
 }
 function updateAllTplItemNameWidths(){
   document.querySelectorAll('#view-template .leaf-name input.name-input').forEach(updateItemNameWidthFor);
@@ -7300,7 +7434,8 @@ async function restoreTemplateOrder(){
   renderGroups(); updateSummary(); scheduleSave();
   toast('Categories reordered to match your template');
 }
-function renderGroups(){
+function renderGroups(){ withRenderMemo(drawGroups); }
+function drawGroups(){
   ensureCategoryColumns();
   document.getElementById('groupsWrap0').classList.remove('drag-over-col');
   document.getElementById('groupsWrap1').classList.remove('drag-over-col');
@@ -7310,11 +7445,10 @@ function renderGroups(){
   document.getElementById('groupsWrap0').innerHTML = cols[0].map(groupHtml).join('') || '<div style="padding:20px;color:var(--ink-faint);font-size:.85rem;" data-drop-empty="0">No categories</div>';
   document.getElementById('groupsWrap1').innerHTML = (cols[1].map(groupHtml).join('') + removedCategoriesHtml()) || '<div style="padding:20px;color:var(--ink-faint);font-size:.85rem;" data-drop-empty="1"></div>';
   if(anyInlinePanelsOpen()) renderOpenInlinePanels();
-  updateAllStrikeWidths(); updateAllCatNameWidths(); updateAllItemNameWidths();
+  updateAllCatNameWidths(); updateAllItemNameWidths(); updateAllStrikeWidths();
 }
 function renderLedger(){
-  renderIncome();
-  renderGroups();
+  withRenderMemo(() => { renderIncome(); renderGroups(); });
   updateSummary();
   updateAllNameTooltips();
 }
@@ -7455,7 +7589,7 @@ function crossOffPaidLines(){
   monthData.income.forEach(i => { if(!i.uncrossed && paidByTransactions('income', i, landed)) i.charged = true; });
   monthData.categories.forEach(c => (c.items || []).forEach(i => { if(!i.uncrossed && paidByTransactions(c.id, i, landed)) i.charged = true; }));
 }
-async function finishLoadMonth(){
+async function finishLoadMonth(opts){
   document.getElementById('monthEmptyState').style.display='none';
   document.getElementById('monthContent').style.display='block';
   document.getElementById('notesArea').value = monthData.notes || '';
@@ -7465,7 +7599,7 @@ async function finishLoadMonth(){
   renderLedger();
   refreshInsertDropdowns();
   updateTemplateStatus();
-  scheduleSave();
+  if(!(opts && opts.noSave)) scheduleSave();
 }
 function updateTemplateStatus(){
   const el = document.getElementById('templateStatus');
@@ -7513,7 +7647,7 @@ async function seedStarterDataIfNewAccount(currentMonthKey){
   try{ await db.saveMonthTemplate(monthTemplate); }catch(e){ return; }
   const firstMonth = buildFromTemplate();
   try{
-    await db.saveMonth(currentMonthKey, firstMonth);
+    await putMonth(currentMonthKey, firstMonth);
     existingMonths = [currentMonthKey];
   }catch(e){}
 }
@@ -8506,36 +8640,56 @@ async function buildRollingAverageLookup(key, monthsBack){
   const byKey = await loadMonthsBatch(keys);
   return computeRollingAverageFromMonths(keys.map(k => byKey[k]));
 }
+let monthSwitch = 0;
 async function switchToMonth(key){
   // A pending debounced save still belongs to the month being left. saveCurrentMonth() reads
-  // settings.currentMonth, so changing it first would either write the outgoing month's data
-  // under the incoming key, or lose it outright when monthData is replaced below. Flush first.
+  // settings.currentMonth, so changing it first would write the outgoing month's data under the
+  // incoming key. Started here but not waited for: it has already taken its own copy.
   saveLog('month.switch', {from: settings.currentMonth, to: key, hadPendingSave: !!saveTimer});
-  if(saveTimer){ clearTimeout(saveTimer); saveTimer = null; await saveCurrentMonth(); }
+  if(saveTimer){ clearTimeout(saveTimer); saveTimer = null; saveCurrentMonth(); }
+  monthDirty = false;
+  const mine = ++monthSwitch;
   pendingNewItemIds.clear();   // "just added" only means in the month you added it in
   settings.currentMonth = key;
   closeSumOpen = false;
   closeOnlyChanged = false;
   saveSettings();
   renderMonthDropdown();
-  // The current month, the previous month (for comparison), and the rolling-average
-  // lookback months are all independent reads — batch them into a single Supabase
-  // round-trip instead of one request per month (previously 6 concurrent requests,
-  // before that 6 sequential ones).
-  const prevKey = addMonths(key, -1);
+  // This month, the one before it (for comparison) and the rolling-average months, in one read.
   const avgKeys = [];
   for(let i=1; i<=ROLLING_AVG_MONTHS; i++) avgKeys.push(addMonths(key, -i));
-  const byKey = await loadMonthsBatch([key, prevKey, ...avgKeys]);
-  const data = byKey[key];
-  prevMonthCompareData = byKey[prevKey] || null;
-  rollingAvgLookup = computeRollingAverageFromMonths(avgKeys.map(k => byKey[k]));
-  if(data){ monthData = data; settleSourceItemsIfPeriodClosed(); await finishLoadMonth(); }
+  const keys = [key, ...avgKeys];
+  const fresh = monthsAreFresh();
+  if(!allMonthsLoadedAt) await loadMonthsBatch(keys);
+  if(mine !== monthSwitch) return;
+  const shown = JSON.stringify(keys.map(k => monthCache.get(k) || null));
+  const needsSave = showMonth(key, avgKeys);
+  if(fresh || !allMonthsLoadedAt){ if(needsSave) scheduleSave(); return; }
+  // Shown from memory, so check it against the server. Nothing the app adjusted by itself on the
+  // way in is saved until that answers: it would put an old copy over the other device's work.
+  const asDrawn = monthData && JSON.stringify(monthData);
+  const untouched = () => mine === monthSwitch && !monthDirty && !saveTimer && (monthData && JSON.stringify(monthData)) === asDrawn;
+  loadMonthsBatch(keys).then(() => {
+    if(!untouched()) return;
+    const changed = JSON.stringify(keys.map(k => monthCache.get(k) || null)) !== shown;
+    if(changed && document.activeElement && document.activeElement.closest('#view-ledger input, #view-ledger textarea')) return;
+    if(changed ? showMonth(key, avgKeys) : needsSave) scheduleSave();
+  });
+}
+// Draws a month from memory. True when opening it changed something worth saving.
+function showMonth(key, avgKeys){
+  const data = cachedMonth(key);
+  prevMonthCompareData = cachedMonth(avgKeys[0]);
+  rollingAvgLookup = computeRollingAverageFromMonths(avgKeys.map(cachedMonth));
+  if(data){ monthData = data; settleSourceItemsIfPeriodClosed(); finishLoadMonth({noSave: true}); }
   else { monthData = null; showEmptyState(); refreshInsertDropdowns(); }
   updateGroceryTotal();
   updateTechTotal();
   renderRecurringRows();
   syncMonthlyCostsToTemplate();
   renderOtherRecordsBudgetSummary();
+  clearTimeout(saveTimer); saveTimer = null; monthDirty = false;
+  return !!monthData && (monthsMissingIds.has(key) || JSON.stringify(monthData) !== monthCache.get(key));
 }
 
 /* ===================== undo ===================== */
@@ -10150,6 +10304,7 @@ async function refileAssignmentsToCurrentMode(moves, opts){
   const lc = s => (s||'').trim().toLowerCase();
   const keys = [...new Set(moves.flatMap(m => [m.from, m.to]))];
   const months = {};
+  await monthSaveChain;
   for(const k of keys) months[k] = (k === settings.currentMonth) ? monthData : monthRowToData(await db.loadMonth(k));
   // The period a month's own pay belongs to may not have been started yet - the usual case for
   // a pay that arrives days before the month it funds. Started from the template so it reads as
@@ -10255,7 +10410,7 @@ async function refileAssignmentsToCurrentMode(moves, opts){
     mv.a.monthKey = mv.to; mv.a.catId = dstCatId; mv.a.itemId = dstItem.id; mv.a.itemName = dstItem.name;
     moved++;
   }
-  for(const k of keys){ if(k !== settings.currentMonth && months[k]) await db.saveMonth(k, months[k]); }
+  for(const k of keys){ if(k !== settings.currentMonth && months[k]) await putMonth(k, months[k]); }
   await saveTxAssignments();
   await saveCurrentMonth();
   renderIncome(); renderGroups(); updateSummary(); renderUpTxList();
@@ -11741,6 +11896,7 @@ function reverseTxAssignment(txId){
 // exactly as it already was, which is no worse than before.
 async function reverseTxAssignmentInOtherMonth(prev){
   try{
+    await monthSaveChain;
     const other = monthRowToData(await db.loadMonth(prev.monthKey));
     if(!other) return;
     const list = prev.catId === 'income'
@@ -11752,7 +11908,7 @@ async function reverseTxAssignmentInOtherMonth(prev){
     // That month may not have been opened since it closed, so its amount can still be the goal.
     item.amount = settled ? Math.round((linkedTotalsForMonth(prev.monthKey).get(prev.catId + '|' + prev.itemId) || 0) * 100) / 100
       : Math.round(((Number(item.amount)||0) - prev.txAmt) * 100) / 100;
-    await db.saveMonth(prev.monthKey, other);
+    await putMonth(prev.monthKey, other);
     saveLog('tx.reverse.otherMonth', {key: prev.monthKey, item: item.name, by: prev.txAmt});
   }catch(e){
     saveLog('tx.reverse.otherMonth.FAILED', {key: prev.monthKey, err: String(e && e.message || e)});
@@ -13062,8 +13218,7 @@ async function refreshUpData(){
   if(!upToken) return;
   upLoadInFlight = true;
   try{
-    await fetchUpCategories();
-    const accountsRes = await upFetch('/accounts');
+    const [accountsRes] = await Promise.all([upFetch('/accounts'), fetchUpCategories()]);
     // Already has every account's display name in one response - cache it here so a
     // transfer's guess/remember-popup can use it synchronously instead of needing its own
     // per-account fetch (fetchUpAccountName still falls back to that for an account not
@@ -14711,21 +14866,17 @@ document.getElementById('acctSaveBtn').addEventListener('click', async () => {
 
 /* ===================== init ===================== */
 (async function init(){
-  try{
-    if(document.fonts && document.fonts.load){
-      await Promise.all([
-        document.fonts.load('400 1rem Inter'),
-        document.fonts.load('600 1rem Inter'),
-        document.fonts.load('700 1rem Inter'),
-        document.fonts.load('800 1rem Inter'),
-      ]);
-    }
-  }catch(e){}
+  // Not waited for here: the data takes longer, so the two load side by side.
+  const fontsIn = document.fonts && document.fonts.load
+    ? Promise.all(['400', '600', '700', '800'].map(w => document.fonts.load(w + ' 1rem Inter'))).catch(() => {})
+    : Promise.resolve();
   await waitForAuth();
   // Before loading, so anything a previous session couldn't finish writing is on the server by
   // the time the load reads it - see stashUnsavedState.
   await replayStashedSave();
   await loadEverything();
+  // Names are measured as they are drawn, so a late font is given a moment - but not the app.
+  await Promise.race([fontsIn, new Promise(r => setTimeout(r, 400))]);
   applyTheme();
   renderMonthDropdown();
   // Kicked off here (not awaited) rather than after the several other awaited steps
@@ -14745,6 +14896,15 @@ document.getElementById('acctSaveBtn').addEventListener('click', async () => {
   await detectEffectivePeriodAtBoot();
   await seedStarterDataIfNewAccount(todaysEffectiveMonthKey);
   await switchToMonth(todaysEffectiveMonthKey);
+  refreshAllFeatureVisibility();
+  updateSideHighlight();
+  setupPagerViewPositions();
+  updatePagerPosition(false);
+  // The Budget tab is complete from the app's own data. Up's badges, balance and guesses arrive a
+  // moment later and fill in by themselves (applyUpDataToAllViews), and the other tabs are drawn
+  // below, behind it - neither is worth holding the whole app back for.
+  dismissSplash();
+  await new Promise(r => setTimeout(r, 0));
   // refreshUpData() above may have already rendered the transaction list before monthData
   // existed (autoApplyTxRules() needs it to actually apply merchant/transfer rules, not
   // just decide what to exclude) - re-render now that it definitely does, using whatever
@@ -14778,12 +14938,8 @@ document.getElementById('acctSaveBtn').addEventListener('click', async () => {
   updatePagerPosition(false);
   refreshInsertDropdowns();
   refreshUpSpendingBalance();
-  // Everything above is drawn; hold the splash a moment longer for Up so the first view already
-  // has its transaction badges and real amounts instead of filling in a beat later. Capped hard:
-  // Up is the slowest and least reliable link in the chain, and the budget is perfectly usable
-  // without it, so a slow or dead bank delays the reveal by at most this and never blocks it.
+  // The close panel these can open reads Up's transactions, so they wait for that load.
   await waitForUpSettled(2500);
-  dismissSplash();
   // After the splash, never before: a confirm behind it would be invisible and the app would
   // look hung. Awaited rather than fired, so the rest of init isn't racing the dialog.
   await offerLatePayRuleRefileOnce();
