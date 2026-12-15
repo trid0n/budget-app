@@ -2820,3 +2820,10 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     exceptId)` works by month, so a delete clears them all (by id, an older one would reappear) and
     a replace drops the extras. Nothing is cleaned up on load. No unique index on the table — the
     app enforces it, and two devices closing at once just means the newest shows.
+
+122. **View record shows the record and nothing live.** `renderMonthClosePanel()` returns early when
+    the month has a close: `monthCloseRecordHtml()` draws the stored figure, its terms, "Where it
+    went" and the warnings it was closed with, with Delete and Replace under it. No live figure,
+    checks or saver pickers, since those describe a transfer already made, and opening it no longer
+    offers to cross items off. Deleting the record brings the live closing panel back. Everything is
+    read from the stored record, so closes from before item 113 have no "Where it went" section.
