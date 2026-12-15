@@ -2973,3 +2973,14 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     replacing item 134's card stack, again liked but asked to see something else. Tried so far:
     chevron, mini bar, card stack. `rollClose` animates `.close-roll`'s height on the press only, and
     closing delays the redraw until the roll-up has finished.
+
+138. **Crossing off ends once a finished month has a close** (asked for directly; supersedes what
+    items 129, 130 and 133 say about uncrossing in a closed month). `crossingEnded(key)` = period
+    over AND a close recorded. Then rows draw uncrossed (`showsCrossed`), clicking one does nothing,
+    Uncross all is hidden, categories no longer fold themselves, and `lineFigures` counts every line
+    as settled whatever its flags say. **The stored `charged`/`uncrossed` flags are left alone**, so
+    deleting the close, or undoing that, gives back the right state with nothing to restore. Read
+    `showsCrossed(i)`, not `i.charged`, for anything about how a row looks.
+    A month closed early keeps its ticks until it ends, since its unpaid lines still count.
+139. **The pull-down tab is faint at rest** (item 137's was "a little distracting"): 44x8 in the
+    strip's own border colour, with the grip line only on hover. Its tap area is much larger.

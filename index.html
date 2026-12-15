@@ -30,7 +30,6 @@
   --teal:#0F9E8E;
   --teal-bg:#E4F7F4;
   --chip:#D7DCE4;
-  --tab-edge:#CDD3DD;
   --cv-cost:#1D6EC9; --cv-goal:#17754E; --cv-other:#C92420; --cv-held:#7CB008; --cv-later:#9D89F8; --cv-reserve:#C8800D; --cv-runway:#AF2F9B; --cv-result:#24A5AB;
   --shadow:0 1px 2px rgba(27,31,39,.05), 0 1px 3px rgba(27,31,39,.06);
 }
@@ -52,7 +51,6 @@ body.dark{
   --teal:#3FC9BB;
   --teal-bg:#173330;
   --chip:#3B4454;
-  --tab-edge:#3A4252;
   --shadow:0 1px 2px rgba(0,0,0,.4);
 }
 body{transition:background .15s ease, color .15s ease;}
@@ -341,16 +339,17 @@ button.amt-was:hover{text-decoration:underline;}
 .cv-seg{flex:1 1 0; min-width:4px; transition:opacity .15s;}
 .cv-bar{cursor:pointer;}
 /* The strip is a sheet on a roller: a tab hangs off the middle of its bottom edge, and pulling it
-   rolls the working down, with the tab riding the edge so the same spot rolls it back up. */
-.month-close-bar.closed{position:relative; margin-bottom:32px;}
+   rolls the working down, with the tab riding the edge so the same spot rolls it back up. Kept
+   faint at rest, since it is there on every closed month and rarely needed. */
+.month-close-bar.closed{position:relative; margin-bottom:26px;}
 .close-roll{display:flex; flex-direction:column;}
-.close-tab{position:absolute; left:50%; top:calc(100% - 1px); transform:translateX(-50%); width:64px; height:15px; padding:0; display:flex; align-items:center; justify-content:center; background:var(--surface); border:1px solid var(--tab-edge); border-top-color:var(--surface); border-radius:0 0 11px 11px; cursor:pointer; transition:height .16s ease;}
+.close-tab{position:absolute; left:50%; top:calc(100% - 1px); transform:translateX(-50%); width:44px; height:8px; padding:0; display:flex; align-items:center; justify-content:center; background:var(--surface); border:1px solid var(--rule); border-top-color:var(--surface); border-radius:0 0 8px 8px; cursor:pointer; transition:height .16s ease;}
 /* A bigger target than the tab looks, for a thumb. */
 .close-tab::after{content:""; position:absolute; inset:-8px -20px -10px;}
-.close-tab i{width:24px; height:3px; border-radius:2px; background:var(--ink-faint); transition:background-color .16s ease, width .16s ease;}
+.close-tab i{width:18px; height:2px; border-radius:2px; background:var(--gold); opacity:0; transition:opacity .16s ease;}
 @media (hover:hover){
-  .close-head:hover ~ .close-tab, .close-tab:hover{height:19px;}
-  .close-head:hover ~ .close-tab i, .close-tab:hover i{background:var(--gold); width:30px;}
+  .close-head:hover ~ .close-tab, .close-tab:hover{height:13px;}
+  .close-head:hover ~ .close-tab i, .close-tab:hover i{opacity:1;}
 }
 .cv-seg:first-child{border-radius:4px 0 0 4px;}
 .cv-seg:last-child{border-radius:0 4px 4px 0;}
@@ -588,6 +587,7 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
    draw its line in from nothing every time the list is rebuilt. See releaseInstantStrikes. */
 .lrow.strike-instant .leaf-name::after{transition:none;}
 .lrow.charged:hover{opacity:.8;}
+.crossing-ended .lrow{cursor:default;}
 .lrow.leaf.flash{animation:chargeFlash .5s ease;}
 @keyframes chargeFlash{
   0%{background:color-mix(in srgb, var(--credit) 22%, var(--surface));}
@@ -3750,9 +3750,9 @@ function linkedTotalsForMonth(key){
 // is a goal its own table owns, with spend shown beside it rather than against it. And once the
 // period has closed a line settles to what actually arrived - a short pay was simply short,
 // rather than money still owed to a month that has ended.
-function lineFigures(catId, i, landed, closed){
+function lineFigures(catId, i, landed, closed, ended){
   const amt = Number(i.amount) || 0;
-  if(i.charged) return {expected: amt, paid: amt};
+  if(ended || i.charged) return {expected: amt, paid: amt};
   // Reopened by hand: that outranks the transactions saying it is paid. Still worth only what it
   // came to once the period is over, when the planned figure no longer means anything.
   if(i.uncrossed) return {expected: closed ? amt : Math.max(amt, catId !== 'income' && isSourceSyncedItem(i.name) ? 0 : catId === 'income' ? incomeBudget(i) : itemBudget(i)), paid: 0};
@@ -3766,10 +3766,10 @@ function lineFigures(catId, i, landed, closed){
 function monthTotals(m, key){
   if(key === undefined && m === monthData) key = settings.currentMonth;
   const landed = linkedTotalsForMonth(key);
-  const closed = !!key && isClosedPeriod(key);
+  const closed = !!key && isClosedPeriod(key), ended = crossingEnded(key);
   let income = 0, receivedIncome = 0, cost = 0, charged = 0;
-  m.income.forEach(i => { const f = lineFigures('income', i, landed, closed); income += f.expected; receivedIncome += f.paid; });
-  m.categories.forEach(c => c.items.forEach(i => { const f = lineFigures(c.id, i, landed, closed); cost += f.expected; charged += f.paid; }));
+  m.income.forEach(i => { const f = lineFigures('income', i, landed, closed, ended); income += f.expected; receivedIncome += f.paid; });
+  m.categories.forEach(c => c.items.forEach(i => { const f = lineFigures(c.id, i, landed, closed, ended); cost += f.expected; charged += f.paid; }));
   const r2 = n => Math.round(n * 100) / 100;
   income = r2(income); receivedIncome = r2(receivedIncome); cost = r2(cost); charged = r2(charged);
   return {income, receivedIncome, unreceivedIncome: r2(income - receivedIncome), cost, diff: r2(income - cost), charged, remaining: r2(cost - charged)};
@@ -3778,8 +3778,8 @@ function monthTotals(m, key){
 // header shows.
 function outstandingOn(catId, items){
   const landed = linkedTotalsForMonth(settings.currentMonth);
-  const closed = isClosedPeriod(settings.currentMonth);
-  return items.reduce((s, i) => { const f = lineFigures(catId, i, landed, closed); return s + f.expected - f.paid; }, 0);
+  const closed = isClosedPeriod(settings.currentMonth), ended = crossingEnded(settings.currentMonth);
+  return items.reduce((s, i) => { const f = lineFigures(catId, i, landed, closed, ended); return s + f.expected - f.paid; }, 0);
 }
 function withIds(m){
   m.income.forEach(i=>{ if(!i.id) i.id = uid(); if(typeof i.charged !== 'boolean') i.charged = false; });
@@ -4191,7 +4191,8 @@ function updateSummary(){
   const goalDest = dests ? dests.find(d => d.key === 'goal') : null;
   const headline = dests ? (dests.find(d => d.key === 'excess') || {amount: 0}).amount : inHand;
   document.getElementById('rtaAmt').textContent = money(headline);
-  const anyChargedNow = monthData.income.some(i => i.charged) || monthData.categories.some(c => c.items.some(i => i.charged));
+  const anyChargedNow = monthData.income.some(showsCrossed) || monthData.categories.some(c => c.items.some(showsCrossed));
+  document.getElementById('view-ledger').classList.toggle('crossing-ended', crossingEnded(settings.currentMonth));
   document.getElementById('miniUncrossWrap').innerHTML = anyChargedNow ? `<button class="uncross-all-btn" id="uncrossAllBtn">Uncross all</button>` : '';
 
   document.getElementById('balanceBar').classList.toggle('current-period', balanceCountsFor(settings.currentMonth));
@@ -4627,6 +4628,11 @@ function sweepSuggestions(){
   return {amounts: out, reasons};
 }
 function closesFor(key){ return monthCloses.filter(c => c.monthKey === key); }
+// Crossing off says what is still to come, so it ends once a finished month has been closed: every
+// line has settled. The stored ticks are left alone and ignored, so deleting the close brings them
+// back. A month closed early keeps them until it is over, since its unpaid lines still count.
+function crossingEnded(key){ return !!key && isClosedPeriod(key) && !!latestCloseFor(key); }
+const showsCrossed = i => !!i.charged && !crossingEnded(settings.currentMonth);
 function latestCloseFor(key){ const all = closesFor(key); return all.length ? all[all.length-1] : null; }
 // The frozen side of a close, compared line by line with the month as it stands. A close keeps
 // every line and the transactions on it, so a receipt moved afterwards changes the month without
@@ -5323,6 +5329,7 @@ function findList(catId){
   return cat ? cat.items : null;
 }
 function toggleItemCharged(catId, itemId, row){
+  if(crossingEnded(settings.currentMonth)) return;
   const list = findList(catId);
   const item = list && list.find(i=>i.id===itemId);
   if(!item) return;
@@ -5405,7 +5412,7 @@ function rerenderCategoryRows(catId){
 function renderIncome(){
   updateIncomeEmojiSpan(document.getElementById('incomeHdrEmoji'), monthData);
   document.getElementById('incomeRows').innerHTML = itemsForDisplay(monthData.income).map(i => {
-    const charged = !!i.charged;
+    const charged = showsCrossed(i);
     const linkedTxCount = getTxsForItem('income', i.id).length;
     const txPanelOpen = expandedTxPanels.has(`income:${i.id}`);
     const txOver = linkedTxCount > 0 && itemAmountExceedsTxTotal('income', i.id, i.amount);
@@ -6639,7 +6646,7 @@ function priceChangeHtml(item){
 const pendingNewItemIds = new Set();
 function itemRowRank(item){
   if(pendingNewItemIds.has(item.id)) return 2;
-  return item.charged ? 1 : 0;
+  return showsCrossed(item) ? 1 : 0;
 }
 function itemsForDisplay(items){
   return [...(items||[])].sort((a, b) => itemRowRank(a) - itemRowRank(b));
@@ -6657,7 +6664,7 @@ function promotePendingNewItems(catId){
   return moved;
 }
 function leafRowHtml(catId, item){
-  const charged = !!item.charged;
+  const charged = showsCrossed(item);
   const source = tplSourceFor(item.name);
   const canInline = source && INLINE_CAPABLE.includes(source);
   const isOpen = canInline && expandedInlineSources.has(item.id);
@@ -7104,7 +7111,7 @@ const catFoldState = {};
 function isCatFolded(catId, items){
   const named = (items||[]).filter(i => (i.name||'').trim() || Number(i.amount));
   // A line that has moved since the month was closed is the one thing worth seeing in it.
-  const done = named.length > 0 && named.every(i => i.charged) && !named.some(i => closeChangeFor(catId, i))
+  const done = named.length > 0 && named.every(showsCrossed) && !named.some(i => closeChangeFor(catId, i))
     && !(catId !== 'income' && closeRemovedLines(monthData.categories.find(c => c.id === catId) || {}).length);
   const key = `${settings.currentMonth}:${catId}`;
   const prev = catFoldState[key];
@@ -8697,7 +8704,7 @@ document.getElementById('view-ledger').addEventListener('focusout', async (e) =>
         item.planned = Number(item.amount) || 0;
         const nowMet = met(item, linkedTotal);
         // A line reopened by hand stays open unless the new figure is what changed the answer.
-        if((nowMet !== wasMet || (nowMet && !item.uncrossed)) && nowMet !== !!item.charged){
+        if((nowMet !== wasMet || (nowMet && !item.uncrossed)) && nowMet !== !!item.charged && !crossingEnded(settings.currentMonth)){
           toggleItemCharged(t.dataset.cat, item.id, t.closest('.lrow'));
         } else {
           // Patched in place rather than re-rendered: focus has usually just moved to the next
