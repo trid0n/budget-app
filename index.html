@@ -4088,14 +4088,28 @@ function leftOverParts(){
     balanceSource: effectiveBalance == null ? 'none' : (usingManual ? 'manual' : (usingRememberedUp ? 'remembered' : 'live'))
   };
 }
+// Drops the cents from a card total that would otherwise be cut off with an ellipsis. Measured
+// rather than judged by digits, since the card's width changes with the window.
+function fitMiniTotals(){
+  ['miniIncome','miniCost'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el.dataset.amount === undefined) return;
+    const v = Number(el.dataset.amount) || 0;
+    el.textContent = money(v);
+    if(el.scrollWidth > el.clientWidth) el.textContent = money(Math.round(v)).replace(/\.00$/, '');
+  });
+}
+new ResizeObserver(fitMiniTotals).observe(document.querySelector('.summary-mini'));
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(fitMiniTotals);
 function updateSummary(){
   if(!monthData) return;
   const parts = leftOverParts();
   const t = parts.totals;
   // Nothing is outstanding in a closed month, so these say what it came to instead.
   const recorded = !!latestCloseFor(settings.currentMonth);
-  document.getElementById('miniIncome').textContent = money(recorded ? t.income : t.unreceivedIncome);
-  document.getElementById('miniCost').textContent = money(recorded ? t.cost : t.remaining);
+  document.getElementById('miniIncome').dataset.amount = recorded ? t.income : t.unreceivedIncome;
+  document.getElementById('miniCost').dataset.amount = recorded ? t.cost : t.remaining;
+  fitMiniTotals();
   const { usingManual, usingRememberedUp, effectiveBalance, goal, goalSent, applyBalanceToTotal, inHand } = parts;
   // While a month is still being worked on, the headline answers the question that actually gets
   // acted on: what ends up in the misc saver once it is closed. It rides on applyBalanceToTotal
