@@ -374,9 +374,9 @@ button.amt-was:hover{text-decoration:underline;}
 .cv-group{flex:var(--n) 1 0; display:grid; grid-template-columns:repeat(var(--n), minmax(0,1fr)); gap:0 14px;}
 .cv-group + .cv-group{border-left:1px solid var(--rule); padding-left:24px;}
 /* The balance boxed with its own parts, written as the sum they make. */
-.cv-group.sum, .cv-group + .cv-group.sum{border:1px solid var(--credit); border-radius:10px; background:var(--credit-bg); padding:10px 12px;}
+.cv-group.sum, .cv-group + .cv-group.sum{border:1px solid transparent; border-radius:10px; background:color-mix(in srgb, var(--ink) 5%, transparent); padding:10px 12px;}
 .cv-groups:has(.cv-group.sum){align-items:center;}
-.cv-cell[data-op]::before{content:attr(data-op); position:absolute; left:-7px; bottom:0; transform:translateX(-50%); font-size:1.02rem; font-weight:700; color:var(--credit);}
+.cv-cell[data-op]::before{content:attr(data-op); position:absolute; left:-7px; bottom:0; transform:translateX(-50%); font-size:1.02rem; font-weight:600; color:var(--ink-faint);}
 .cv-cell{position:relative; min-width:0; text-align:center; transition:opacity .15s;}
 .cv-lbl{display:flex; align-items:center; justify-content:center; gap:6px; font-size:.74rem; color:var(--ink-soft); margin-bottom:4px;}
 .cv-lbl i{flex:none; width:8px; height:8px; border-radius:2px;}

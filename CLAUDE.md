@@ -3043,3 +3043,5 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     0px wide but still a flex item, so it needs a negative margin or it doubles the gap.
     **Template tab**: title line, then card / Income and Costs / default goal with a bar of where a
     month's income goes (`renderTemplateSplit`). The closed-month strip is as tall as the balance bar.
+150. **The close strip's balance group is a faint neutral panel**, not the green outlined box of item 144
+    ("a bit much"). Only the balance figure stays green; the `=` and `+` are faint.
