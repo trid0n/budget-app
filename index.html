@@ -2967,10 +2967,9 @@ const db = {
     const rows = Object.entries(rules).map(([accountId, r]) => ({ transfer_account_id: accountId, user_id: authUserId, account_name: r.accountName, category_name: r.categoryName, item_name: r.itemName }));
     if(rows.length){ const { error } = await sb.from('up_transfer_rules').insert(rows); if(error) throw error; }
   },
-  // Append-only by design - see schema.sql. There is deliberately no updateMonthClose or
-  // deleteMonthClose: a record you can edit afterwards answers nothing. Paged like
-  // loadTxAssignments, since this grows forever (a dozen rows a year, but the 1000-row REST
-  // cap is a silent truncation and not worth re-learning).
+  // One record per month (see commitMonthClose). Paged like loadTxAssignments, since this grows
+  // forever (a dozen rows a year, but the 1000-row REST cap is a silent truncation and not worth
+  // re-learning).
   async loadMonthCloses(){
     const out = [];
     let from = 0;
@@ -2994,10 +2993,6 @@ const db = {
     }
     return out;
   },
-  // Deleting a close is allowed; EDITING one still isn't. Asked for directly, and the two are
-  // not the same promise: a record you can quietly alter answers nothing, because the figure it
-  // shows is no longer the figure that was acted on. Removing one takes the whole thing away in
-  // plain sight, and re-closing writes a fresh row with its own timestamp.
   // Snapshots of a Records card taken when it was removed. Append-and-delete only: a restore puts
   // the data back in the live table and then drops its row.
   async loadRecordArchives(){
@@ -3013,12 +3008,16 @@ const db = {
     const { error } = await sb.from('record_archives').delete().eq('id', id).eq('user_id', authUserId);
     if(error) throw error;
   },
-  async deleteMonthClose(id){
-    const { error } = await sb.from('month_closes').delete().eq('id', id).eq('user_id', authUserId);
+  // By month rather than by id: months closed before there was a one-record limit can hold
+  // several rows, and deleting only the newest would bring an older one back in its place.
+  async deleteMonthCloses(monthKey, exceptId){
+    let q = sb.from('month_closes').delete().eq('user_id', authUserId).eq('month_key', monthKey);
+    if(exceptId) q = q.neq('id', exceptId);
+    const { error } = await q;
     if(error) throw error;
   },
   async saveMonthClose(rec){
-    const { error } = await sb.from('month_closes').insert({
+    const { error } = await sb.from('month_closes').upsert({
       id: rec.id, user_id: authUserId, month_key: rec.monthKey, closed_at: rec.closedAt,
       // destinations/transfers/staysInSpending have no columns of their own, so before this they
       // were written nowhere and the receipt's "Sent:" line vanished on the next load. breakdown
@@ -4193,7 +4192,7 @@ function updateSummary(){
 // nothing anywhere records WHY that figure was that figure. Edit the month afterwards - cross
 // something off, fix an amount - and the number silently becomes unreproducible. So a close
 // (a) shows the figure with every term of its derivation and the specific things that would
-// make it wrong, and (b) writes an append-only record of all of it. See db.saveMonthClose.
+// make it wrong, and (b) writes one record per month of all of it. See commitMonthClose.
 // Nothing here moves money: Up's API has no transfer endpoint, so the splits are the plan you
 // then carry out in Up, recorded so it can be checked against later.
 
@@ -4581,14 +4580,13 @@ function renderMonthCloseBar(){
   scheduleCloseWarnBadge();
   bar.classList.add('closed');
   const when = new Date(rec.closedAt).toLocaleDateString('en-AU', {day:'numeric', month:'short'});
-  const n = closesFor(settings.currentMonth).length;
   const edited = closeTotalsDiffer(rec);
   const nowFig = edited ? closeFigureNow(rec) : 0;
   // An edit to a finished month usually can't move the figure at all, since its uncrossed items
   // are not a term in it - so quoting a "would now be" identical to the recorded one reads as a
   // contradiction. Say only what is true: the budget changed, the figure didn't.
   const moved = edited && Math.abs(nowFig - (Number(rec.amount)||0)) > 0.005;
-  bar.innerHTML = `<span class="month-close-state">Closed ${escapeAttr(when)} at <strong>${money(rec.amount)}</strong>${n>1?` · ${n} closes`:''}</span>`
+  bar.innerHTML = `<span class="month-close-state">Closed ${escapeAttr(when)} at <strong>${money(rec.amount)}</strong></span>`
     + (edited ? `<span class="month-close-edited">budget edited since${moved ? ` — would now be ${money(nowFig)}` : ''}</span>` : '')
     + `<button class="mini-btn month-close-open" id="monthCloseOpenBtn">${moved?'Review':'View record'}</button>`;
 }
@@ -4737,7 +4735,7 @@ function renderMonthClosePanel(){
   const figure = projecting ? fig.projected : fig.amount;
   const dests = sweepDestinations(fig, projecting);
   const stays = Math.round((fig.heldRemaining + fig.reserve + fig.runway) * 100) / 100;
-  const past = closesFor(settings.currentMonth);
+  const past = latestCloseFor(settings.currentMonth);
 
   // Each term carries the same icon as the check that explains it, so the two halves of the
   // panel read as one thing rather than as a sum and an unrelated list.
@@ -4784,11 +4782,10 @@ function renderMonthClosePanel(){
       <div class="mc-err-detail">${escapeAttr(monthCloseError.code)} · ${escapeAttr(monthCloseError.detail)}</div>
       ${monthCloseError.sql ? `<pre class="mc-err-sql">${escapeAttr(monthCloseError.sql)}</pre><div class="mc-err-detail">Recording a close stays dead until that runs in the Supabase SQL Editor. Everything else on this screen still works.</div>` : ''}
     </div>` : ''}
-    <div class="mc-note">Recorded closes cannot be edited — re-closing adds another, and ✕ removes one.</div>
     <div class="modal-actions" style="margin-top:6px; justify-content:center;">
-      <button class="mini-btn gold" id="monthCloseCommitBtn"${monthClosesAvailable?'':' disabled'}>${warns ? `Record with ${warns} warning${warns===1?'':'s'}` : 'Record the close'}</button>
+      <button class="mini-btn gold" id="monthCloseCommitBtn"${monthClosesAvailable?'':' disabled'}>${past ? 'Replace record' : warns ? `Record with ${warns} warning${warns===1?'':'s'}` : 'Record the close'}</button>
     </div>
-    ${past.length ? `<div class="mc-sec-lbl">Record</div>${past.slice().reverse().map(r => monthCloseRecordHtml(r)).join('')}` : ''}
+    ${past ? `<div class="mc-sec-lbl">Record</div>${monthCloseRecordHtml(past)}` : ''}
   `;
 }
 function monthCloseRecordHtml(r){
@@ -4815,8 +4812,14 @@ async function commitMonthClose(){
   // screen it was taken from. On a finished month - every month that is actually closed - the
   // two are the same number.
   const projecting = !isClosedPeriod(settings.currentMonth);
+  const prev = latestCloseFor(settings.currentMonth);
+  // Both figures are named because the new one is worked out from the balance as it is NOW - once
+  // the money has been moved out, that is nothing like the figure the close was taken at.
+  if(prev && !await customConfirm(`Replace the ${money(prev.amount)} close recorded ${new Date(prev.closedAt).toLocaleDateString('en-AU', {day:'numeric', month:'short'})} with ${money(projecting ? fig.projected : fig.amount)}, worked out from your balance now? The old record cannot be brought back.`)) return;
   const rec = {
-    id: uid('close'),
+    // Replacing reuses the row's id, so it is one atomic write - there is no moment, and no
+    // failure, that leaves the month with neither record.
+    id: prev ? prev.id : uid('close'),
     monthKey: settings.currentMonth,
     closedAt: new Date().toISOString(),
     amount: projecting ? fig.projected : fig.amount,
@@ -4862,6 +4865,8 @@ async function commitMonthClose(){
   }
   // Pushed only after the write landed, so the panel never shows a record the database doesn't
   // have - the whole value of this thing is that what it shows is what was stored.
+  if(closesFor(rec.monthKey).length > 1) db.deleteMonthCloses(rec.monthKey, rec.id).catch(() => {});
+  monthCloses = monthCloses.filter(c => c.monthKey !== rec.monthKey);
   monthCloses.push(rec);
   monthCloseError = null;
   dismissToast();
@@ -4870,7 +4875,7 @@ async function commitMonthClose(){
   renderMonthCloseBar();
 }
 // Confirmed, and the confirmation names the figure and the date rather than asking about "this
-// record": with several closes on one month they are told apart by exactly those two things.
+// record".
 // Removed from monthCloses only after the delete lands, the mirror of commitMonthClose pushing
 // only after the insert lands - the panel never shows a state the database doesn't have.
 async function deleteMonthCloseRecord(id){
@@ -4880,7 +4885,7 @@ async function deleteMonthCloseRecord(id){
   if(!await customConfirm(`Delete the ${money(rec.amount)} close recorded ${when}? This cannot be undone — nothing else about ${monthLabel(rec.monthKey)} changes.`)) return;
   toast('Deleting…', {loading: true});
   try{
-    await writeWithSession(() => db.deleteMonthClose(id));
+    await writeWithSession(() => db.deleteMonthCloses(rec.monthKey));
   }catch(e){
     dismissToast();
     const info = describeDbError(e, 'month_closes');
@@ -4888,7 +4893,7 @@ async function deleteMonthCloseRecord(id){
     console.warn('[budget] month close delete failed', info.code, info.detail, e);
     return;
   }
-  monthCloses = monthCloses.filter(c => c.id !== id);
+  monthCloses = monthCloses.filter(c => c.monthKey !== rec.monthKey);
   dismissToast();
   toast('Close record deleted');
   renderMonthClosePanel();

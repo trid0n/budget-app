@@ -224,9 +224,9 @@ create table if not exists public.up_transfer_rules (
 );
 
 -- ===================== month closes =====================
--- Append-only: one row per close of a month, never updated. The whole point is that the
--- figure you swept on cannot be rewritten by a later edit to that month, so a re-close
--- inserts a second row rather than changing the first - the history IS the audit trail.
+-- One row per closed month, enforced by the app (months closed before that rule may still hold
+-- several; the newest is the one shown). Replacing a close updates its row, deleting one clears
+-- every row for that month.
 -- id is generated client-side (text, like recurring_costs) so this needs no pgcrypto.
 create table if not exists public.month_closes (
   id          text primary key,

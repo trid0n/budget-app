@@ -2810,3 +2810,13 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     element). Blank lines (no name, no amount) are ignored, so "+ add line" in a finished category
     doesn't disturb it. The fold is applied in `rerenderCategoryRows`, i.e. after the strike-through
     has drawn, not on the click. In memory only: a reload folds whatever is finished again.
+
+121. **One close record per month** (asked for directly; supersedes the append-only rule of items 56
+    and 88). With a record present the panel's button is "Replace record", and the panel and bar show
+    only the newest. A replace **upserts onto the existing row's id**, so it is one atomic write and
+    no failure leaves the month with neither record; the confirm names both figures, because the new
+    one is worked out from the balance NOW, which after the sweep is nothing like the original.
+    Months closed under the old rule can still hold several rows: `db.deleteMonthCloses(monthKey,
+    exceptId)` works by month, so a delete clears them all (by id, an older one would reappear) and
+    a replace drops the extras. Nothing is cleaned up on load. No unique index on the table — the
+    app enforces it, and two devices closing at once just means the newest shows.
