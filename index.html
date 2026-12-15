@@ -310,6 +310,24 @@ input.name-input:hover, input.name-input:focus{outline:none;}
 button.amt-was{background:none; border:none; padding:0; font-family:'Inter',sans-serif; cursor:pointer;}
 button.amt-was:hover{text-decoration:underline;}
 .lrow.close-changed, .lrow.close-changed.charged{opacity:1; border-left-color:var(--gold);}
+.amt-was.good, .close-delta.good, .tx-view-was .good{color:var(--credit);}
+.amt-was.bad, .close-delta.bad, .tx-view-was .bad{color:var(--debit);}
+.close-delta{display:block; font-size:.72rem; font-weight:700; line-height:1.2; text-align:right; font-variant-numeric:tabular-nums;}
+.close-strip{flex:1 0 100%; display:grid; grid-auto-flow:column; grid-auto-columns:1fr; border-top:1px solid var(--rule); margin-top:2px; padding-top:10px;}
+.cs-cell{text-align:center; min-width:0;}
+.cs-cell span{display:block; font-size:.7rem; color:var(--ink-soft);}
+.cs-cell b{font-size:.86rem; color:var(--ink); font-variant-numeric:tabular-nums; white-space:nowrap;}
+.cs-cell i{font-style:normal; color:var(--ink-faint); margin-right:3px;}
+.cs-cell .close-delta{text-align:center;}
+@media (max-width:700px){.close-strip{grid-auto-flow:row; grid-template-columns:repeat(3,1fr); row-gap:10px;}}
+.group-removed{border:1px dashed var(--rule); border-radius:12px; overflow:hidden; margin-bottom:12px;}
+.group-removed-hdr{display:flex; justify-content:space-between; padding:11px 16px 11px 30px; font-size:.88rem; font-weight:700; color:var(--ink-faint); border-bottom:1px solid var(--rule);}
+.group-removed-hdr span{text-decoration:line-through;}
+.group-removed-hdr b{color:var(--credit); font-size:.8rem;}
+.group-removed .lrow-removed:last-child{border-bottom:none;}
+.tx-view-was{display:flex; justify-content:center; gap:8px; font-size:.8rem; font-weight:600; color:var(--ink-soft); font-variant-numeric:tabular-nums; margin-bottom:8px;}
+.tx-view-moved{color:var(--gold); font-weight:600;}
+.tx-view-row.gone .tx-view-row-desc, .tx-view-row.gone .tx-view-row-amt{text-decoration:line-through; color:var(--ink-faint);}
 .lrow-removed{display:flex; align-items:center; gap:8px; padding:9px 16px 9px 30px; font-size:.8rem; color:var(--ink-faint); border-bottom:1px solid var(--rule); border-left:3px solid var(--gold);}
 .lrow-removed span{text-decoration:line-through;}
 .lrow-removed em{font-size:.7rem; flex:1;}
@@ -599,39 +617,12 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 .mc-editing .mc-dest{padding:7px 12px;}
 .mc-editing .mc-dest-top.no-pick .mc-dest-name{grid-column:auto; text-align:left;}
 .mc-editing .mc-dest-amt{padding-right:9px;}
-/* ---- a closed month's record: the sum, then the frozen lines ---- */
+/* ---- a closed month's record ---- */
 .mc-sum{margin-top:12px; text-align:left; font-size:.78rem;}
 .mc-sum-row{display:flex; justify-content:space-between; gap:12px; padding:4px 2px; color:var(--ink-soft); font-variant-numeric:tabular-nums;}
 .mc-sum-row span:last-child{flex:none; font-weight:600;}
 .mc-sum-row.total{color:var(--ink); font-weight:700; border-top:1px solid var(--rule); margin-top:3px; padding-top:7px;}
 .mc-sum-row.total span:last-child{font-weight:800;}
-.cl-summary{margin:-4px 0 10px;}
-.cl-cat{border-bottom:1px solid var(--rule);}
-.cl-cat:last-child{border-bottom:none;}
-.cl-cat summary{list-style:none; cursor:pointer;}
-.cl-cat summary::-webkit-details-marker{display:none;}
-.cl-cat > summary, .cl-line > summary, .cl-flat{display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding:8px 12px; font-size:.8rem;}
-.cl-cat > summary{font-weight:700; padding:10px 12px;}
-.cl-cat > summary:hover, .cl-line > summary:hover{background:var(--paper-dim);}
-.cl-cat > summary .cl-name::before{content:'▸'; display:inline-block; width:14px; color:var(--ink-faint); transition:transform .15s; transform-origin:4px 50%;}
-.cl-cat[open] > summary .cl-name::before{transform:rotate(90deg);}
-.cl-name{min-width:0; overflow-wrap:anywhere;}
-.cl-fig{flex:none; text-align:right; font-variant-numeric:tabular-nums;}
-.cl-fig small{display:block; font-size:.7rem; font-weight:700; margin-top:1px;}
-.cl-fig small.good, .amt-was.good{color:var(--credit);}
-.cl-fig small.bad, .amt-was.bad{color:var(--debit);}
-.cl-line{border-left:3px solid transparent; color:var(--ink-soft);}
-.cl-line > summary, .cl-flat{padding-left:23px;}
-.cl-line.changed{border-left-color:var(--gold); color:var(--ink);}
-.cl-line.changed .cl-name{font-weight:700;}
-.cl-tx{display:flex; justify-content:space-between; gap:10px; padding:4px 12px 4px 34px; font-size:.74rem; color:var(--ink-faint); font-variant-numeric:tabular-nums;}
-.cl-tx-desc{min-width:0; overflow-wrap:anywhere;}
-.cl-tx > span:last-child{flex:none;}
-.cl-tx small{display:block; font-size:.68rem;}
-.cl-tx.out, .cl-tx.in{color:var(--ink); font-weight:600;}
-.cl-tx.out small, .cl-tx.in small{color:var(--gold);}
-.cl-line > .cl-tx:last-child{padding-bottom:9px;}
-.cl-none{padding:0 12px 9px 34px; font-size:.72rem; color:var(--ink-faint);}
 .mc-dest-amt.done{color:var(--ink-faint); text-decoration:line-through;}
 .mc-dest-pick{width:100%; min-width:0; padding:3px 4px; font-size:.72rem; border:1px solid var(--rule); border-radius:7px; background:var(--paper-dim); color:var(--ink);}
 .tx-only-banner{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:var(--gold-bg); border:1px solid var(--gold); border-radius:10px; padding:8px 12px; margin-bottom:10px; font-size:.8rem; color:var(--gold); font-weight:700;}
@@ -4107,8 +4098,10 @@ function updateSummary(){
   if(!monthData) return;
   const parts = leftOverParts();
   const t = parts.totals;
-  document.getElementById('miniIncome').textContent = money(t.unreceivedIncome);
-  document.getElementById('miniCost').textContent = money(t.remaining);
+  // Nothing is outstanding in a closed month, so these say what it came to instead.
+  const recorded = !!latestCloseFor(settings.currentMonth);
+  document.getElementById('miniIncome').textContent = money(recorded ? t.income : t.unreceivedIncome);
+  document.getElementById('miniCost').textContent = money(recorded ? t.cost : t.remaining);
   const { usingManual, usingRememberedUp, effectiveBalance, goal, goalSent, applyBalanceToTotal, inHand } = parts;
   // While a month is still being worked on, the headline answers the question that actually gets
   // acted on: what ends up in the misc saver once it is closed. It rides on applyBalanceToTotal
@@ -4604,7 +4597,58 @@ function closeDeltaClass(d, isIncome){ return (d > 0) === !!isIncome ? 'good' : 
 function closeMarkHtml(catId, item){
   const c = closeChangeFor(catId, item);
   if(!c) return '';
-  return `<button type="button" class="amt-of amt-was ${closeDeltaClass(c.delta, c.isIncome)}" data-close-line="${escapeAttr(item.id)}" data-tip="${c.was === null ? 'Added since you closed this month' : `Was ${money(c.was)} when you closed this month`} — click to see why">${closeDeltaText(c.delta)}</button>`;
+  return `<button type="button" class="amt-of amt-was ${closeDeltaClass(c.delta, c.isIncome)}" data-tx-view-cat="${escapeAttr(catId)}" data-tx-view-item="${escapeAttr(item.id)}" data-tip="${c.was === null ? 'Added since you closed this month' : `Was ${money(c.was)} when you closed this month`} — click to view">${closeDeltaText(c.delta)}</button>`;
+}
+function closeLinesNow(){
+  const rec = latestCloseFor(settings.currentMonth);
+  return rec ? matchCloseLines(rec, monthData) : null;
+}
+const closeSum = list => closeRound(list.reduce((s, x) => s + (Number((x.item || x).amount)||0), 0));
+function closeHeaderDelta(delta, isIncome){
+  return Math.abs(delta) >= 0.005 ? `<small class="close-delta ${closeDeltaClass(delta, isIncome)}">${closeDeltaText(delta)}</small>` : '';
+}
+// A section header's figure. Normally what is still outstanding, but in a month that has been
+// closed that is $0 everywhere, so it becomes what the section came to and how far it has moved.
+function sectionTotalHtml(catId, items){
+  const lines = closeLinesNow();
+  if(!lines) return money(outstandingOn(catId, items));
+  const isIncome = catId === 'income';
+  const cat = isIncome ? null : monthData.categories.find(c => c.id === catId);
+  const name = ((cat && cat.name) || '').trim().toLowerCase();
+  let was = lines.was.filter(w => w.isIncome === isIncome && (isIncome || w.nc === name));
+  // Renamed since the close: follow its lines instead.
+  if(!was.length) was = lines.now.filter(n => n.catId === catId && n.was).map(n => n.was);
+  const now = closeSum(items);
+  return money(now) + closeHeaderDelta(closeRound(now - closeSum(was)), isIncome);
+}
+function removedLineHtml(w, lines){
+  const mv = closeReceiptMoves(w, settings.currentMonth, lines);
+  const where = mv ? [...new Set(mv.left.map(t => t.where))].join(', ') : '';
+  return `<div class="lrow-removed"><span>${escapeAttr(w.name || 'Unnamed')}</span><em>removed since closing${where ? ` · ${mv.left.length === 1 ? 'receipt' : 'receipts'} ${escapeAttr(where)}` : ''}</em><b>−${money(w.amount)}</b></div>`;
+}
+// A category deleted since the close has no block of its own left to hold its lines.
+function removedCategoriesHtml(){
+  const lines = closeLinesNow();
+  if(!lines) return '';
+  const live = new Set(monthData.categories.map(c => (c.name||'').trim().toLowerCase()));
+  const gone = new Map();
+  lines.was.forEach(w => {
+    if(w.match || w.isIncome || live.has(w.nc) || Math.abs(Number(w.amount)||0) < 0.005) return;
+    if(!gone.has(w.nc)) gone.set(w.nc, []);
+    gone.get(w.nc).push(w);
+  });
+  return [...gone.values()].map(ws => `<div class="group-removed"><div class="group-removed-hdr"><span>${escapeAttr(ws[0].cat || 'Unnamed')}</span><b>−${money(closeSum(ws))}</b></div>${ws.map(w => removedLineHtml(w, lines)).join('')}</div>`).join('');
+}
+// The sum behind the transfer, laid across the closed month: what it started with, what came in
+// and went out, what that left, and what was kept back. The result is the figure in the line above.
+function closeStripHtml(r){
+  const b = r.breakdown || {}, snap = r.snapshot || {};
+  if(b.projecting || b.balance == null || !Array.isArray(snap.categories)) return '';
+  const p = closeSumParts(r), lines = closeLinesNow();
+  const kept = closeRound(['heldRemaining','laterCredits','reserve','runway'].reduce((s, f) => s + (Number(b[f])||0), 0));
+  const moved = isIncome => lines ? closeHeaderDelta(closeRound(closeSum(lines.now.filter(n => n.isIncome === isIncome)) - closeSum(lines.was.filter(w => w.isIncome === isIncome))), isIncome) : '';
+  const cell = (op, label, v, extra) => `<div class="cs-cell"><span>${label}</span><b>${op && v >= 0 ? `<i>${op}</i>` : ''}${money(v)}</b>${extra || ''}</div>`;
+  return `<div class="close-strip">${cell('', 'Carried in', p.carried)}${cell('+', 'Income', p.inc, moved(true))}${cell('−', 'Costs', p.cost, moved(false))}${p.goal ? cell('−', 'Goal', p.goal) : ''}${cell('=', 'Balance', Number(b.balance)||0)}${kept > 0 ? cell('−', 'Kept back', kept) : ''}</div>`;
 }
 function closeRemovedLines(cat){
   const rec = latestCloseFor(settings.currentMonth);
@@ -4612,8 +4656,9 @@ function closeRemovedLines(cat){
   return lines ? lines.was.filter(w => !w.match && !w.isIncome && Math.abs(Number(w.amount)||0) >= 0.005 && (w.cat||'').trim().toLowerCase() === (cat.name||'').trim().toLowerCase()) : [];
 }
 function catRowsHtml(cat){
+  const removed = closeRemovedLines(cat);
   return itemsForDisplay(cat.items).map(i => leafRowHtml(cat.id, i)).join('')
-    + closeRemovedLines(cat).map(w => `<div class="lrow-removed"><span>${escapeAttr(w.name || 'Unnamed')}</span><em>removed since closing</em><b>−${money(w.amount)}</b></div>`).join('');
+    + (removed.length ? removed.map(w => removedLineHtml(w, closeLinesNow())).join('') : '');
 }
 function closeChangeCount(){
   const rec = latestCloseFor(settings.currentMonth);
@@ -4719,7 +4764,8 @@ function renderMonthCloseBar(){
   const changes = closeChangeCount();
   bar.innerHTML = `<span class="month-close-state">Closed ${escapeAttr(when)} at <strong>${money(rec.amount)}</strong></span>`
     + (changes ? `<span class="month-close-edited">${changes} line${changes===1?'':'s'} changed since</span>` : '')
-    + `<button class="mini-btn month-close-open" id="monthCloseOpenBtn">View record</button>`;
+    + `<button class="mini-btn month-close-open" id="monthCloseOpenBtn">View record</button>`
+    + closeStripHtml(rec);
 }
 // Every line as it stood at the moment of the close. Stored in full rather than as a total,
 // because "why was Groceries holding $240 back?" is the question you actually come back with.
@@ -4951,66 +4997,28 @@ function closeRecordDestinations(r, editing){
   out.push({name: saverNameById(excessSaverAccountId) || 'Misc saver', why:'Leftover', amount:0});
   return out;
 }
-// The month as it stood at the close, with what has moved since marked on the lines it moved on.
-// Categories with nothing changed stay shut, so an untouched month is a short list and a changed
-// one opens at the part worth reading.
-function closePortraitHtml(r){
-  const lines = matchCloseLines(r, monthData);
-  if(!lines || !lines.was.length) return '';
-  const key = r.monthKey;
-  const day = iso => iso ? new Date(iso).toLocaleDateString('en-AU', {day:'numeric', month:'short'}) : '';
-  const receipt = (t, cls) => `<div class="cl-tx${cls ? ' ' + cls : ''}"><span class="cl-tx-desc">${escapeAttr(t.desc || 'Transaction')}<small>${escapeAttr([day(t.date), t.where].filter(Boolean).join(' · '))}</small></span><span>${cls === 'in' ? '+' : cls === 'out' ? '−' : ''}${money(Math.abs(Number(t.amt)||0))}</span></div>`;
-  const row = (name, wasAmt, nowAmt, isIncome, id, inner, changed, removed) => {
-    const delta = closeRound(nowAmt - wasAmt);
-    const head = `<span class="cl-name">${escapeAttr(name || 'Unnamed')}</span><span class="cl-fig">${money(wasAmt)}${Math.abs(delta) >= 0.005 ? `<small class="${closeDeltaClass(delta, isIncome)}">${closeDeltaText(delta)} · ${removed ? 'removed' : `now ${money(nowAmt)}`}</small>` : ''}</span>`;
-    return inner
-      ? `<details class="cl-line${changed ? ' changed' : ''}" data-cl="${escapeAttr(id)}"${changed ? ' open' : ''}><summary>${head}</summary>${inner}</details>`
-      : `<div class="cl-line${changed ? ' changed' : ''}" data-cl="${escapeAttr(id)}"><div class="cl-flat">${head}</div></div>`;
-  };
-  let changedLines = 0;
-  const groups = new Map();
-  lines.was.forEach(w => {
-    const wasAmt = Number(w.amount)||0, nowAmt = w.match ? Number(w.match.item.amount)||0 : 0;
-    if(!(w.name||'').trim() && !wasAmt) return;
-    const mv = closeReceiptMoves(w, key, lines);
-    const changed = Math.abs(nowAmt - wasAmt) >= 0.005 || !!(mv && (mv.left.length || mv.added.length));
-    if(changed) changedLines++;
-    const inner = mv
-      ? mv.left.map(t => receipt(t, 'out')).join('') + mv.added.map(t => receipt(t, 'in')).join('') + mv.kept.map(t => receipt(t)).join('')
-      : r.snapshot.receiptsAt && Number(w.spent) > 0 ? '<div class="cl-none">Its transactions weren’t saved with this close</div>' : '';
-    const g = groups.get(w.cat) || {was:0, changed:false, rows:[], isIncome: w.isIncome};
-    g.was += wasAmt; g.changed = g.changed || changed;
-    g.rows.push({changed, html: row(w.name, wasAmt, nowAmt, w.isIncome, w.match ? w.match.item.id : '', inner, changed, !w.match)});
-    groups.set(w.cat, g);
-  });
-  const fresh = lines.now.filter(n => !n.was && Math.abs(Number(n.item.amount)||0) >= 0.005);
-  if(fresh.length){
-    changedLines += fresh.length;
-    groups.set('Added since closing', {was:0, changed:true, rows: fresh.map(n => ({changed:true, html:
-      row(n.item.name, 0, Number(n.item.amount)||0, n.isIncome, n.item.id, getTxsForItem(n.catId, n.item.id).map(t => receipt({...t, where:''}, 'in')).join(''), true)}))});
-  }
-  const t = r.totals || {}, cur = monthTotals(monthData);
-  const net = closeRound((Number(t.income)||0) - (Number(t.cost)||0)), netNow = closeRound(cur.income - cur.cost);
-  const summary = changedLines
-    ? `${changedLines} line${changedLines===1?' has':'s have'} changed since${Math.abs(net - netNow) >= 0.005 ? `. Income less costs was ${money(net)}, now ${money(netNow)}` : ', without changing the month’s result'}.`
-    : 'Nothing has changed since you closed it.';
-  return `<div class="mc-sec-lbl">What made it up</div>
-    <div class="mc-note cl-summary">${summary}</div>
-    <div class="mc-list">${[...groups].map(([name, g]) => `<details class="cl-cat${g.changed ? ' changed' : ''}"${g.changed ? ' open' : ''}><summary><span class="cl-name">${escapeAttr(name || 'Unnamed')}</span><span class="cl-fig">${g.was || !g.changed ? money(g.was) : ''}</span></summary>${g.rows.sort((a, b) => (b.changed?1:0) - (a.changed?1:0)).map(x => x.html).join('')}</details>`).join('')}</div>
-    ${r.snapshot.receiptsAt ? '' : `<div class="mc-note">This close was recorded before transactions were kept with it. They can be added now, on every line that still matches its saved total.</div><div class="modal-actions" style="margin-top:10px; justify-content:center;"><button class="mini-btn" id="mcAddReceiptsBtn">Add transactions</button></div>`}
-    ${r.snapshot.receiptsLater ? '<div class="mc-note">Transactions were added to this record later, only where they still matched the totals saved at closing.</div>' : ''}`;
+// Closes from before receipts were stored can have them added; see addCloseReceipts.
+function closeReceiptNotesHtml(r){
+  if(!r.snapshot || !Array.isArray(r.snapshot.categories)) return '';
+  if(!r.snapshot.receiptsAt) return `<div class="mc-note">This close was recorded before transactions were kept with it. They can be added now, on every line that still matches its saved total.</div><div class="modal-actions" style="margin-top:10px; justify-content:center;"><button class="mini-btn" id="mcAddReceiptsBtn">Add transactions</button></div>`;
+  return r.snapshot.receiptsLater ? '<div class="mc-note">Transactions were added to this record later, only where they still matched the totals saved at closing.</div>' : '';
 }
 // How the month led to the balance, and the balance to the figure. "Carried in" is whatever the
 // month's own lines don't explain: the balance it started with, and later months' money.
+function closeSumParts(r){
+  const b = r.breakdown || {}, snap = r.snapshot || {};
+  const paid = list => closeSum((list||[]).filter(i => i.charged));
+  const inc = paid(snap.income), cost = paid((snap.categories||[]).flatMap(c => c.items||[]));
+  const goal = b.goalAlreadyTransferred ? Number(b.goal)||0 : 0;
+  return {inc, cost, goal, carried: closeRound((Number(b.balance)||0) - inc + cost + goal)};
+}
 function closeSumHtml(r){
   const b = r.breakdown || {}, snap = r.snapshot || {};
   const out = [];
   const line = (label, v, cls) => out.push(`<div class="mc-sum-row${cls ? ' ' + cls : ''}"><span>${label}</span><span>${v == null ? '—' : v < 0 ? '−' + money(-v) : money(v)}</span></div>`);
   if(!b.projecting && b.balance != null && Array.isArray(snap.categories)){
-    const paid = list => closeRound((list||[]).filter(i => i.charged).reduce((s, i) => s + (Number(i.amount)||0), 0));
-    const inc = paid(snap.income), cost = paid(snap.categories.flatMap(c => c.items||[]));
-    const goal = b.goalAlreadyTransferred ? Number(b.goal)||0 : 0;
-    line('Carried in and other months', closeRound(b.balance - inc + cost + goal));
+    const {inc, cost, goal, carried} = closeSumParts(r);
+    line('Carried in and other months', carried);
     line('Income received', inc);
     line('Costs paid', -cost);
     if(goal) line('Goal, sent earlier', -goal);
@@ -5043,7 +5051,7 @@ function monthCloseRecordHtml(r, editing){
       ${editing ? '' : closeSumHtml(r)}
     </div>
     ${rows.length ? `<div class="mc-sec-lbl">Where it went</div><div class="mc-list">${rows.join('')}</div>` : ''}
-    ${editing ? '<div class="mc-note" id="mcEditSum"></div>' : closePortraitHtml(r)}
+    ${editing ? '<div class="mc-note" id="mcEditSum"></div>' : closeReceiptNotesHtml(r)}
     ${warns.length && !editing ? `<div class="mc-sec-lbl">Closed with</div><div class="mc-list">${warns.map(w => `<div class="mc-check warn"><span class="mc-check-ic">!</span><span class="mc-check-main">${escapeAttr(w.text)}</span></div>`).join('')}</div>` : ''}
     ${b.alteredAt && !editing ? `<div class="mc-note">Amounts sent altered by hand ${escapeAttr(day(b.alteredAt))}</div>` : ''}
 `;
@@ -5146,6 +5154,8 @@ async function commitMonthClose(){
   // Pushed only after the write landed, so the panel never shows a record the database doesn't
   // have - the whole value of this thing is that what it shows is what was stored.
   monthCloses.push(rec);
+  // The month switches from what is outstanding to what it came to.
+  renderLedger();
   monthCloseError = null;
   dismissToast();
   toast(`${monthLabel(settings.currentMonth)} closed at ${money(rec.amount)}`);
@@ -5175,7 +5185,7 @@ async function deleteMonthCloseRecord(id){
   dismissToast();
   toast('Close record deleted');
   // The rows carry marks against the record that has just gone.
-  renderIncome(); renderGroups();
+  renderLedger();
   renderMonthClosePanel();
   renderMonthCloseBar();
 }
@@ -5221,14 +5231,12 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('input', e => { if(e.target.closest('[data-mc-edit]')) updateCloseEditSum(); });
 function recalcTotalsInPlace(){
-  const incTotal = outstandingOn('income', monthData.income);
-  const incEl = document.getElementById('incomeTotalDisplay'); if(incEl) incEl.textContent = money(incTotal);
+  const incEl = document.getElementById('incomeTotalDisplay'); if(incEl) incEl.innerHTML = sectionTotalHtml('income', monthData.income);
   monthData.categories.forEach(cat => {
-    const gTotal = outstandingOn(cat.id, cat.items);
     const row = document.querySelector(`[data-group="${cat.id}"] .grow`);
     if(row){
       const cell = row.querySelector('[data-role="total"]');
-      if(cell) cell.textContent = money(gTotal);
+      if(cell) cell.innerHTML = sectionTotalHtml(cat.id, cat.items);
     }
   });
 }
@@ -6270,10 +6278,22 @@ function renderTxPanelHtml(catId, itemId){
   if(!item) return '';
   const txs = getTxsForItem(catId, itemId);
   const total = txs.reduce((s,t)=>s+(Number(t.amt)||0),0);
-  const rows = txs.map(t => {
-    const dateStr = t.date ? new Date(t.date).toLocaleDateString('en-AU', {day:'numeric', month:'short'}) : '';
+  // In a closed month the panel also holds what used to be here: receipts that have left stay as
+  // struck-through rows saying where they went, and ones that arrived say where from.
+  const rec = latestCloseFor(settings.currentMonth);
+  const lines = closeLinesNow();
+  const now = lines && lines.now.find(n => n.catId === catId && n.item.id === itemId);
+  const moves = !now ? null : now.was ? closeReceiptMoves(now.was, settings.currentMonth, lines)
+    : rec.snapshot.receiptsAt ? closeReceiptMoves({txs: [], match: now}, settings.currentMonth, lines) : null;
+  const change = closeChangeFor(catId, item);
+  const arrived = new Map(moves ? moves.added.map(t => [t.id, t.where]) : []);
+  const dateOf = d => d ? new Date(d).toLocaleDateString('en-AU', {day:'numeric', month:'short'}) : '';
+  const goneRows = moves ? moves.left.map(t => `<div class="tx-view-row gone" data-tx-jump="${escapeAttr(t.id)}"><div class="tx-view-row-info"><div class="tx-view-row-desc">${escapeAttr(t.desc||'')}</div><div class="tx-view-row-date">${dateOf(t.date)} <span class="tx-view-moved">${escapeAttr(t.where)}</span></div></div><div class="tx-view-row-trailing"><div class="tx-view-row-amt">${money(t.amt)}</div></div></div>`).join('') : '';
+  const rows = goneRows + txs.map(t => {
+    const dateStr = dateOf(t.date);
     const from = overflowSourceNameFor(t.txId);
-    const fromHtml = from ? ` <span class="tx-view-overflow" data-tip="Moved here because “${escapeAttr(from)}” had already reached its template amount for this period">overflow from ${escapeAttr(from)}</span>` : '';
+    const fromHtml = (from ? ` <span class="tx-view-overflow" data-tip="Moved here because “${escapeAttr(from)}” had already reached its template amount for this period">overflow from ${escapeAttr(from)}</span>` : '')
+      + (arrived.has(t.txId) ? ` <span class="tx-view-moved">${escapeAttr(arrived.get(t.txId))}</span>` : '');
     return `<div class="tx-view-row" data-tx-jump="${escapeAttr(t.txId)}"><div class="tx-view-row-info"><div class="tx-view-row-desc">${escapeAttr(t.desc||'')}</div><div class="tx-view-row-date">${dateStr}${fromHtml}</div></div><div class="tx-view-row-trailing"><div class="tx-view-row-amt">${money(t.amt)}</div><button class="up-tx-exclude-btn" data-tx-unassign-view="${t.txId}" data-tip="Unassign this transaction">×</button></div></div>`;
   }).join('') || '<div class="tx-assign-empty">No transactions linked yet.</div>';
   // item.amount can legitimately sit above the linked transactions' total (e.g. edited
@@ -6283,10 +6303,11 @@ function renderTxPanelHtml(catId, itemId){
   // An apportioned item's amount is a goal for the remaining days, deliberately unrelated to
   // this total - so neither the gap nor a "set it to match" button means anything there.
   const diffHtml = (diff > 0.01 && !isSourceSyncedItem(item.name)) ? `<div class="tx-assign-sub tx-view-diff">${money(diff)} more than these transactions add up to</div><button type="button" class="tx-view-fix-btn" data-tx-fix-total="${escapeAttr(catId)}:${escapeAttr(itemId)}">Set to ${money(total)}</button>` : '';
+  const wasHtml = change ? `<div class="tx-view-was"><span>${change.was === null ? 'Added since closing' : `${money(change.was)} at closing`}</span><b class="${closeDeltaClass(change.delta, change.isIncome)}">${closeDeltaText(change.delta)}</b></div>${moves ? '' : '<div class="tx-assign-sub">The close did not keep its transactions.</div>'}` : '';
   return `<button class="panel-close-btn" data-close-tx-panel="${escapeAttr(catId)}:${escapeAttr(itemId)}" title="Close">${X_SVG}</button><div class="tx-assign-hdr">Transactions for <span>"${escapeAttr(item.name)}"</span></div>
     <div class="tx-assign-sub">${txs.length} transaction${txs.length!==1?'s':''} — <span class="tx-view-sub-total">${money(total)} total</span></div>
-    ${diffHtml}
-    <div class="tx-view-list${txs.length>=5?' scrollable':''}">${rows}</div>`;
+    ${wasHtml}${diffHtml}
+    <div class="tx-view-list${txs.length + (moves ? moves.left.length : 0)>=5?' scrollable':''}">${rows}</div>`;
 }
 // Keeps a paperclip badge's appearance and its tooltip wording in step with whether its
 // panel is open - previously inlined in the click handler, pulled out so closing a panel
@@ -7017,13 +7038,12 @@ function toggleCatFold(catId){
   catFoldEl(catId).classList.toggle('collapsed', folded);
 }
 function groupHtml(cat){
-  const gTotal = outstandingOn(cat.id, cat.items);
   const color = catColor(cat);
   return `<div class="group${isCatFolded(cat.id, cat.items)?' collapsed':''}" data-group="${cat.id}" data-col="${cat.col===1?1:0}" style="--cat-color:${color}">
     <div class="grow" data-toggle="${cat.id}" data-drag-cat="${cat.id}">
       <span class="grip-handle" title="Drag to reorder">${GRIP_SVG}</span>
       <div class="grow-name"><span class="chev">${CHEV_SVG}</span>${catEmojiHtml(cat, 'data-cat-emoji-picker')}<input class="sh-name-input" data-cat-name="${cat.id}" value="${escapeAttr(cat.name)}"></div>
-      <div class="gcell" data-role="total">${money(gTotal)}</div>
+      <div class="gcell" data-role="total">${sectionTotalHtml(cat.id, cat.items)}</div>
       <div class="del-cell"><button class="sh-del" data-del-cat="${cat.id}" title="Delete category">${X_SVG}</button></div>
     </div>
     <div class="group-body"><div class="group-body-inner">
@@ -7065,7 +7085,7 @@ function renderGroups(){
   const cols = [[],[]];
   cats.forEach(cat => { cols[cat.col === 1 ? 1 : 0].push(cat); });
   document.getElementById('groupsWrap0').innerHTML = cols[0].map(groupHtml).join('') || '<div style="padding:20px;color:var(--ink-faint);font-size:.85rem;" data-drop-empty="0">No categories</div>';
-  document.getElementById('groupsWrap1').innerHTML = cols[1].map(groupHtml).join('') || '<div style="padding:20px;color:var(--ink-faint);font-size:.85rem;" data-drop-empty="1"></div>';
+  document.getElementById('groupsWrap1').innerHTML = (cols[1].map(groupHtml).join('') + removedCategoriesHtml()) || '<div style="padding:20px;color:var(--ink-faint);font-size:.85rem;" data-drop-empty="1"></div>';
   if(anyInlinePanelsOpen()) renderOpenInlinePanels();
   updateAllStrikeWidths(); updateAllCatNameWidths(); updateAllItemNameWidths();
 }
@@ -8847,13 +8867,6 @@ document.getElementById('view-ledger').addEventListener('dblclick', (e) => {
 });
 document.getElementById('view-ledger').addEventListener('click', async (e) => {
   if(suppressNextClick){ suppressNextClick = false; return; }
-  const closeLine = e.target.closest('[data-close-line]');
-  if(closeLine){
-    openMonthClosePanel();
-    const el = document.querySelector(`#monthCloseBody [data-cl="${CSS.escape(closeLine.dataset.closeLine)}"]`);
-    if(el) el.scrollIntoView({block:'center'});
-    return;
-  }
   const inlineToggle = e.target.closest('[data-inline-toggle]');
   if(inlineToggle){
     const id = inlineToggle.dataset.inlineToggle;

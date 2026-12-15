@@ -2865,3 +2865,19 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     lines instead of quoting a "would now be" figure.
     **Harness trap**: the old stub's `saveMonth` was a no-op, so a reopened month came back with its
     original amounts and looked like an app bug.
+
+125. **The closed month itself tells the story; the record has no list.** Item 124's
+    `closePortraitHtml` was rejected ("I don't want a list, I want the actual month's UI to tell the
+    full story") and is gone. The record keeps the sum, where it went, the warnings and Delete/Alter.
+    In a month WITH a record, the Budget tab now does the rest:
+    - Section headers and the Income/Costs card show what each came to, with the change since the
+      close underneath (`sectionTotalHtml`), instead of what is outstanding, which is $0 everywhere
+      in a finished month. Months without a record are unchanged.
+    - The close bar carries the sum at closing (`closeStripHtml`, sharing `closeSumParts` with the
+      record): carried in + income − costs − goal = balance − kept back. Six cells, 3 columns on a
+      phone; the result is the figure in the bar's first line.
+    - A line's change mark opens its ordinary transactions panel, which now also holds receipts that
+      have left (struck through, saying where to) and tags ones that arrived (saying where from).
+    - A deleted category leaves a dashed block (`removedCategoriesHtml`).
+    Anything that adds or removes a record must call `renderLedger()`, since the headers change
+    meaning with it.
