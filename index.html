@@ -314,6 +314,9 @@ button.amt-was:hover{text-decoration:underline;}
 .amt-was.good, .close-delta.good, .tx-view-was .good{color:var(--credit);}
 .amt-was.bad, .close-delta.bad, .tx-view-was .bad{color:var(--debit);}
 .close-delta{display:block; font-size:.72rem; font-weight:700; line-height:1.2; text-align:right; font-variant-numeric:tabular-nums;}
+/* An open section's lines already carry their own changes, so repeating the sum above them reads as
+   one more. Folded, it is the only sign of them. */
+:is(.group, .income-card):not(.collapsed) :is([data-role="total"], #incomeTotalDisplay) .close-delta{display:none;}
 .month-close-bar.closed{container-type:inline-size; flex-direction:column; align-items:stretch; flex-wrap:nowrap; gap:0;}
 .close-line{display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:4px 10px; width:100%;}
 .close-head{display:flex; flex-direction:column; align-items:center; padding:10px 0; background:none; border:none; font-family:'Inter',sans-serif; font-size:.8rem; color:var(--ink-soft); cursor:pointer;}
@@ -357,11 +360,14 @@ button.amt-was:hover{text-decoration:underline;}
 .cv-left:not(:first-child) .cv-seg:only-child{border-radius:0 4px 4px 0;}
 .cv-left.of-income::after{content:""; position:absolute; left:0; right:0; top:calc(100% + 3px); height:5px; border:2px solid var(--credit); border-top:none; border-radius:0 0 4px 4px;}
 .cv-cell.money-in .cv-val{color:var(--credit);}
-.cv-of{display:block; font-size:.7rem; font-weight:600; color:var(--credit); margin-top:2px;}
 .cv-groups{display:flex; gap:24px; padding-bottom:14px;}
 .cv-group{flex:var(--n) 1 0; display:grid; grid-template-columns:repeat(var(--n), minmax(0,1fr)); gap:0 14px;}
 .cv-group + .cv-group{border-left:1px solid var(--rule); padding-left:24px;}
-.cv-cell{min-width:0; text-align:center; transition:opacity .15s;}
+/* The balance boxed with its own parts, written as the sum they make. */
+.cv-group.sum, .cv-group + .cv-group.sum{border:1px solid var(--credit); border-radius:10px; background:var(--credit-bg); padding:10px 12px;}
+.cv-groups:has(.cv-group.sum){align-items:center;}
+.cv-cell[data-op]::before{content:attr(data-op); position:absolute; left:-7px; bottom:0; transform:translateX(-50%); font-size:1.02rem; font-weight:700; color:var(--credit);}
+.cv-cell{position:relative; min-width:0; text-align:center; transition:opacity .15s;}
 .cv-lbl{display:flex; align-items:center; justify-content:center; gap:6px; font-size:.74rem; color:var(--ink-soft); margin-bottom:4px;}
 .cv-lbl i{flex:none; width:8px; height:8px; border-radius:2px;}
 .cv-val{display:block; font-size:1.02rem; font-weight:600; color:var(--ink); font-variant-numeric:tabular-nums; white-space:nowrap;}
@@ -383,9 +389,23 @@ button.amt-was:hover{text-decoration:underline;}
   .month-close-bar:has([data-k="runway"]:hover) [data-k]:not([data-k="runway"]),
   .month-close-bar:has([data-k="result"]:hover) [data-k]:not([data-k="result"]){opacity:.3;}
 }
+/* One row: figures share a baseline however many lines their labels take, which needs the change
+   since closing hung below rather than stacked. */
+@container (min-width:1250.02px){
+  .cv-group{align-items:end;}
+  .cv-groups:has(.cv-group.sum){align-items:flex-end;}
+  .cv-groups:has(.cv-group.sum) .cv-group:not(.sum){padding-bottom:11px;}
+  .cv-groups .cv-group.sent:has(.mc-edit){padding-bottom:6px;}
+  .cv-val{position:relative;}
+  .cv-val .close-delta{position:absolute; left:0; right:0; top:100%; margin:0;}
+  .cv-group.sent{flex-grow:calc(var(--n) * 1.15);}
+  .cv-groups:has(.cv-group.sent) .cv-val{font-size:.95rem;}
+  .cv-group.sent .mc-edit-box{width:100%; max-width:118px; padding:4px 6px;}
+  .cv-group.sent .mc-edit{font-size:.95rem;}
+}
 /* Too narrow for one row of ten figures: the two halves stack, each still filling the width. */
 @container (max-width:1250px){
-  .cv-groups{flex-direction:column; gap:14px;}
+  .cv-groups, .cv-groups:has(.cv-group.sum){flex-direction:column; align-items:stretch; gap:14px;}
   .cv-group{flex:none;}
   .cv-group + .cv-group{border-left:none; padding-left:0; border-top:1px solid var(--rule); padding-top:14px;}
 }
@@ -393,10 +413,13 @@ button.amt-was:hover{text-decoration:underline;}
   .close-line:has(.month-close-edited)::after{content:""; order:4; flex-basis:100%;}
   .month-close-edited{order:5;}
   .cv-bar{margin-bottom:16px;}
-  .cv-of{text-align:right;}
   .cv-groups{gap:0; padding-bottom:8px;}
   .cv-group{display:block;}
   .cv-group + .cv-group{border-top:none; padding-top:0;}
+  .cv-group.sum, .cv-group + .cv-group.sum{margin:6px -10px; padding:3px 9px;}
+  .cv-group.sum .cv-cell[data-op]:not(.total){margin-left:14px;}
+  .cv-cell[data-op]::before{content:none;}
+  .cv-cell.total.bal{border-top:none; margin-top:0;}
   .cv-cell{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:5px 0;}
   .cv-cell.total{border-top:1px solid var(--rule); margin-top:4px; padding:8px 0;}
   .cv-lbl{margin:0; font-size:.8rem;}
@@ -4762,9 +4785,9 @@ function closeBarHtml(r, editing){
   // `key` ties a figure to its piece of the bar: hovering either one dims the rest.
   const cell = (label, val, o = {}) => {
     if(o.seg > 0) (o.left ? leftSegs : segs).push(`<span class="cv-seg cv-${o.key}" data-k="${o.key}" style="flex-grow:${o.seg}" title="${escapeAttr(`${label}: ${money(o.seg)}`)}"></span>`);
-    return `<div class="cv-cell${o.total ? ' total' : ''}${o.cls ? ' ' + o.cls : ''}"${o.seg > 0 ? ` data-k="${o.key}"` : ''}><span class="cv-lbl">${o.seg > 0 ? `<i class="cv-${o.key}"></i>` : ''}${escapeAttr(label)}</span><span class="cv-val${o.short ? ' short' : ''}">${val}</span></div>`;
+    return `<div class="cv-cell${o.total ? ' total' : ''}${o.cls ? ' ' + o.cls : ''}"${o.op ? ` data-op="${o.op}"` : ''}${o.seg > 0 ? ` data-k="${o.key}"` : ''}><span class="cv-lbl">${o.seg > 0 ? `<i class="cv-${o.key}"></i>` : ''}${escapeAttr(label)}</span><span class="cv-val${o.short ? ' short' : ''}">${val}</span></div>`;
   };
-  const made = [], kept = [];
+  const made = [], kept = [], sent = [];
   let moneyIn = 0;
   if(!b.projecting && b.balance != null && Array.isArray(snap.categories)){
     const {inc, cost, goal, carried} = closeSumParts(r);
@@ -4777,19 +4800,20 @@ function closeBarHtml(r, editing){
     if(carried <= -0.005) made.push(cell('Out, not on a line', signed(carried), {seg: -carried, key: 'other'}));
   }
   const ofIncome = moneyIn > 0 && n('balance') > 0;
-  const pct = Math.round(n('balance') / moneyIn * 100);
-  made.push(cell(ofIncome ? 'Balance left' : 'Balance', b.balance == null ? '—' : signed(b.balance)
-    + (ofIncome ? `<small class="cv-of">${pct < 1 ? 'under 1' : pct}% of ${moneyIn > closeSumParts(r).inc ? 'money in' : 'income'}</small>` : ''), {total: true, cls: ofIncome ? 'money-in bal' : ''}));
-  if(n('incoming') > 0) kept.push(cell('Income still to come', money(n('incoming'))));
+  // Every part is signed so that they add up to the balance exactly, shortfall included.
+  const sums = b.balance != null;
+  const part = (label, v, o = {}) => kept.push(cell(label, signed(v), {...o, op: !sums ? '' : kept.length === 1 ? '=' : v < 0 ? '' : '+'}));
+  kept.push(cell(ofIncome ? 'Balance left' : 'Balance', sums ? signed(b.balance) : '—', {total: true, cls: ofIncome ? 'money-in bal' : 'bal'}));
   [['Not yet crossed off','heldRemaining'],['For a later month','laterCredits'],['Kept to level months','reserve'],['Kept until next pay','runway']]
-    .forEach(([label, f]) => { if(n(f) > 0) kept.push(cell(label, signed(-n(f)), {seg: n(f), key: f, left: true})); });
+    .forEach(([label, f]) => { if(n(f) > 0) part(label, n(f), {seg: n(f), key: f, left: true}); });
+  if(n('incoming') > 0) part('Income still to come', -n('incoming'));
   const result = closeRound(n('balance') + n('incoming') - n('heldRemaining') - n('laterCredits') - n('reserve') - n('runway'));
-  kept.push(cell(result > 0 ? 'Safe to transfer' : 'Nothing spare', signed(result), {total: true, short: result < 0, seg: result, key: 'result', left: true}));
-  if(editing) kept.push(cell('Transferred', input('amount', r.amount, 'Amount transferred out')));
-  else if(Math.abs(closeRound(r.amount - result)) >= 0.005) kept.push(cell('Transferred', signed(Number(r.amount)||0)));
+  part(result > 0 ? 'Safe to transfer' : result < 0 ? 'Short' : 'Nothing spare', result, {total: true, short: result < 0, seg: result, key: 'result', left: true});
+  if(editing) sent.push(cell('Transferred', input('amount', r.amount, 'Amount transferred out')));
+  else if(Math.abs(closeRound(r.amount - result)) >= 0.005) sent.push(cell('Transferred', signed(Number(r.amount)||0)));
   closeRecordDestinations(r, editing).forEach((d, i) => {
     const goalSentEarlier = b.goalAlreadyTransferred && d.why === 'Goal' && !Number(d.amount);
-    if(!goalSentEarlier && (editing || Number(d.amount) > 0)) kept.push(cell(`To ${d.name}`, editing ? input('d.' + i, d.amount, d.name) : money(d.amount)));
+    if(!goalSentEarlier && (editing || Number(d.amount) > 0)) sent.push(cell(`To ${d.name}`, editing ? input('d.' + i, d.amount, d.name) : money(d.amount)));
   });
   const warns = (r.warnings || []).map(w => w.text);
   const notes = [warns.length ? `Closed with: ${warns.join(' · ')}` : '', b.alteredAt ? `Altered by hand ${new Date(b.alteredAt).toLocaleDateString('en-AU', {day:'numeric', month:'short'})}` : ''].filter(Boolean);
@@ -4800,9 +4824,9 @@ function closeBarHtml(r, editing){
   // Sized by the balance rather than by what is kept, which can come to more than there is.
   const keptTotal = n('heldRemaining') + n('laterCredits') + n('reserve') + n('runway') + Math.max(0, result);
   if(leftSegs.length) segs.push(`<span class="cv-left${ofIncome ? ' of-income' : ''}" style="flex-grow:${ofIncome ? n('balance') : keptTotal}">${leftSegs.join('')}</span>`);
-  const group = cells => `<div class="cv-group" style="--n:${cells.length}">${cells.join('')}</div>`;
+  const group = (cells, cls = '') => cells.length ? `<div class="cv-group${cls}" style="--n:${cells.length}">${cells.join('')}</div>` : '';
   return `<div class="close-head"${folded ? "" : " data-open"}><span class="close-line"><i class="close-ray"></i><button type="button" id="closeSumToggle" title="${folded ? 'Show' : 'Hide'} how this was worked out" aria-expanded="${!folded}"><span>Closed ${escapeAttr(when)}</span><strong class="${r.amount > 0 ? '' : 'short'}">${signed(Number(r.amount)||0)}</strong></button><i class="close-ray end"></i>${changes ? `<button type="button" class="month-close-edited" id="closeChangedBtn" aria-pressed="${closeOnlyChanged}" title="${closeOnlyChanged ? 'Show every line normally' : 'Grey out the lines that haven\'t changed'}">${changes} line${changes===1?'':'s'} changed since</button>` : ''}</span></div>`
-    + (folded ? '' : `<div class="close-roll">${segs.length ? `<div class="cv-bar">${segs.join('')}</div>` : ''}<div class="cv-groups">${group(made)}${group(kept)}</div>
+    + (folded ? '' : `<div class="close-roll">${segs.length ? `<div class="cv-bar">${segs.join('')}</div>` : ''}<div class="cv-groups">${group(made)}${group(kept, sums ? ' sum' : '')}${group(sent, ' sent')}</div>
     ${editing ? '<div class="mc-note" id="mcEditSum"></div>' : notes.length ? `<div class="mc-note">${escapeAttr(notes.join('. '))}</div>` : ''}<div class="close-acts">${acts}</div></div>`);
 }
 function closeRemovedLines(cat){
@@ -5186,10 +5210,9 @@ async function saveMonthCloseEdits(){
   pushUndo('close', closesFor(rec.monthKey), {monthKey: rec.monthKey});
   monthCloses = monthCloses.filter(c => c.monthKey !== rec.monthKey);
   monthCloses.push(rec);
-  monthCloseEditing = null;
-  document.getElementById('monthCloseBar').innerHTML = '';
   toast('Record updated');
   updateSummary();
+  if(settings.currentMonth === rec.monthKey) redrawCloseEdit(false);
 }
 async function commitMonthClose(){
   if(!monthData || !monthClosesAvailable || latestCloseFor(settings.currentMonth)) return;
@@ -5309,6 +5332,54 @@ function toggleOnlyChanged(){
   const seen = el => { const r = el.getBoundingClientRect(); return r.top >= 60 && r.bottom <= innerHeight; };
   if(rows.length && !rows.some(seen)) rows[0].scrollIntoView({block: 'center', behavior: 'smooth'});
 }
+// Alter adds boxes to the row and leaving it takes them away, so the figures beside them slide over
+// rather than jumping.
+function redrawCloseEdit(editing){
+  const bar = document.getElementById('monthCloseBar');
+  const sent = () => bar.querySelector('.cv-group.sent');
+  const count = el => el ? el.children.length : 0;
+  const draw = () => {
+    if(!editing) monthCloseEditing = null;
+    bar.innerHTML = '';
+    renderMonthCloseBar();
+    if(editing) updateCloseEditSum();
+  };
+  const next = document.createElement('div');
+  next.innerHTML = closeBarHtml(latestCloseFor(settings.currentMonth), editing);
+  const was = count(sent()), will = count(next.querySelector('.cv-group.sent'));
+  const height = bar.querySelector('.close-roll')?.offsetHeight;
+  if(was && !will){
+    setTimeout(() => {
+      const from = bar.querySelector('.close-roll')?.offsetHeight;
+      draw();
+      const roll = bar.querySelector('.close-roll');
+      if(from && roll) easeCloseHeight(roll, from, {duration: 160, easing: 'ease-out'});
+    }, resizeCloseSent(sent(), was, 0));
+    return;
+  }
+  draw();
+  if(will) resizeCloseSent(sent(), was, will, height);
+}
+function easeCloseHeight(roll, from, timing){
+  roll.animate([{height: from + 'px', overflow: 'hidden'}, {height: roll.offsetHeight + 'px', overflow: 'hidden'}], timing);
+}
+function resizeCloseSent(el, from, to, height){
+  if(from === to || matchMedia('(prefers-reduced-motion:reduce)').matches) return 0;
+  if(getComputedStyle(el.parentElement).flexDirection === 'column') return from && to ? 0 : rollClose(el, !from);
+  const timing = {duration: 340, easing: 'cubic-bezier(.4,0,.2,1)', fill: to ? 'none' : 'forwards'};
+  const each = getComputedStyle(el).flexGrow / (to || from);
+  // The negative margin takes back the gap beside it, so it starts and ends as no width at all.
+  const at = n => ({flexGrow: each * n, paddingLeft: n ? '24px' : '0px', marginLeft: n ? '0px' : '-24px', opacity: n ? 1 : 0});
+  // Measured before the width starts moving, while the boxes are still at their full size.
+  const roll = el.closest('.close-roll');
+  if(to && height) easeCloseHeight(roll, height, timing);
+  if(!to) roll.style.height = roll.offsetHeight + 'px';   // held still until the redraw
+  el.style.overflow = 'hidden';
+  el.style.whiteSpace = 'nowrap';   // a label wrapping as its box narrows would make the row jump taller
+  el.animate([at(from), at(to)], timing);
+  if(to) setTimeout(() => { el.style.overflow = el.style.whiteSpace = ''; }, timing.duration);
+  return timing.duration;
+}
 function toggleCloseSum(){
   const roll = () => document.querySelector('#monthCloseBar .close-roll');
   const head = () => document.querySelector('#monthCloseBar .close-head');
@@ -5335,8 +5406,8 @@ document.addEventListener('click', e => {
   if(e.target.closest('#mcAddReceiptsBtn')){ addCloseReceipts(); return; }
   if(e.target.closest('#closeChangedBtn')){ toggleOnlyChanged(); return; }
   if(e.target.closest('.close-head, #monthCloseBar .cv-bar')){ if(!monthCloseEditing) toggleCloseSum(); return; }
-  if(e.target.closest('#mcEditBtn')){ monthCloseEditing = (latestCloseFor(settings.currentMonth)||{}).id || null; renderMonthCloseBar(); updateCloseEditSum(); return; }
-  if(e.target.closest('#mcEditCancelBtn')){ monthCloseEditing = null; document.getElementById('monthCloseBar').innerHTML = ''; renderMonthCloseBar(); return; }
+  if(e.target.closest('#mcEditBtn')){ monthCloseEditing = (latestCloseFor(settings.currentMonth)||{}).id || null; redrawCloseEdit(true); return; }
+  if(e.target.closest('#mcEditCancelBtn')){ redrawCloseEdit(false); return; }
   if(e.target.closest('#mcEditSaveBtn')){ saveMonthCloseEdits(); return; }
   // Delegated: the smoothing card replaces its body on every render.
   if(e.target.closest('#smoothMatchBtn')){ matchTemplatePayLine(); return; }

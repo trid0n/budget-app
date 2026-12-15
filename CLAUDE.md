@@ -3001,3 +3001,13 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     fit inside it, since they can come to more than there is. A green bracket, green figures and "20%
     of income" tie it to Income ("of money in" when some was carried in). Presentation only: the
     balance is what remains of the income, so adding it to the Income total would count it twice.
+
+144. **The close strip's balance is boxed with the parts that make it up, as a sum**: `Balance left =
+    a + b + c + Safe to transfer` (or `Short −x`). The parts are POSITIVE: as `−$80` they read as more
+    deductions, and the user took the balance for a separate item. They add up exactly, shortfall
+    included. The "20% of income" line from item 143 is gone. What was sent is a third group.
+    **Alter slides**: `redrawCloseEdit` grows the sent group's flex share from nothing, so the figures
+    beside it move over (`resizeCloseSent`); Cancel and Save reverse it. Stacked layouts roll the
+    height instead.
+145. **A section header shows its change since the close only when folded** (CSS on `.close-delta`).
+    Open, it repeated its lines' own changes and read as another item.
