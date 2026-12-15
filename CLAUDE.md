@@ -2912,3 +2912,17 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     on white, which is fine only because every piece is also labelled with its figure.
     Everything is centred except the phone layout's label/amount rows. Open state is
     `localStorage.closeSumOpen`, a new key so the old default's stored value doesn't keep it open.
+
+129. **Uncrossing shows its full effect at once, and can't contradict the figures.** Reported as
+    "uncross all only shows after a refresh". `uncrossAllItems` only stripped the row class, so order
+    and `/ $X` captions were stale; it calls `renderLedger()` now. The bigger half: a line its
+    transactions already cover is never counted as outstanding and is crossed off again on load, so
+    uncrossing it moved no figure and silently undid itself. `paidByTransactions()` is now the one
+    test, used by the load pass (`crossOffPaidLines`, replacing three functions), Uncross all (skips
+    them and says how many) and a click on the row (refused with the reason; unlink the transaction
+    or raise the amount to reopen it). The Uncross all button hides when nothing would change,
+    including any month with a recorded close.
+    `loadMonthsBatch` overlays the open month while `monthDirty`, so the Dashboard no longer shows
+    the copy from before an edit still inside its save debounce.
+    **To test for staleness**: snapshot the ledger after the action, again after `renderLedger()`,
+    and again after `finishLoadMonth()`. All three must match.

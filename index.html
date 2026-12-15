@@ -3982,6 +3982,9 @@ async function loadMonthsBatch(keys){
   try{
     const byKey = await db.loadMonths(keys);
     keys.forEach(k => { result[k] = monthRowToData(byKey[k]); });
+    // The open month's latest edit may still be waiting on its save, and the saved copy is
+    // what was just read. Only while dirty: mid month-switch, monthData is the month being left.
+    if(monthDirty && monthData && keys.includes(settings.currentMonth)) result[settings.currentMonth] = JSON.parse(JSON.stringify(monthData));
   }catch(e){
     keys.forEach(k => { result[k] = null; });
   }
@@ -4169,8 +4172,11 @@ function updateSummary(){
   const goalDest = dests ? dests.find(d => d.key === 'goal') : null;
   const headline = dests ? (dests.find(d => d.key === 'excess') || {amount: 0}).amount : inHand;
   document.getElementById('rtaAmt').textContent = money(headline);
-  // Off the flags themselves: paid totals now include partly paid lines, which have nothing to uncross.
-  const anyChargedNow = monthData.income.some(i => i.charged) || monthData.categories.some(c => c.items.some(i => i.charged));
+  // Only for lines uncrossing would change something on: not ones their transactions already pay
+  // for, and none at all once the month has a close, where every figure is what it came to.
+  const landed = linkedTotalsForMonth(settings.currentMonth);
+  const canUncross = catId => i => i.charged && !paidByTransactions(catId, i, landed);
+  const anyChargedNow = !recorded && (monthData.income.some(canUncross('income')) || monthData.categories.some(c => c.items.some(canUncross(c.id))));
   document.getElementById('miniUncrossWrap').innerHTML = anyChargedNow ? `<button class="uncross-all-btn" id="uncrossAllBtn">Uncross all</button>` : '';
 
   document.getElementById('balanceBar').classList.toggle('current-period', balanceCountsFor(settings.currentMonth));
@@ -7240,48 +7246,31 @@ function showEmptyState(){
   const useTpl = document.getElementById('useTemplateBtn');
   if(useTpl) useTpl.onclick = () => { monthData = buildFromTemplate(); finishLoadMonth(); saveMonthIncomeEmoji(); };
 }
-// An income line crosses itself off when its pay lands (see applyTxAmountToItem), but every
-// month saved before that rule existed holds lines whose money is plainly linked and whose row
-// still reads as outstanding. Brought into line on load, using the same test unreceivedIncomeNow
-// uses, so the ledger can only ever agree with the figures rather than contradicting them.
-function crossOffReceivedIncome(){
-  if(!monthData) return;
-  monthData.income.forEach(i => {
-    if(i.charged) return;
-    const landed = getTxsForItem('income', i.id).reduce((s, x) => s + (Number(x.amt) || 0), 0);
-    if(incomeReceived(i, landed)) i.charged = true;
-  });
+// The transactions on a line already settle it, so it is paid whatever its tick says: the figures
+// never count it as outstanding, and a load crosses it off. Every control that can uncross a line
+// asks this first, or the row would say one thing and the totals another until a refresh.
+// `landed` is shared by callers that ask about every line, so it is one pass rather than one each.
+function paidByTransactions(catId, item, landed = linkedTotalsForMonth(settings.currentMonth)){
+  if(catId !== 'income' && isSourceSyncedItem(item.name)) return false;
+  const got = landed.get(catId + '|' + item.id) || 0;
+  if(got <= 0) return false;
+  // A line that only partly came in is done at what arrived once its period is over.
+  if(isClosedPeriod(settings.currentMonth)) return true;
+  return catId === 'income' ? incomeReceived(item, got) : budgetUsedUp(item, got);
 }
-// The cost-side twin, for the same reason: without it the rule only applies to transactions
-// landing from now on, so two lines in identical states would read differently with nothing on
-// screen explaining why. Per month, as that month is opened.
-function crossOffCoveredCosts(){
+// Run on every load, which also brings months saved before these rules existed into line. Lines
+// with nothing linked are left alone - no evidence either way (same as item 26's settle).
+function crossOffPaidLines(){
   if(!monthData) return;
-  monthData.categories.forEach(c => (c.items || []).forEach(i => {
-    if(i.charged || isSourceSyncedItem(i.name)) return;
-    const landed = getTxsForItem(c.id, i.id).reduce((s, x) => s + (Number(x.amt) || 0), 0);
-    if(budgetUsedUp(i, landed)) i.charged = true;
-  }));
-}
-// The ledger half of lineFigures' closed-period rule: once a period is over, a line that only
-// partly came in is done at what arrived, so it crosses off rather than reading as still owed.
-// Lines with nothing linked are left alone - no evidence either way (same as item 26's settle).
-function settlePartLinesIfPeriodClosed(){
-  if(!monthData || !isClosedPeriod(settings.currentMonth)) return;
-  const settle = (catId, i) => {
-    if(i.charged || (catId !== 'income' && isSourceSyncedItem(i.name))) return;
-    if(getTxsForItem(catId, i.id).length) i.charged = true;
-  };
-  monthData.income.forEach(i => settle('income', i));
-  monthData.categories.forEach(c => c.items.forEach(i => settle(c.id, i)));
+  const landed = linkedTotalsForMonth(settings.currentMonth);
+  monthData.income.forEach(i => { if(paidByTransactions('income', i, landed)) i.charged = true; });
+  monthData.categories.forEach(c => (c.items || []).forEach(i => { if(paidByTransactions(c.id, i, landed)) i.charged = true; }));
 }
 async function finishLoadMonth(){
   document.getElementById('monthEmptyState').style.display='none';
   document.getElementById('monthContent').style.display='block';
   document.getElementById('notesArea').value = monthData.notes || '';
-  crossOffReceivedIncome();
-  crossOffCoveredCosts();
-  settlePartLinesIfPeriodClosed();
+  crossOffPaidLines();
   renderBalanceModeToggle();
   renderPeriodModeToggle();
   renderLedger();
@@ -8421,18 +8410,17 @@ document.addEventListener('keydown', (e) => {
 /* add/remove a line, shared by button click and Enter key */
 function uncrossAllItems(){
   if(!monthData) return;
-  const anyCharged = monthData.categories.some(c => c.items.some(i => i.charged)) || monthData.income.some(i => i.charged);
-  if(!anyCharged) return;
+  const crossed = [['income', monthData.income], ...monthData.categories.map(c => [c.id, c.items])]
+    .flatMap(([catId, items]) => items.filter(i => i.charged).map(i => ({catId, i})));
+  const landed = linkedTotalsForMonth(settings.currentMonth);
+  const open = crossed.filter(x => !paidByTransactions(x.catId, x.i, landed));
+  if(!open.length) return;
   pushUndo('month', monthData, {monthKey: settings.currentMonth});
-  monthData.categories.forEach(c => c.items.forEach(i => { i.charged = false; }));
-  monthData.income.forEach(i => { i.charged = false; });
-  document.querySelectorAll('#view-ledger .lrow.charged').forEach(row => {
-    row.classList.remove('charged');
-  });
-  ['income', ...monthData.categories.map(c => c.id)].forEach(applyCatFold);
-  updateSummary();
+  open.forEach(x => { x.i.charged = false; });
+  renderLedger();
   scheduleSave();
-  toast('Uncrossed everything for this month');
+  const paid = crossed.length - open.length;
+  toast(paid ? `Uncrossed ${open.length}. ${paid} stayed crossed off, already paid by transactions` : 'Uncrossed everything for this month', {wide: paid > 0});
 }
 function addLine(catId){
   if(!monthData) return;
@@ -8969,6 +8957,11 @@ document.getElementById('view-ledger').addEventListener('click', async (e) => {
   }
   const leafRow = e.target.closest('.lrow');
   if(leafRow && leafRow.dataset.cat && leafRow.dataset.item && !e.target.closest('.name-input') && !e.target.closest('.amt-input') && !e.target.closest('.item-del') && !e.target.closest('.item-menu-toggle') && !e.target.closest('.tpl-source-link') && !e.target.closest('.tx-link-badge')){
+    const line = (findList(leafRow.dataset.cat) || []).find(i => i.id === leafRow.dataset.item);
+    if(line && line.charged && paidByTransactions(leafRow.dataset.cat, line)){
+      toast(`${line.name || 'This line'} is already paid by its transactions, so it stays crossed off`, {wide:true});
+      return;
+    }
     toggleItemCharged(leafRow.dataset.cat, leafRow.dataset.item, leafRow);
     return;
   }
