@@ -2838,3 +2838,5 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     enforced. A failed save leaves the typed values in place.
     `breakdown.alteredAt` marks it ("Altered by hand …") and stops `closeRecordEdited` quoting a
     "would now give" figure: an altered amount is no longer the result of the sum that replays.
+    The alter view is laid out as a form (`#monthCloseBody.mc-editing`): labels left, equal-width
+    boxes right with the sign and $ inside them, one shared right edge across both sections.

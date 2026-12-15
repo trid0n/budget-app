@@ -571,11 +571,26 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 .mc-dest-top.no-pick .mc-dest-name{grid-column:1 / 3;}
 .mc-dest-why{display:flex; align-items:center; justify-content:center; gap:6px; color:var(--ink-faint); font-size:.72rem; margin-top:3px;}
 .mc-dest-amt{font-variant-numeric:tabular-nums; font-weight:700; text-align:right;}
-/* 16px is the floor iOS zooms below; min-width:0 so it stays inside its fixed 92px track. */
-.mc-edit{width:92px; min-width:0; padding:3px 6px; font-family:'Inter',sans-serif; font-size:16px; font-weight:700; text-align:right; font-variant-numeric:tabular-nums; border:1px solid var(--rule); border-radius:7px; background:var(--paper-dim); color:var(--ink); appearance:textfield; -moz-appearance:textfield;}
+/* 16px is the floor iOS zooms below. The sign and $ live inside the box so every box is the same
+   width and starts at the same x, whatever is being taken off. */
+.mc-edit-box{display:flex; align-items:center; gap:2px; width:118px; padding:4px 8px; border:1px solid var(--rule); border-radius:8px; background:var(--paper-dim); color:var(--ink-faint); font-size:.8rem; font-weight:700; box-sizing:border-box;}
+.mc-edit-box:focus-within{border-color:var(--gold);}
+.mc-edit-box.neg{color:var(--debit);}
+.mc-edit{flex:1; width:0; min-width:0; padding:0; border:none; background:none; font-family:'Inter',sans-serif; font-size:16px; font-weight:700; text-align:right; font-variant-numeric:tabular-nums; color:var(--ink); appearance:textfield; -moz-appearance:textfield;}
 .mc-edit::-webkit-inner-spin-button, .mc-edit::-webkit-outer-spin-button{-webkit-appearance:none; margin:0;}
-.mc-edit:focus{outline:none; border-color:var(--gold);}
-.mc-figure-amt .mc-edit{width:180px; font-size:1.6rem; font-weight:800; text-align:center; color:var(--gold); background:var(--surface);}
+.mc-edit:focus{outline:none;}
+/* Altering is a form, so it drops the panel's centring: labels down the left, boxes down the
+   right, and the same right edge in both sections. */
+.mc-editing .mc-figure{padding:14px 0 0; overflow:hidden; border:1px solid var(--rule); border-radius:10px;}
+.mc-editing .mc-figure-amt .mc-edit-box{width:190px; margin:0 auto; background:var(--surface); font-size:1.2rem;}
+.mc-editing .mc-figure-amt .mc-edit{font-size:1.5rem; font-weight:800; color:inherit;}
+.mc-editing .mc-figure-amt .mc-edit-box{color:inherit;}
+.mc-editing .mc-terms{margin-top:14px; gap:0;}
+.mc-editing .mc-term, .mc-editing .mc-dest-top{display:grid; grid-template-columns:1fr 118px; gap:10px; align-items:center; text-align:left;}
+.mc-editing .mc-term{grid-template-columns:16px 1fr 118px; border:none; border-top:1px solid var(--rule); border-radius:0; background:none; padding:7px 12px; font-size:.8rem; line-height:1.3;}
+.mc-editing .mc-dest{padding:7px 12px;}
+.mc-editing .mc-dest-top.no-pick .mc-dest-name{grid-column:auto; text-align:left;}
+.mc-editing .mc-dest-amt{padding-right:9px;}
 .mc-dest-amt.done{color:var(--ink-faint); text-decoration:line-through;}
 .mc-dest-pick{width:100%; min-width:0; padding:3px 4px; font-size:.72rem; border:1px solid var(--rule); border-radius:7px; background:var(--paper-dim); color:var(--ink);}
 .tx-only-banner{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:var(--gold-bg); border:1px solid var(--gold); border-radius:10px; padding:8px 12px; margin-bottom:10px; font-size:.8rem; color:var(--gold); font-weight:700;}
@@ -4729,6 +4744,7 @@ function renderMonthClosePanel(){
   const past = latestCloseFor(settings.currentMonth);
   document.getElementById('monthCloseTitle').textContent = `${monthLabel(settings.currentMonth)} ${past ? 'record' : 'closing totals'}`;
   if(past){
+    body.classList.toggle('mc-editing', monthCloseEditing);
     body.innerHTML = `${monthCloseRecordHtml(past, monthCloseEditing)}${monthCloseErrorHtml()}
     <div class="modal-actions" style="margin-top:16px; justify-content:center;">
       ${monthCloseEditing
@@ -4738,6 +4754,7 @@ function renderMonthClosePanel(){
     updateCloseEditSum();
     return;
   }
+  body.classList.remove('mc-editing');
   const fig = monthSweepFigure();
   const checks = monthCloseChecks();
   const warns = checks.filter(c => c.level === 'warn').length;
@@ -4823,11 +4840,11 @@ function monthCloseRecordHtml(r, editing){
   const day = iso => new Date(iso).toLocaleDateString('en-AU', {day:'numeric', month:'short', year:'numeric'});
   const b = r.breakdown || {};
   const {edited, altered, nowFig, moved} = closeRecordEdited(r);
-  const input = (field, v, label) => `<input class="mc-edit" type="number" step="0.01" inputmode="decimal" data-mc-edit="${field}" aria-label="${escapeAttr(label)}" value="${v == null ? '' : Number(v)||0}">`;
+  const input = (field, v, label, sign) => `<span class="mc-edit-box${sign === '−' ? ' neg' : ''}">${sign || ''}$<input class="mc-edit" type="number" step="0.01" inputmode="decimal" data-mc-edit="${field}" aria-label="${escapeAttr(label)}" value="${v == null ? '' : Number(v)||0}"></span>`;
   const term = (label, field, icon, sign) => {
     const v = b[field];
     if(field !== 'balance' && !(Number(v) > 0)) return '';
-    return `<div class="mc-term"><span class="mc-term-ic">${icon}</span><span class="mc-term-lbl">${label}</span><span class="mc-term-val${sign === '−' ? ' neg' : ''}">${sign}${editing ? input('b.' + field, v, label) : v == null ? '—' : money(v)}</span></div>`;
+    return `<div class="mc-term"><span class="mc-term-ic">${icon}</span><span class="mc-term-lbl">${label}</span><span class="mc-term-val${sign === '−' ? ' neg' : ''}">${editing ? input('b.' + field, v, label, sign) : v == null ? '—' : sign + money(v)}</span></div>`;
   };
   const dest = (name, amount, field, done) => `<div class="mc-dest"><div class="mc-dest-top no-pick"><span class="mc-dest-name">${escapeAttr(name)}</span>${field && editing ? input(field, amount, name) : `<span class="mc-dest-amt${done ? ' done' : ''}">${money(amount)}</span>`}</div></div>`;
   const rows = [];
@@ -4869,6 +4886,7 @@ function updateCloseEditSum(){
   const el = document.getElementById('mcEditSum');
   if(!el) return;
   const v = readCloseEdits();
+  document.querySelector('#monthCloseBody .mc-figure-amt').classList.toggle('short', !(v.amount > 0));
   const sent = Object.keys(v).filter(k => k.startsWith('d.')).reduce((s, k) => s + (v[k]||0), 0);
   const gap = Math.round((Math.max(0, v.amount||0) - sent) * 100) / 100;
   el.textContent = Math.abs(gap) < 0.01 ? '' : `The savers add up to ${money(sent)}, ${money(Math.abs(gap))} ${gap > 0 ? 'less' : 'more'} than the total`;
