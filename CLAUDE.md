@@ -2926,3 +2926,23 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     the copy from before an edit still inside its save debounce.
     **To test for staleness**: snapshot the ledger after the action, again after `renderLedger()`,
     and again after `finishLoadMonth()`. All three must match.
+
+130. **A line uncrossed by hand stays uncrossed, and the figures follow.** Reverses half of item 129,
+    which refused to uncross a line its transactions pay for and hid Uncross all in a closed month;
+    both were rejected ("button hidden despite items it should change being crossed"). `uncrossLine()`
+    sets `item.uncrossed` (in the month's JSONB, no migration) where something would otherwise count
+    the line as paid. The load pass skips it, `lineFigures` counts it as wholly outstanding, and a
+    month with a recorded close takes it OFF the Income/Costs and section totals (`reopenedOff`),
+    since those say what the month came to. It means nothing while the line is crossed off.
+    **Known consequence**: in the open month, uncrossing a line already paid from the account lowers
+    the left-over figure by money that has already gone. That is what the user is telling the app.
+131. **Close strip: chips, no arrow, always starts folded.** Add transactions / Alter / Delete are
+    chips like Uncross all. The chevron is gone: folded, a 132px miniature of the proportional bar
+    sits centred under the heading and grows into the full one when opened (`.cv-bar.mini`, with
+    `.grow`/`.shrink` added only on the press, because the strip redraws on every edit). The open
+    bar closes it too. `closeSumOpen` is in memory and reset by `switchToMonth`, replacing item
+    128's localStorage key.
+132. **Strike-throughs ~10px short of the last letters.** Seen in the user's screenshot, NOT
+    reproduced in the harness at 375 to 2200px. The shortfall was the same on every name, which fits
+    a line capped to a name box that had not reached its final width. `strikeBoxObserver` re-measures
+    a crossed-off row whenever its name box resizes. If it comes back, that theory was wrong.

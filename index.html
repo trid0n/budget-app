@@ -315,16 +315,16 @@ button.amt-was:hover{text-decoration:underline;}
 .amt-was.bad, .close-delta.bad, .tx-view-was .bad{color:var(--debit);}
 .close-delta{display:block; font-size:.72rem; font-weight:700; line-height:1.2; text-align:right; font-variant-numeric:tabular-nums;}
 .month-close-bar.closed{container-type:inline-size; flex-direction:column; align-items:stretch; flex-wrap:nowrap; gap:0;}
-.close-head{display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:4px 10px; padding:10px 0; background:none; border:none; font-family:'Inter',sans-serif; font-size:.8rem; color:var(--ink-soft); cursor:pointer;}
+.close-line{display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:4px 10px;}
+.close-head{display:flex; flex-direction:column; align-items:center; padding:10px 0; background:none; border:none; font-family:'Inter',sans-serif; font-size:.8rem; color:var(--ink-soft); cursor:pointer;}
 .close-head strong{font-size:1.3rem; letter-spacing:-.01em; color:var(--ink); font-variant-numeric:tabular-nums;}
 .close-head strong.short{color:var(--debit);}
-.close-chev{display:flex; color:var(--ink-faint); transition:transform .18s; transform:rotate(-90deg);}
-.close-chev.open{transform:none;}
-.close-acts{display:flex; justify-content:center; gap:24px; padding:2px 0 10px;}
-.close-acts button{background:none; border:none; padding:5px 2px; font-family:'Inter',sans-serif; font-size:.74rem; font-weight:600; color:var(--ink-soft); cursor:pointer;}
-.close-acts button:hover{color:var(--ink);}
-.close-acts button.main{color:var(--gold);}
-.close-acts button.del:hover{color:var(--debit);}
+.close-acts{display:flex; justify-content:center; flex-wrap:wrap; gap:8px; padding:4px 0 12px;}
+.close-acts button{padding:5px 12px; font-family:'Inter',sans-serif; font-size:.74rem; font-weight:700; color:var(--ink-soft); background:none; border:1px solid var(--rule); border-radius:999px; cursor:pointer;}
+.close-acts button:hover{color:var(--ink); border-color:var(--ink-faint);}
+.close-acts button.main{color:var(--gold); background:var(--gold-bg); border-color:transparent;}
+.close-acts button.main:hover{border-color:var(--gold);}
+.close-acts button.del:hover{color:var(--debit); background:var(--debit-bg); border-color:var(--debit);}
 /* Where the month's money went, to scale, with each figure beneath it. Every
    piece has a colour of its own, so a dot only ever means one thing. */
 .cv-cost{background:var(--cv-cost);}
@@ -337,6 +337,20 @@ button.amt-was:hover{text-decoration:underline;}
 .cv-result{background:var(--cv-result);}
 .cv-bar{display:flex; gap:2px; height:12px; margin:4px 0 18px;}
 .cv-seg{flex:1 1 0; min-width:4px; transition:opacity .15s;}
+.cv-none{background:var(--chip);}
+.cv-bar:not(.mini){cursor:pointer;}
+.cv-bar.mini{flex:none; width:100%; max-width:132px; height:4px; margin:8px 0 2px; pointer-events:none; transition:max-width .25s cubic-bezier(.34,1.02,.64,1);}
+.cv-bar.mini .cv-seg{min-width:3px;}
+@media (hover:hover){.close-head:hover .cv-bar.mini{max-width:190px;}}
+.close-head:focus-visible .cv-bar.mini{max-width:190px;}
+/* Only on the press itself: the strip is redrawn on every edit and must not replay this. */
+.cv-bar.grow{animation:cvGrow .38s cubic-bezier(.34,1.02,.64,1);}
+.cv-bar.grow ~ *{animation:cvFade .38s ease;}
+.cv-bar.shrink{animation:cvShrink .3s ease;}
+@keyframes cvGrow{from{margin-left:calc(50% - 66px); margin-right:calc(50% - 66px); height:4px;}}
+@keyframes cvShrink{from{max-width:100%; height:12px;}}
+@keyframes cvFade{from{opacity:0;}}
+@media (prefers-reduced-motion:reduce){.cv-bar.grow, .cv-bar.grow ~ *, .cv-bar.shrink{animation:none;}}
 .cv-seg:first-child{border-radius:4px 0 0 4px;}
 .cv-seg:last-child{border-radius:0 4px 4px 0;}
 .cv-groups{display:flex; gap:24px; padding-bottom:14px;}
@@ -3738,6 +3752,8 @@ function linkedTotalsForMonth(key){
 function lineFigures(catId, i, landed, closed){
   const amt = Number(i.amount) || 0;
   if(i.charged) return {expected: amt, paid: amt};
+  // Reopened by hand: that outranks the transactions saying it is paid.
+  if(i.uncrossed) return {expected: Math.max(amt, catId !== 'income' && isSourceSyncedItem(i.name) ? 0 : catId === 'income' ? incomeBudget(i) : itemBudget(i)), paid: 0};
   if(catId !== 'income' && isSourceSyncedItem(i.name)) return {expected: amt, paid: 0};
   const got = landed.get(catId + '|' + i.id) || 0;
   if(got <= 0) return {expected: amt, paid: 0};
@@ -4154,10 +4170,11 @@ function updateSummary(){
   if(!monthData) return;
   const parts = leftOverParts();
   const t = parts.totals;
-  // Nothing is outstanding in a closed month, so these say what it came to instead.
+  // Nothing is outstanding in a closed month, so these say what it came to instead - less any line
+  // since uncrossed, which says that money didn't come in or go out.
   const recorded = !!latestCloseFor(settings.currentMonth);
-  document.getElementById('miniIncome').dataset.amount = recorded ? t.income : t.unreceivedIncome;
-  document.getElementById('miniCost').dataset.amount = recorded ? t.cost : t.remaining;
+  document.getElementById('miniIncome').dataset.amount = recorded ? reopenedOff(t.income, monthData.income) : t.unreceivedIncome;
+  document.getElementById('miniCost').dataset.amount = recorded ? reopenedOff(t.cost, monthData.categories.flatMap(c => c.items)) : t.remaining;
   fitMiniTotals();
   const { usingManual, usingRememberedUp, effectiveBalance, goal, goalSent, applyBalanceToTotal, inHand } = parts;
   // While a month is still being worked on, the headline answers the question that actually gets
@@ -4172,11 +4189,7 @@ function updateSummary(){
   const goalDest = dests ? dests.find(d => d.key === 'goal') : null;
   const headline = dests ? (dests.find(d => d.key === 'excess') || {amount: 0}).amount : inHand;
   document.getElementById('rtaAmt').textContent = money(headline);
-  // Only for lines uncrossing would change something on: not ones their transactions already pay
-  // for, and none at all once the month has a close, where every figure is what it came to.
-  const landed = linkedTotalsForMonth(settings.currentMonth);
-  const canUncross = catId => i => i.charged && !paidByTransactions(catId, i, landed);
-  const anyChargedNow = !recorded && (monthData.income.some(canUncross('income')) || monthData.categories.some(c => c.items.some(canUncross(c.id))));
+  const anyChargedNow = monthData.income.some(i => i.charged) || monthData.categories.some(c => c.items.some(i => i.charged));
   document.getElementById('miniUncrossWrap').innerHTML = anyChargedNow ? `<button class="uncross-all-btn" id="uncrossAllBtn">Uncross all</button>` : '';
 
   document.getElementById('balanceBar').classList.toggle('current-period', balanceCountsFor(settings.currentMonth));
@@ -4669,6 +4682,7 @@ function closeHeaderDelta(delta, isIncome){
 }
 // A section header's figure. Normally what is still outstanding, but in a month that has been
 // closed that is $0 everywhere, so it becomes what the section came to and how far it has moved.
+const reopenedOff = (total, items) => closeRound(total - closeSum(items.filter(i => i.uncrossed && !i.charged)));
 function sectionTotalHtml(catId, items){
   const lines = closeLinesNow();
   if(!lines) return money(outstandingOn(catId, items));
@@ -4679,7 +4693,7 @@ function sectionTotalHtml(catId, items){
   // Renamed since the close: follow its lines instead.
   if(!was.length) was = lines.now.filter(n => n.catId === catId && n.was).map(n => n.was);
   const now = closeSum(items);
-  return money(now) + closeHeaderDelta(closeRound(now - closeSum(was)), isIncome);
+  return money(reopenedOff(now, items)) + closeHeaderDelta(closeRound(now - closeSum(was)), isIncome);
 }
 function removedLineHtml(w, lines){
   const mv = closeReceiptMoves(w, settings.currentMonth, lines);
@@ -4700,14 +4714,14 @@ function removedCategoriesHtml(){
   return [...gone.values()].map(ws => `<div class="group-removed"><div class="group-removed-hdr"><span>${escapeAttr(ws[0].cat || 'Unnamed')}</span><b>−${money(closeSum(ws))}</b></div>${ws.map(w => removedLineHtml(w, lines)).join('')}</div>`).join('');
 }
 // The close, told inside the month: how the balance came about, what was kept back from it, and
-// what that left to send. Folds to its first line, remembered per browser.
-const CLOSE_SUM_KEY = 'closeSumOpen';
-function closeSumFolded(){ try{ return localStorage.getItem(CLOSE_SUM_KEY) !== '1'; }catch(e){ return true; } }
+// what that left to send. Always starts folded to its first line: opening it is not remembered
+// past a month switch or a reload.
+let closeSumOpen = false;
 function closeBarHtml(r, editing){
   const b = r.breakdown || {}, snap = r.snapshot || {};
   const when = new Date(r.closedAt).toLocaleDateString('en-AU', {day:'numeric', month:'short'});
   const changes = closeChangeCount();
-  const folded = !editing && closeSumFolded();
+  const folded = !editing && !closeSumOpen;
   const n = f => Number(b[f])||0;
   const signed = v => v < 0 ? '−' + money(-v) : money(v);
   const input = (field, v, label) => `<span class="mc-edit-box">$<input class="mc-edit" type="number" step="0.01" inputmode="decimal" data-mc-edit="${field}" aria-label="${escapeAttr(label)}" value="${Number(v)||0}"></span>`;
@@ -4748,7 +4762,9 @@ function closeBarHtml(r, editing){
     ? '<button type="button" id="mcEditCancelBtn">Cancel</button><button type="button" class="main" id="mcEditSaveBtn">Save</button>'
     : `${canAdd ? '<button type="button" class="main" id="mcAddReceiptsBtn" title="This close was recorded before transactions were kept with it. Adds them on every line that still matches its saved total.">Add transactions</button>' : ''}<button type="button" id="mcEditBtn">Alter</button><button type="button" class="del" data-mc-del="${escapeAttr(r.id)}">Delete</button>`;
   const group = cells => `<div class="cv-group" style="--n:${cells.length}">${cells.join('')}</div>`;
-  return `<button type="button" class="close-head" id="closeSumToggle" aria-expanded="${!folded}"><span class="close-chev${folded ? '' : ' open'}">${CHEV_SVG}</span><span>Closed ${escapeAttr(when)}</span><strong class="${r.amount > 0 ? '' : 'short'}">${signed(Number(r.amount)||0)}</strong>${changes ? `<span class="month-close-edited">${changes} line${changes===1?'':'s'} changed since</span>` : ''}</button>`
+  // Folded, the same bar in miniature is what says there is more inside: opening grows it.
+  const mini = folded ? `<span class="cv-bar mini" aria-hidden="true">${segs.join('') || '<span class="cv-seg cv-none"></span>'}</span>` : '';
+  return `<button type="button" class="close-head" id="closeSumToggle" title="${folded ? 'Show' : 'Hide'} how this was worked out" aria-expanded="${!folded}"><span class="close-line"><span>Closed ${escapeAttr(when)}</span><strong class="${r.amount > 0 ? '' : 'short'}">${signed(Number(r.amount)||0)}</strong>${changes ? `<span class="month-close-edited">${changes} line${changes===1?'':'s'} changed since</span>` : ''}</span>${mini}</button>`
     + (folded ? '' : `${segs.length ? `<div class="cv-bar">${segs.join('')}</div>` : ''}<div class="cv-groups">${group(made)}${group(kept)}</div>
     ${editing ? '<div class="mc-note" id="mcEditSum"></div>' : notes.length ? `<div class="mc-note">${escapeAttr(notes.join('. '))}</div>` : ''}<div class="close-acts">${acts}</div>`);
 }
@@ -5231,10 +5247,11 @@ document.addEventListener('click', e => {
   if(e.target.closest('#monthCloseOpenBtn')){ openMonthClosePanel(); return; }
   if(e.target.closest('#monthCloseCommitBtn')){ commitMonthClose(); return; }
   if(e.target.closest('#mcAddReceiptsBtn')){ addCloseReceipts(); return; }
-  if(e.target.closest('#closeSumToggle')){
+  if(e.target.closest('#closeSumToggle, #monthCloseBar .cv-bar')){
     if(monthCloseEditing) return;
-    try{ localStorage.setItem(CLOSE_SUM_KEY, closeSumFolded() ? '1' : '0'); }catch(err){}
+    closeSumOpen = !closeSumOpen;
     renderMonthCloseBar();
+    document.querySelector('#monthCloseBar .cv-bar')?.classList.add(closeSumOpen ? 'grow' : 'shrink');
     return;
   }
   if(e.target.closest('#mcEditBtn')){ monthCloseEditing = (latestCloseFor(settings.currentMonth)||{}).id || null; renderMonthCloseBar(); updateCloseEditSum(); return; }
@@ -5295,7 +5312,7 @@ function toggleItemCharged(catId, itemId, row){
   // as undoable as anything else, and "Uncross all" already did this. Taken after the item is
   // resolved so a click that hits nothing doesn't leave a no-op entry on the stack.
   pushUndo('month', monthData, {monthKey: settings.currentMonth});
-  item.charged = !item.charged;
+  if(item.charged) uncrossLine(catId, item); else item.charged = true;
   if(row){
     row.classList.toggle('charged', item.charged);
     if(item.charged){
@@ -5554,9 +5571,16 @@ function renderStrikeDebugPanel(){
   panel.textContent = 'STRIKE DEBUG (' + rows.length + ' rows)\n' + lines.join('\n');
   document.body.appendChild(panel);
 }
+// The line is capped at the name box's visible width, so one measured before the box reached its
+// final size stopped short of the last letters and stayed that way.
+const strikeBoxObserver = new ResizeObserver(entries => entries.forEach(e => {
+  const row = e.target.closest('.lrow');
+  if(row && e.target.offsetParent !== null) updateStrikeWidth(row);
+}));
 function updateStrikeWidth(row){
   const input = row.querySelector('.name-input');
   if(!input) return;
+  if(row.classList.contains('charged')) strikeBoxObserver.observe(input);
   const cs = getComputedStyle(input);
   const w = measureTextWidth(input.value, cs);
   const safeW = isWidthSane(input.value, w) ? w : Math.max(w, (input.value||'').length * 7);
@@ -7246,9 +7270,8 @@ function showEmptyState(){
   const useTpl = document.getElementById('useTemplateBtn');
   if(useTpl) useTpl.onclick = () => { monthData = buildFromTemplate(); finishLoadMonth(); saveMonthIncomeEmoji(); };
 }
-// The transactions on a line already settle it, so it is paid whatever its tick says: the figures
-// never count it as outstanding, and a load crosses it off. Every control that can uncross a line
-// asks this first, or the row would say one thing and the totals another until a refresh.
+// The transactions on a line already settle it, so the figures count it as paid and a load crosses
+// it off - unless it was uncrossed by hand (`uncrossed`, see uncrossLine), which is left alone.
 // `landed` is shared by callers that ask about every line, so it is one pass rather than one each.
 function paidByTransactions(catId, item, landed = linkedTotalsForMonth(settings.currentMonth)){
   if(catId !== 'income' && isSourceSyncedItem(item.name)) return false;
@@ -7258,13 +7281,22 @@ function paidByTransactions(catId, item, landed = linkedTotalsForMonth(settings.
   if(isClosedPeriod(settings.currentMonth)) return true;
   return catId === 'income' ? incomeReceived(item, got) : budgetUsedUp(item, got);
 }
+// Uncrossing has to survive the next load and move the figures, or the row says one thing and the
+// totals another. Flagged only where something else would otherwise count the line as paid: a
+// partly paid one that was ticked by hand just goes back to owing the rest. `uncrossed` means
+// nothing while the line is crossed off, so whatever crosses it again needn't clear it.
+function uncrossLine(catId, item, landed){
+  item.charged = false;
+  if(isClosedPeriod(settings.currentMonth) || paidByTransactions(catId, item, landed)) item.uncrossed = true;
+  else delete item.uncrossed;
+}
 // Run on every load, which also brings months saved before these rules existed into line. Lines
 // with nothing linked are left alone - no evidence either way (same as item 26's settle).
 function crossOffPaidLines(){
   if(!monthData) return;
   const landed = linkedTotalsForMonth(settings.currentMonth);
-  monthData.income.forEach(i => { if(paidByTransactions('income', i, landed)) i.charged = true; });
-  monthData.categories.forEach(c => (c.items || []).forEach(i => { if(paidByTransactions(c.id, i, landed)) i.charged = true; }));
+  monthData.income.forEach(i => { if(!i.uncrossed && paidByTransactions('income', i, landed)) i.charged = true; });
+  monthData.categories.forEach(c => (c.items || []).forEach(i => { if(!i.uncrossed && paidByTransactions(c.id, i, landed)) i.charged = true; }));
 }
 async function finishLoadMonth(){
   document.getElementById('monthEmptyState').style.display='none';
@@ -8325,6 +8357,7 @@ async function switchToMonth(key){
   if(saveTimer){ clearTimeout(saveTimer); saveTimer = null; await saveCurrentMonth(); }
   pendingNewItemIds.clear();   // "just added" only means in the month you added it in
   settings.currentMonth = key;
+  closeSumOpen = false;
   saveSettings();
   renderMonthDropdown();
   // The current month, the previous month (for comparison), and the rolling-average
@@ -8413,14 +8446,12 @@ function uncrossAllItems(){
   const crossed = [['income', monthData.income], ...monthData.categories.map(c => [c.id, c.items])]
     .flatMap(([catId, items]) => items.filter(i => i.charged).map(i => ({catId, i})));
   const landed = linkedTotalsForMonth(settings.currentMonth);
-  const open = crossed.filter(x => !paidByTransactions(x.catId, x.i, landed));
-  if(!open.length) return;
+  if(!crossed.length) return;
   pushUndo('month', monthData, {monthKey: settings.currentMonth});
-  open.forEach(x => { x.i.charged = false; });
+  crossed.forEach(x => uncrossLine(x.catId, x.i, landed));
   renderLedger();
   scheduleSave();
-  const paid = crossed.length - open.length;
-  toast(paid ? `Uncrossed ${open.length}. ${paid} stayed crossed off, already paid by transactions` : 'Uncrossed everything for this month', {wide: paid > 0});
+  toast('Uncrossed everything for this month');
 }
 function addLine(catId){
   if(!monthData) return;
@@ -8624,7 +8655,8 @@ document.getElementById('view-ledger').addEventListener('focusout', async (e) =>
         const wasMet = met(item, linkedTotal);
         item.planned = Number(item.amount) || 0;
         const nowMet = met(item, linkedTotal);
-        if((nowMet !== wasMet || nowMet) && nowMet !== !!item.charged){
+        // A line reopened by hand stays open unless the new figure is what changed the answer.
+        if((nowMet !== wasMet || (nowMet && !item.uncrossed)) && nowMet !== !!item.charged){
           toggleItemCharged(t.dataset.cat, item.id, t.closest('.lrow'));
         } else {
           // Patched in place rather than re-rendered: focus has usually just moved to the next
@@ -8957,11 +8989,6 @@ document.getElementById('view-ledger').addEventListener('click', async (e) => {
   }
   const leafRow = e.target.closest('.lrow');
   if(leafRow && leafRow.dataset.cat && leafRow.dataset.item && !e.target.closest('.name-input') && !e.target.closest('.amt-input') && !e.target.closest('.item-del') && !e.target.closest('.item-menu-toggle') && !e.target.closest('.tpl-source-link') && !e.target.closest('.tx-link-badge')){
-    const line = (findList(leafRow.dataset.cat) || []).find(i => i.id === leafRow.dataset.item);
-    if(line && line.charged && paidByTransactions(leafRow.dataset.cat, line)){
-      toast(`${line.name || 'This line'} is already paid by its transactions, so it stays crossed off`, {wide:true});
-      return;
-    }
     toggleItemCharged(leafRow.dataset.cat, leafRow.dataset.item, leafRow);
     return;
   }
