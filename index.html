@@ -30,7 +30,7 @@
   --teal:#0F9E8E;
   --teal-bg:#E4F7F4;
   --chip:#D7DCE4;
-  --stack-edge:#CDD3DD;
+  --tab-edge:#CDD3DD;
   --cv-cost:#1D6EC9; --cv-goal:#17754E; --cv-other:#C92420; --cv-held:#7CB008; --cv-later:#9D89F8; --cv-reserve:#C8800D; --cv-runway:#AF2F9B; --cv-result:#24A5AB;
   --shadow:0 1px 2px rgba(27,31,39,.05), 0 1px 3px rgba(27,31,39,.06);
 }
@@ -52,7 +52,7 @@ body.dark{
   --teal:#3FC9BB;
   --teal-bg:#173330;
   --chip:#3B4454;
-  --stack-edge:#465064;
+  --tab-edge:#3A4252;
   --shadow:0 1px 2px rgba(0,0,0,.4);
 }
 body{transition:background .15s ease, color .15s ease;}
@@ -340,23 +340,18 @@ button.amt-was:hover{text-decoration:underline;}
 .cv-bar{display:flex; gap:2px; height:12px; margin:4px 0 18px;}
 .cv-seg{flex:1 1 0; min-width:4px; transition:opacity .15s;}
 .cv-bar{cursor:pointer;}
-/* Folded, the edges of more cards show beneath the strip: what says there is more inside, without
-   an arrow. Drawn below it rather than behind, since the strip is its own stacking context. */
-.month-close-bar.closed{position:relative;}
-.month-close-bar.closed::before, .month-close-bar.closed::after{content:''; position:absolute; height:6px; background:var(--surface); border:1px solid var(--stack-edge); border-top:none; border-radius:0 0 10px 10px; opacity:0; pointer-events:none; transition:top .2s ease, opacity .2s ease;}
-.month-close-bar.closed::before{left:14px; right:14px; top:calc(100% - 5px);}
-.month-close-bar.closed::after{left:30px; right:30px; top:calc(100% - 5px);}
-.month-close-bar.closed:has(.close-head[aria-expanded="false"]){margin-bottom:30px; border-color:var(--stack-edge);}
-.month-close-bar.closed:has(.close-head[aria-expanded="false"])::before{top:100%; opacity:1;}
-.month-close-bar.closed:has(.close-head[aria-expanded="false"])::after{top:calc(100% + 6px); opacity:.75;}
+/* The strip is a sheet on a roller: a tab hangs off the middle of its bottom edge, and pulling it
+   rolls the working down, with the tab riding the edge so the same spot rolls it back up. */
+.month-close-bar.closed{position:relative; margin-bottom:32px;}
+.close-roll{display:flex; flex-direction:column;}
+.close-tab{position:absolute; left:50%; top:calc(100% - 1px); transform:translateX(-50%); width:64px; height:15px; padding:0; display:flex; align-items:center; justify-content:center; background:var(--surface); border:1px solid var(--tab-edge); border-top-color:var(--surface); border-radius:0 0 11px 11px; cursor:pointer; transition:height .16s ease;}
+/* A bigger target than the tab looks, for a thumb. */
+.close-tab::after{content:""; position:absolute; inset:-8px -20px -10px;}
+.close-tab i{width:24px; height:3px; border-radius:2px; background:var(--ink-faint); transition:background-color .16s ease, width .16s ease;}
 @media (hover:hover){
-  .month-close-bar.closed:has(.close-head[aria-expanded="false"]:hover)::before{top:calc(100% + 2px);}
-  .month-close-bar.closed:has(.close-head[aria-expanded="false"]:hover)::after{top:calc(100% + 10px);}
+  .close-head:hover ~ .close-tab, .close-tab:hover{height:19px;}
+  .close-head:hover ~ .close-tab i, .close-tab:hover i{background:var(--gold); width:30px;}
 }
-/* Only on the press itself: the strip is redrawn on every edit and must not replay this. */
-.close-deal{animation:closeDeal .32s cubic-bezier(.2,.8,.3,1) backwards; animation-delay:calc(var(--i) * 45ms);}
-@keyframes closeDeal{from{opacity:0; transform:translateY(-10px);}}
-@media (prefers-reduced-motion:reduce){.close-deal{animation:none;}}
 .cv-seg:first-child{border-radius:4px 0 0 4px;}
 .cv-seg:last-child{border-radius:0 4px 4px 0;}
 .cv-groups{display:flex; gap:24px; padding-bottom:14px;}
@@ -4766,11 +4761,13 @@ function closeBarHtml(r, editing){
   const canAdd = Array.isArray(snap.categories) && !snap.receiptsAt;
   const acts = editing
     ? '<button type="button" id="mcEditCancelBtn">Cancel</button><button type="button" class="main" id="mcEditSaveBtn">Save</button>'
-    : `${canAdd ? '<button type="button" class="main" id="mcAddReceiptsBtn" title="This close was recorded before transactions were kept with it. Adds them on every line that still matches its saved total.">Add transactions</button>' : ''}<button type="button" id="mcEditBtn">Alter</button><button type="button" class="del" data-mc-del="${escapeAttr(r.id)}">Delete</button>`;
+    : `${canAdd ? '<button type="button" class="main" id="mcAddReceiptsBtn" title="This close was recorded before transactions were kept with it. Adds them on every line that still matches its saved total.">Add transactions</button>' : ''}<button type="button" id="mcEditBtn">Alter</button><button type="button" class="del" data-close-del="${escapeAttr(r.id)}">Delete</button>`;
   const group = cells => `<div class="cv-group" style="--n:${cells.length}">${cells.join('')}</div>`;
   return `<button type="button" class="close-head" id="closeSumToggle" title="${folded ? 'Show' : 'Hide'} how this was worked out" aria-expanded="${!folded}"><span class="close-line"><span>Closed ${escapeAttr(when)}</span><strong class="${r.amount > 0 ? '' : 'short'}">${signed(Number(r.amount)||0)}</strong>${changes ? `<span class="month-close-edited">${changes} line${changes===1?'':'s'} changed since</span>` : ''}</span></button>`
-    + (folded ? '' : `${segs.length ? `<div class="cv-bar">${segs.join('')}</div>` : ''}<div class="cv-groups">${group(made)}${group(kept)}</div>
-    ${editing ? '<div class="mc-note" id="mcEditSum"></div>' : notes.length ? `<div class="mc-note">${escapeAttr(notes.join('. '))}</div>` : ''}<div class="close-acts">${acts}</div>`);
+    + (folded ? '' : `<div class="close-roll">${segs.length ? `<div class="cv-bar">${segs.join('')}</div>` : ''}<div class="cv-groups">${group(made)}${group(kept)}</div>
+    ${editing ? '<div class="mc-note" id="mcEditSum"></div>' : notes.length ? `<div class="mc-note">${escapeAttr(notes.join('. '))}</div>` : ''}<div class="close-acts">${acts}</div></div>`)
+    // Same job as the heading, so it is left out of the tab order and unnamed to screen readers.
+    + (editing ? "" : `<button type="button" class="close-tab" tabindex="-1" aria-hidden="true" title="${folded ? 'Show' : 'Hide'} how this was worked out"><i></i></button>`);
 }
 function closeRemovedLines(cat){
   const rec = latestCloseFor(settings.currentMonth);
@@ -4837,6 +4834,7 @@ async function addCloseReceipts(){
     return;
   }
   const at = monthCloses.findIndex(c => c.id === next.id);
+  pushUndo('close', closesFor(rec.monthKey), {monthKey: rec.monthKey});
   if(at > -1) monthCloses[at] = next;
   toast('Transactions added');
   renderLedger();
@@ -5149,6 +5147,7 @@ async function saveMonthCloseEdits(){
     return;
   }
   if(closesFor(rec.monthKey).length > 1) db.deleteMonthCloses(rec.monthKey, rec.id).catch(() => {});
+  pushUndo('close', closesFor(rec.monthKey), {monthKey: rec.monthKey});
   monthCloses = monthCloses.filter(c => c.monthKey !== rec.monthKey);
   monthCloses.push(rec);
   monthCloseEditing = null;
@@ -5211,6 +5210,8 @@ async function commitMonthClose(){
   }
   // Pushed only after the write landed, so the panel never shows a record the database doesn't
   // have - the whole value of this thing is that what it shows is what was stored.
+  // Undoing an earlier delete now would put the old record back over this one.
+  undoStack = undoStack.filter(u => u.type !== 'close' || u.extra.monthKey !== rec.monthKey);
   monthCloses.push(rec);
   // The month switches from what is outstanding to what it came to.
   renderLedger();
@@ -5228,7 +5229,7 @@ async function deleteMonthCloseRecord(id){
   const rec = monthCloses.find(c => c.id === id);
   if(!rec) return;
   const when = new Date(rec.closedAt).toLocaleString('en-AU', {day:'numeric', month:'short', hour:'numeric', minute:'2-digit'});
-  if(!await customConfirm(`Delete the ${money(rec.amount)} close recorded ${when}? This cannot be undone — nothing else about ${monthLabel(rec.monthKey)} changes.`)) return;
+  if(!await customConfirm(`Delete the ${money(rec.amount)} close recorded ${when}? Nothing else about ${monthLabel(rec.monthKey)} changes. Undo brings it back until you reload the page.`)) return;
   toast('Deleting…', {loading: true});
   try{
     await writeWithSession(() => db.deleteMonthCloses(rec.monthKey));
@@ -5239,11 +5240,30 @@ async function deleteMonthCloseRecord(id){
     console.warn('[budget] month close delete failed', info.code, info.detail, e);
     return;
   }
+  pushUndo('close', closesFor(rec.monthKey), {monthKey: rec.monthKey});
   monthCloses = monthCloses.filter(c => c.monthKey !== rec.monthKey);
   dismissToast();
   toast('Close record deleted');
   // The rows carry marks against the record that has just gone.
   renderLedger();
+}
+// Rolled only on the press: the strip is redrawn on every edit and must not replay this. Going up,
+// the contents have to stay until it has finished, so the redraw waits on a timer - an animation's
+// own finish event never comes in a backgrounded tab.
+function rollClose(el, down){
+  const ms = matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : down ? 340 : 240;
+  if(!el || !ms) return 0;
+  const open = {height: el.scrollHeight + 'px'}, shut = {height: '0px'};
+  el.style.overflow = 'hidden';
+  el.animate(down ? [shut, open] : [open, shut], {duration: ms, easing: 'cubic-bezier(.3,.9,.35,1)', fill: down ? 'none' : 'forwards'});
+  if(down) setTimeout(() => { el.style.overflow = ''; }, ms);
+  return ms;
+}
+function toggleCloseSum(){
+  const roll = () => document.querySelector('#monthCloseBar .close-roll');
+  closeSumOpen = !closeSumOpen;
+  if(closeSumOpen){ renderMonthCloseBar(); rollClose(roll(), true); return; }
+  setTimeout(renderMonthCloseBar, rollClose(roll(), false));
 }
 // Delegated at document level: #monthCloseBar's button is replaced on every render, and the
 // panel's rows are rebuilt whenever a figure changes.
@@ -5251,20 +5271,14 @@ document.addEventListener('click', e => {
   if(e.target.closest('#monthCloseOpenBtn')){ openMonthClosePanel(); return; }
   if(e.target.closest('#monthCloseCommitBtn')){ commitMonthClose(); return; }
   if(e.target.closest('#mcAddReceiptsBtn')){ addCloseReceipts(); return; }
-  if(e.target.closest('#closeSumToggle, #monthCloseBar .cv-bar')){
-    if(monthCloseEditing) return;
-    closeSumOpen = !closeSumOpen;
-    renderMonthCloseBar();
-    document.querySelectorAll('#monthCloseBar .close-head ~ *').forEach((el, i) => { el.classList.add('close-deal'); el.style.setProperty('--i', i); });
-    return;
-  }
+  if(e.target.closest('#closeSumToggle, #monthCloseBar .cv-bar, .close-tab')){ if(!monthCloseEditing) toggleCloseSum(); return; }
   if(e.target.closest('#mcEditBtn')){ monthCloseEditing = (latestCloseFor(settings.currentMonth)||{}).id || null; renderMonthCloseBar(); updateCloseEditSum(); return; }
   if(e.target.closest('#mcEditCancelBtn')){ monthCloseEditing = null; document.getElementById('monthCloseBar').innerHTML = ''; renderMonthCloseBar(); return; }
   if(e.target.closest('#mcEditSaveBtn')){ saveMonthCloseEdits(); return; }
   // Delegated: the smoothing card replaces its body on every render.
   if(e.target.closest('#smoothMatchBtn')){ matchTemplatePayLine(); return; }
-  const delBtn = e.target.closest('[data-mc-del]');
-  if(delBtn){ deleteMonthCloseRecord(delBtn.getAttribute('data-mc-del')); return; }
+  const delBtn = e.target.closest('[data-close-del]');
+  if(delBtn){ deleteMonthCloseRecord(delBtn.getAttribute('data-close-del')); return; }
   const assignBtn = e.target.closest('[data-mc-assign]');
   if(assignBtn){
     const check = monthCloseChecks()[Number(assignBtn.getAttribute('data-mc-assign'))];
@@ -8400,9 +8414,30 @@ function pushUndo(type, dataRef, extra){
   undoStack.push(entry);
   if(undoStack.length > 60) undoStack.shift();
 }
+// Chained, so pressing undo twice quickly can't land the older record before the newer one.
+let closeUndoChain = Promise.resolve();
+async function undoClose(action){
+  const key = action.extra.monthKey;
+  toast('Undoing…', {loading: true});
+  try{
+    for(const rec of action.snapshot) await writeWithSession(() => db.saveMonthClose(rec));
+  }catch(e){
+    undoStack.push(action);
+    toast(`Not undone — ${describeDbError(e, 'month_closes').short}.`, {error: true});
+    console.warn('[budget] could not undo a close record change', e);
+    return;
+  }
+  monthCloses = monthCloses.filter(c => c.monthKey !== key).concat(action.snapshot);
+  monthCloseEditing = null;
+  document.getElementById('monthCloseBar').innerHTML = '';
+  if(settings.currentMonth !== key) await switchToMonth(key);
+  else renderLedger();
+  toast('Undone');
+}
 function undo(){
   const action = undoStack.pop();
   if(!action){ toast('Nothing to undo'); return; }
+  if(action.type==='close'){ closeUndoChain = closeUndoChain.then(() => undoClose(action)); return; }
   if(action.type==='month'){
     settings.currentMonth = action.extra.monthKey;
     saveSettings();

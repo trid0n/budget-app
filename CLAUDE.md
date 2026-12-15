@@ -2960,3 +2960,16 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
 135. **`strikeBoxObserver` (item 132) sets the line's LENGTH only.** It also fires while a row is
     sliding after being crossed off, when its height measures 8px out, so the strike landed above
     the letters until the next render.
+
+136. **Add transactions, Alter and Delete on a close can be undone** (`pushUndo('close', …)`, pushed
+    only once the change has saved). `undoClose` writes the month's old rows back before touching
+    memory, goes back on the stack if that fails, and is chained so two quick undos land in order.
+    Closing a month again drops its earlier close entries, or an undo would put the old record over
+    the new one. The stack is in memory, so a reload ends it.
+    Found while testing: the close's Delete used `data-mc-del`, which Monthly costs rows also use,
+    so each press ran both handlers and left a do-nothing undo entry. It is `data-close-del` now.
+    **Check an attribute is unused before giving it a document-level handler.**
+137. **The closed strip opens with a pull-down tab** (`.close-tab`, hanging off the bottom edge),
+    replacing item 134's card stack, again liked but asked to see something else. Tried so far:
+    chevron, mini bar, card stack. `rollClose` animates `.close-roll`'s height on the press only, and
+    closing delays the redraw until the roll-up has finished.
