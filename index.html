@@ -235,7 +235,11 @@ header.mast.mast-empty{padding-bottom:0; margin-bottom:0; max-height:0; overflow
 .tpl-goal-label{color:var(--ink-soft); font-size:.82rem; font-weight:700;}
 .tpl-goal-value{background:var(--gold-bg); border-radius:9px; padding:6px 12px; display:flex; align-items:baseline; gap:2px;}
 .tpl-goal-value span{color:var(--gold); font-size:.9rem; font-weight:700;}
+.tpl-goal-card .tpl-goal-value{justify-content:center; min-width:96px; box-sizing:border-box;}
 .tpl-goal-value input{letter-spacing:-0.01em; cursor:pointer;}
+/* As wide as its number, so the $ and the figure centre together. */
+@supports (field-sizing:content){ .tpl-goal-value #tplGoalInput{field-sizing:content; width:auto; min-width:1ch; max-width:120px; -moz-appearance:textfield; appearance:textfield;} }
+.tpl-goal-card .tpl-goal-value input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0;}
 .tpl-split-bar{display:flex; gap:2px; height:12px; border-radius:6px; overflow:hidden;}
 .tpl-split-bar i{min-width:3px;}
 .tpl-split-key{display:flex; flex-wrap:wrap; justify-content:center; gap:4px 14px; margin-top:9px; font-size:.76rem; color:var(--ink-soft); font-variant-numeric:tabular-nums;}
@@ -1202,6 +1206,13 @@ body.saver-dragging-active{user-select:none; -webkit-user-select:none;}
    all still work; only the chrome is gone. */
 .up-tx-list{border:1px solid var(--rule); border-radius:10px; overflow:hidden; max-height:420px; overflow-y:auto; scrollbar-width:none; -ms-overflow-style:none;}
 .up-tx-list::-webkit-scrollbar{width:0; height:0;}
+/* Rows and cycle headers are all one height, the list is a whole number of them tall
+   (sizeUpTxList), and scrolling settles on an edge - so neither end ever cuts a row. */
+@media (min-width:681px){
+  .up-tx-list{--up-row-h:49px; scroll-snap-type:y mandatory;}
+  .up-tx-list > .up-tx-row, .up-tx-list > .up-tx-cycle-hdr{height:var(--up-row-h); box-sizing:border-box; overflow-y:clip; padding-top:0; padding-bottom:0; scroll-snap-align:start;}
+  .up-tx-list > .up-tx-cycle-hdr{align-items:center;}
+}
 .up-tx-loadmore-row{display:flex; justify-content:center; margin-top:10px;}
 .up-tx-month-hdr{display:flex; align-items:baseline; justify-content:space-between; padding:12px 14px 6px; font-size:.78rem; font-weight:800; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-faint); background:var(--paper-dim);}
 .up-tx-date-hdr{padding:8px 14px 2px; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-faint);}
@@ -1499,7 +1510,11 @@ table.rtable td{padding:6px 8px; border-bottom:1px solid var(--rule);}
 table.rtable td.num{text-align:right; font-variant-numeric:tabular-nums;}
 table.rtable input{width:100%; border:none; background:transparent; font-family:'Inter',sans-serif; font-size:.8rem; padding:4px 5px; color:var(--ink);}
 table.rtable input:not(.num-in){width:var(--rt-name-w, 100%); max-width:100%; min-width:20px;}
-table.rtable input:hover, table.rtable input:focus{background:var(--paper-dim); outline:none;}
+/* The number itself picks up the colour; a fill would cover the whole column. */
+table.rtable input{transition:color .15s;}
+table.rtable input:hover, table.rtable input:focus{outline:none;}
+table.rtable input:not([readonly]):hover{color:var(--gold);}
+table.rtable input:focus, table.rtable input:focus:hover{color:var(--ink); caret-color:var(--gold);}
 table.rtable input.num-in{text-align:right;}
 /* The Tech table is wider than a phone, and auto layout takes the width from the width:100%
    inputs first - the cost box shrank to ~35px and cut "2400" to "240". */
@@ -12900,16 +12915,18 @@ function sizeUpTxList(){
   // that silently threw the list back to the top every time a transaction was assigned or
   // a transfer batch committed.
   const prevScrollTop = list.scrollTop;
-  const prevMaxHeight = list.style.maxHeight;
   list.style.maxHeight = 'none';
   const overflow = document.documentElement.scrollHeight - window.innerHeight;
   if(overflow <= 0){
-    list.style.maxHeight = prevMaxHeight || '';
+    // Everything fits, so stay uncapped: the stylesheet's own cap would cut through a row.
     list.scrollTop = prevScrollTop;
     return;
   }
   const naturalHeight = list.getBoundingClientRect().height;
-  list.style.maxHeight = Math.max(UP_TX_LIST_MIN_HEIGHT, Math.round(naturalHeight - overflow)) + 'px';
+  const room = Math.max(UP_TX_LIST_MIN_HEIGHT, Math.round(naturalHeight - overflow));
+  const row = list.querySelector('.up-tx-row'), rowH = row ? row.offsetHeight : 0;
+  const edges = list.offsetHeight - list.clientHeight;
+  list.style.maxHeight = (rowH ? Math.floor((room - edges) / rowH) * rowH + edges : room) + 'px';
   list.scrollTop = prevScrollTop;
 }
 window.addEventListener('resize', sizeUpTxList);

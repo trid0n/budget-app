@@ -3045,3 +3045,8 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     month's income goes (`renderTemplateSplit`). The closed-month strip is as tall as the balance bar.
 150. **The close strip's balance group is a faint neutral panel**, not the green outlined box of item 144
     ("a bit much"). Only the balance figure stays green; the `=` and `+` are faint.
+151. **The Up list never shows part of a row** (desktop). Rows and pay-cycle headers are one fixed height
+    (`--up-row-h`), `sizeUpTxList` rounds the list down to a whole number of them, and scroll snap
+    settles on an edge. Anything added to the list as a direct child must be that height too, or the
+    bottom edge drifts off. Records table fields no longer fill their cell on hover (the number takes
+    the colour), and the Template's goal field is as wide as its number so it centres in its pill.
