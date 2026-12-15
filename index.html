@@ -315,8 +315,9 @@ button.amt-was:hover{text-decoration:underline;}
 .amt-was.bad, .close-delta.bad, .tx-view-was .bad{color:var(--debit);}
 .close-delta{display:block; font-size:.72rem; font-weight:700; line-height:1.2; text-align:right; font-variant-numeric:tabular-nums;}
 .month-close-bar.closed{container-type:inline-size; flex-direction:column; align-items:stretch; flex-wrap:nowrap; gap:0;}
-.close-line{display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:4px 10px;}
+.close-line{display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:4px 10px; width:100%;}
 .close-head{display:flex; flex-direction:column; align-items:center; padding:10px 0; background:none; border:none; font-family:'Inter',sans-serif; font-size:.8rem; color:var(--ink-soft); cursor:pointer;}
+.close-head #closeSumToggle{display:flex; align-items:center; gap:10px; padding:0; background:none; border:none; font:inherit; color:inherit; cursor:pointer;}
 .close-head strong{font-size:1.3rem; letter-spacing:-.01em; color:var(--ink); font-variant-numeric:tabular-nums;}
 .close-head strong.short{color:var(--debit);}
 .close-acts{display:flex; justify-content:center; flex-wrap:wrap; gap:8px; padding:4px 0 12px;}
@@ -335,24 +336,28 @@ button.amt-was:hover{text-decoration:underline;}
 .cv-reserve{background:var(--cv-reserve);}
 .cv-runway{background:var(--cv-runway);}
 .cv-result{background:var(--cv-result);}
-.cv-bar{display:flex; gap:2px; height:12px; margin:4px 0 18px;}
+.cv-bar{display:flex; gap:2px; height:12px; margin:4px 0 22px;}
 .cv-seg{flex:1 1 0; min-width:4px; transition:opacity .15s;}
 .cv-bar{cursor:pointer;}
-/* The strip is a sheet on a roller: a tab hangs off the middle of its bottom edge, and pulling it
-   rolls the working down, with the tab riding the edge so the same spot rolls it back up. Kept
-   faint at rest, since it is there on every closed month and rarely needed. */
-.month-close-bar.closed{position:relative; margin-bottom:26px;}
+/* Short lines either side of the heading: they sweep out to the edges as the working unfolds
+   beneath and draw back in as it folds. */
+.close-ray{flex:0 1 26px; min-width:0; height:1px; background:linear-gradient(to left, var(--ink-faint), transparent); transition:flex-grow .3s cubic-bezier(.3,.9,.35,1), flex-basis .2s ease;}
+.close-ray.end{order:3; background:linear-gradient(to right, var(--ink-faint), transparent);}
+/* Half each: past a combined 1 there is no space left to take, and the sweep would stop early. */
+.close-head[data-open] .close-ray{flex-grow:.5;}
+@media (hover:hover){.close-head:not(:has(.month-close-edited:hover)):hover .close-ray{flex-basis:52px;}}
+@media (prefers-reduced-motion:reduce){.close-ray{transition:none;}}
 .close-roll{display:flex; flex-direction:column;}
-.close-tab{position:absolute; left:50%; top:calc(100% - 1px); transform:translateX(-50%); width:44px; height:8px; padding:0; display:flex; align-items:center; justify-content:center; background:var(--surface); border:1px solid var(--rule); border-top-color:var(--surface); border-radius:0 0 8px 8px; cursor:pointer; transition:height .16s ease;}
-/* A bigger target than the tab looks, for a thumb. */
-.close-tab::after{content:""; position:absolute; inset:-8px -20px -10px;}
-.close-tab i{width:18px; height:2px; border-radius:2px; background:var(--gold); opacity:0; transition:opacity .16s ease;}
-@media (hover:hover){
-  .close-head:hover ~ .close-tab, .close-tab:hover{height:13px;}
-  .close-head:hover ~ .close-tab i, .close-tab:hover i{opacity:1;}
-}
 .cv-seg:first-child{border-radius:4px 0 0 4px;}
 .cv-seg:last-child{border-radius:0 4px 4px 0;}
+/* The bar is the month's income; this is the part of it still in the account, split by what it is
+   kept for. Underlined in the income's own green, as both figures are. */
+.cv-left{position:relative; flex:1 1 0; min-width:0; display:flex; gap:2px;}
+.cv-left:not(:first-child) .cv-seg:first-child{border-radius:0;}
+.cv-left:not(:first-child) .cv-seg:only-child{border-radius:0 4px 4px 0;}
+.cv-left.of-income::after{content:""; position:absolute; left:0; right:0; top:calc(100% + 3px); height:5px; border:2px solid var(--credit); border-top:none; border-radius:0 0 4px 4px;}
+.cv-cell.money-in .cv-val{color:var(--credit);}
+.cv-of{display:block; font-size:.7rem; font-weight:600; color:var(--credit); margin-top:2px;}
 .cv-groups{display:flex; gap:24px; padding-bottom:14px;}
 .cv-group{flex:var(--n) 1 0; display:grid; grid-template-columns:repeat(var(--n), minmax(0,1fr)); gap:0 14px;}
 .cv-group + .cv-group{border-left:1px solid var(--rule); padding-left:24px;}
@@ -368,6 +373,7 @@ button.amt-was:hover{text-decoration:underline;}
 .month-close-bar .mc-note{margin:-2px 0 8px;}
 .month-close-bar .mc-note:empty{display:none;}
 @media (hover:hover){
+  .month-close-bar:has(.cv-cell.bal:hover) .cv-bar > .cv-seg,
   .month-close-bar:has([data-k="cost"]:hover) [data-k]:not([data-k="cost"]),
   .month-close-bar:has([data-k="goal"]:hover) [data-k]:not([data-k="goal"]),
   .month-close-bar:has([data-k="other"]:hover) [data-k]:not([data-k="other"]),
@@ -384,7 +390,10 @@ button.amt-was:hover{text-decoration:underline;}
   .cv-group + .cv-group{border-left:none; padding-left:0; border-top:1px solid var(--rule); padding-top:14px;}
 }
 @container (max-width:620px){
-  .cv-bar{margin-bottom:10px;}
+  .close-line:has(.month-close-edited)::after{content:""; order:4; flex-basis:100%;}
+  .month-close-edited{order:5;}
+  .cv-bar{margin-bottom:16px;}
+  .cv-of{text-align:right;}
   .cv-groups{gap:0; padding-bottom:8px;}
   .cv-group{display:block;}
   .cv-group + .cv-group{border-top:none; padding-top:0;}
@@ -609,7 +618,19 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 /* ---- month close ---- */
 .month-close-bar{display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:10px; margin:-6px 0 18px;}
 .month-close-bar.closed{background:var(--surface); border:1px solid var(--rule); border-radius:12px; padding:4px 18px; margin-top:-8px;}
-.month-close-edited{font-size:.74rem; color:var(--debit); background:var(--debit-bg); border-radius:999px; padding:2px 10px;}
+.month-close-edited{position:relative; font-family:'Inter',sans-serif; font-size:.74rem; color:var(--debit); background:var(--debit-bg); border:1px solid transparent; border-radius:999px; padding:2px 10px; cursor:pointer; transition:background-color .15s, color .15s, border-color .15s;}
+.month-close-edited::after{content:''; position:absolute; inset:-8px -4px;}
+.month-close-edited:hover{border-color:var(--debit);}
+.month-close-edited[aria-pressed="true"]{color:var(--paper); background:var(--debit);}
+/* Everything the close still describes correctly steps back, leaving the lines that have moved. A
+   section with none of them fades as one, so nothing inside it is faded twice. */
+#view-ledger .lrow, #incomeCard{transition:opacity .2s ease, background-color .15s, border-left-color .15s;}
+#view-ledger .group{transition:transform .22s ease, opacity .2s ease;}
+.only-changed .group:not(:has(.close-changed, .lrow-removed)), .only-changed #incomeCard:not(:has(.close-changed)),
+.only-changed :is(.group, #incomeCard):has(.close-changed, .lrow-removed) .lrow:not(.close-changed){opacity:.25;}
+/* Still editable, so whatever is being used comes back to full. */
+.only-changed .group:not(:has(.close-changed, .lrow-removed)):is(:hover, :focus-within), .only-changed #incomeCard:not(:has(.close-changed)):is(:hover, :focus-within),
+.only-changed :is(.group, #incomeCard) .lrow:not(.close-changed):is(:hover, :focus-within){opacity:.85;}
 .month-close-box{max-width:560px; width:94%; display:flex; flex-direction:column; gap:10px; position:relative; max-height:calc(100vh - 48px); overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--rule) var(--paper-dim);}
 .mc-exit-btn{position:absolute; top:10px; right:10px;}
 /* The whole panel is centred, so a row's own contents are centred as a GROUP (justify-content)
@@ -4193,6 +4214,8 @@ function updateSummary(){
   document.getElementById('rtaAmt').textContent = money(headline);
   const anyChargedNow = monthData.income.some(showsCrossed) || monthData.categories.some(c => c.items.some(showsCrossed));
   document.getElementById('view-ledger').classList.toggle('crossing-ended', crossingEnded(settings.currentMonth));
+  if(closeOnlyChanged && !closeChangeCount()) closeOnlyChanged = false;
+  document.getElementById('view-ledger').classList.toggle('only-changed', closeOnlyChanged);
   document.getElementById('miniUncrossWrap').innerHTML = anyChargedNow ? `<button class="uncross-all-btn" id="uncrossAllBtn">Uncross all</button>` : '';
 
   document.getElementById('balanceBar').classList.toggle('current-period', balanceCountsFor(settings.currentMonth));
@@ -4724,6 +4747,7 @@ function removedCategoriesHtml(){
 // what that left to send. Always starts folded to its first line: opening it is not remembered
 // past a month switch or a reload.
 let closeSumOpen = false;
+let closeOnlyChanged = false;
 function closeBarHtml(r, editing){
   const b = r.breakdown || {}, snap = r.snapshot || {};
   const when = new Date(r.closedAt).toLocaleDateString('en-AU', {day:'numeric', month:'short'});
@@ -4734,28 +4758,33 @@ function closeBarHtml(r, editing){
   const input = (field, v, label) => `<span class="mc-edit-box">$<input class="mc-edit" type="number" step="0.01" inputmode="decimal" data-mc-edit="${field}" aria-label="${escapeAttr(label)}" value="${Number(v)||0}"></span>`;
   const lines = closeLinesNow();
   const moved = isIncome => lines ? closeHeaderDelta(closeRound(closeSum(lines.now.filter(x => x.isIncome === isIncome)) - closeSum(lines.was.filter(w => w.isIncome === isIncome))), isIncome) : '';
-  const segs = [];
+  const segs = [], leftSegs = [];
   // `key` ties a figure to its piece of the bar: hovering either one dims the rest.
   const cell = (label, val, o = {}) => {
-    if(o.seg > 0) segs.push(`<span class="cv-seg cv-${o.key}" data-k="${o.key}" style="flex-grow:${o.seg}" title="${escapeAttr(`${label}: ${money(o.seg)}`)}"></span>`);
-    return `<div class="cv-cell${o.total ? ' total' : ''}"${o.seg > 0 ? ` data-k="${o.key}"` : ''}><span class="cv-lbl">${o.seg > 0 ? `<i class="cv-${o.key}"></i>` : ''}${escapeAttr(label)}</span><span class="cv-val${o.short ? ' short' : ''}">${val}</span></div>`;
+    if(o.seg > 0) (o.left ? leftSegs : segs).push(`<span class="cv-seg cv-${o.key}" data-k="${o.key}" style="flex-grow:${o.seg}" title="${escapeAttr(`${label}: ${money(o.seg)}`)}"></span>`);
+    return `<div class="cv-cell${o.total ? ' total' : ''}${o.cls ? ' ' + o.cls : ''}"${o.seg > 0 ? ` data-k="${o.key}"` : ''}><span class="cv-lbl">${o.seg > 0 ? `<i class="cv-${o.key}"></i>` : ''}${escapeAttr(label)}</span><span class="cv-val${o.short ? ' short' : ''}">${val}</span></div>`;
   };
   const made = [], kept = [];
+  let moneyIn = 0;
   if(!b.projecting && b.balance != null && Array.isArray(snap.categories)){
     const {inc, cost, goal, carried} = closeSumParts(r);
-    if(carried >= 0.005) made.push(cell('Carried in', money(carried)));
-    made.push(cell('Income', money(inc) + moved(true)), cell('Costs', signed(-cost) + moved(false), {seg: cost, key: 'cost'}));
+    moneyIn = inc + Math.max(0, carried);
+    if(carried >= 0.005) made.push(cell('Carried in', money(carried), {cls: 'money-in'}));
+    made.push(cell('Income', money(inc) + moved(true), {cls: 'money-in'}), cell('Costs', signed(-cost) + moved(false), {seg: cost, key: 'cost'}));
     if(goal) made.push(cell('Goal, sent earlier', signed(-goal), {seg: goal, key: 'goal'}));
     // Whatever the month's own lines don't explain. Negative means more left the account than
     // they account for, which "carried in" would misdescribe.
     if(carried <= -0.005) made.push(cell('Out, not on a line', signed(carried), {seg: -carried, key: 'other'}));
   }
-  made.push(cell('Balance', b.balance == null ? '—' : signed(b.balance), {total: true}));
+  const ofIncome = moneyIn > 0 && n('balance') > 0;
+  const pct = Math.round(n('balance') / moneyIn * 100);
+  made.push(cell(ofIncome ? 'Balance left' : 'Balance', b.balance == null ? '—' : signed(b.balance)
+    + (ofIncome ? `<small class="cv-of">${pct < 1 ? 'under 1' : pct}% of ${moneyIn > closeSumParts(r).inc ? 'money in' : 'income'}</small>` : ''), {total: true, cls: ofIncome ? 'money-in bal' : ''}));
   if(n('incoming') > 0) kept.push(cell('Income still to come', money(n('incoming'))));
   [['Not yet crossed off','heldRemaining'],['For a later month','laterCredits'],['Kept to level months','reserve'],['Kept until next pay','runway']]
-    .forEach(([label, f]) => { if(n(f) > 0) kept.push(cell(label, signed(-n(f)), {seg: n(f), key: f})); });
+    .forEach(([label, f]) => { if(n(f) > 0) kept.push(cell(label, signed(-n(f)), {seg: n(f), key: f, left: true})); });
   const result = closeRound(n('balance') + n('incoming') - n('heldRemaining') - n('laterCredits') - n('reserve') - n('runway'));
-  kept.push(cell(result > 0 ? 'Safe to transfer' : 'Nothing spare', signed(result), {total: true, short: result < 0, seg: result, key: 'result'}));
+  kept.push(cell(result > 0 ? 'Safe to transfer' : 'Nothing spare', signed(result), {total: true, short: result < 0, seg: result, key: 'result', left: true}));
   if(editing) kept.push(cell('Transferred', input('amount', r.amount, 'Amount transferred out')));
   else if(Math.abs(closeRound(r.amount - result)) >= 0.005) kept.push(cell('Transferred', signed(Number(r.amount)||0)));
   closeRecordDestinations(r, editing).forEach((d, i) => {
@@ -4768,12 +4797,13 @@ function closeBarHtml(r, editing){
   const acts = editing
     ? '<button type="button" id="mcEditCancelBtn">Cancel</button><button type="button" class="main" id="mcEditSaveBtn">Save</button>'
     : `${canAdd ? '<button type="button" class="main" id="mcAddReceiptsBtn" title="This close was recorded before transactions were kept with it. Adds them on every line that still matches its saved total.">Add transactions</button>' : ''}<button type="button" id="mcEditBtn">Alter</button><button type="button" class="del" data-close-del="${escapeAttr(r.id)}">Delete</button>`;
+  // Sized by the balance rather than by what is kept, which can come to more than there is.
+  const keptTotal = n('heldRemaining') + n('laterCredits') + n('reserve') + n('runway') + Math.max(0, result);
+  if(leftSegs.length) segs.push(`<span class="cv-left${ofIncome ? ' of-income' : ''}" style="flex-grow:${ofIncome ? n('balance') : keptTotal}">${leftSegs.join('')}</span>`);
   const group = cells => `<div class="cv-group" style="--n:${cells.length}">${cells.join('')}</div>`;
-  return `<button type="button" class="close-head" id="closeSumToggle" title="${folded ? 'Show' : 'Hide'} how this was worked out" aria-expanded="${!folded}"><span class="close-line"><span>Closed ${escapeAttr(when)}</span><strong class="${r.amount > 0 ? '' : 'short'}">${signed(Number(r.amount)||0)}</strong>${changes ? `<span class="month-close-edited">${changes} line${changes===1?'':'s'} changed since</span>` : ''}</span></button>`
+  return `<div class="close-head"${folded ? "" : " data-open"}><span class="close-line"><i class="close-ray"></i><button type="button" id="closeSumToggle" title="${folded ? 'Show' : 'Hide'} how this was worked out" aria-expanded="${!folded}"><span>Closed ${escapeAttr(when)}</span><strong class="${r.amount > 0 ? '' : 'short'}">${signed(Number(r.amount)||0)}</strong></button><i class="close-ray end"></i>${changes ? `<button type="button" class="month-close-edited" id="closeChangedBtn" aria-pressed="${closeOnlyChanged}" title="${closeOnlyChanged ? 'Show every line normally' : 'Grey out the lines that haven\'t changed'}">${changes} line${changes===1?'':'s'} changed since</button>` : ''}</span></div>`
     + (folded ? '' : `<div class="close-roll">${segs.length ? `<div class="cv-bar">${segs.join('')}</div>` : ''}<div class="cv-groups">${group(made)}${group(kept)}</div>
-    ${editing ? '<div class="mc-note" id="mcEditSum"></div>' : notes.length ? `<div class="mc-note">${escapeAttr(notes.join('. '))}</div>` : ''}<div class="close-acts">${acts}</div></div>`)
-    // Same job as the heading, so it is left out of the tab order and unnamed to screen readers.
-    + (editing ? "" : `<button type="button" class="close-tab" tabindex="-1" aria-hidden="true" title="${folded ? 'Show' : 'Hide'} how this was worked out"><i></i></button>`);
+    ${editing ? '<div class="mc-note" id="mcEditSum"></div>' : notes.length ? `<div class="mc-note">${escapeAttr(notes.join('. '))}</div>` : ''}<div class="close-acts">${acts}</div></div>`);
 }
 function closeRemovedLines(cat){
   const rec = latestCloseFor(settings.currentMonth);
@@ -5265,10 +5295,36 @@ function rollClose(el, down){
   if(down) setTimeout(() => { el.style.overflow = ''; }, ms);
   return ms;
 }
+function toggleOnlyChanged(){
+  closeOnlyChanged = !closeOnlyChanged;
+  if(closeOnlyChanged){
+    // A changed line inside a folded section would be the one thing that can't be seen.
+    [['income', monthData.income], ...monthData.categories.map(c => [c.id, c.items])].forEach(([id, items]) => {
+      if(isCatFolded(id, items) && catFoldEl(id)?.querySelector('.close-changed, .lrow-removed')) toggleCatFold(id);
+    });
+  }
+  updateSummary();
+  if(!closeOnlyChanged) return;
+  const rows = [...document.querySelectorAll('#view-ledger :is(.close-changed, .lrow-removed)')];
+  const seen = el => { const r = el.getBoundingClientRect(); return r.top >= 60 && r.bottom <= innerHeight; };
+  if(rows.length && !rows.some(seen)) rows[0].scrollIntoView({block: 'center', behavior: 'smooth'});
+}
 function toggleCloseSum(){
   const roll = () => document.querySelector('#monthCloseBar .close-roll');
+  const head = () => document.querySelector('#monthCloseBar .close-head');
   closeSumOpen = !closeSumOpen;
-  if(closeSumOpen){ renderMonthCloseBar(); rollClose(roll(), true); return; }
+  if(closeSumOpen){
+    renderMonthCloseBar();
+    // Redrawn already open, so put its lines back to closed first, without animating that step.
+    const rays = head().querySelectorAll('.close-ray');
+    rays.forEach(r => { r.style.transition = 'none'; });
+    head().removeAttribute('data-open'); void head().offsetWidth;
+    rays.forEach(r => { r.style.transition = ''; });
+    head().setAttribute('data-open', '');
+    rollClose(roll(), true);
+    return;
+  }
+  head().removeAttribute('data-open');
   setTimeout(renderMonthCloseBar, rollClose(roll(), false));
 }
 // Delegated at document level: #monthCloseBar's button is replaced on every render, and the
@@ -5277,7 +5333,8 @@ document.addEventListener('click', e => {
   if(e.target.closest('#monthCloseOpenBtn')){ openMonthClosePanel(); return; }
   if(e.target.closest('#monthCloseCommitBtn')){ commitMonthClose(); return; }
   if(e.target.closest('#mcAddReceiptsBtn')){ addCloseReceipts(); return; }
-  if(e.target.closest('#closeSumToggle, #monthCloseBar .cv-bar, .close-tab')){ if(!monthCloseEditing) toggleCloseSum(); return; }
+  if(e.target.closest('#closeChangedBtn')){ toggleOnlyChanged(); return; }
+  if(e.target.closest('.close-head, #monthCloseBar .cv-bar')){ if(!monthCloseEditing) toggleCloseSum(); return; }
   if(e.target.closest('#mcEditBtn')){ monthCloseEditing = (latestCloseFor(settings.currentMonth)||{}).id || null; renderMonthCloseBar(); updateCloseEditSum(); return; }
   if(e.target.closest('#mcEditCancelBtn')){ monthCloseEditing = null; document.getElementById('monthCloseBar').innerHTML = ''; renderMonthCloseBar(); return; }
   if(e.target.closest('#mcEditSaveBtn')){ saveMonthCloseEdits(); return; }
@@ -6622,6 +6679,8 @@ function getPriceChangeIndicator(item, lookup){
   return {isUp, arrowCount, pctChange, prevAmt: avgAmt, curAmt, monthsUsed: avgEntry.count};
 }
 function priceChangeHtml(item){
+  // A month still running has only part of its spending in it, so the comparison isn't fair yet.
+  if(!isClosedPeriod(settings.currentMonth)) return '';
   const ind = getPriceChangeIndicator(item);
   if(!ind) return '';
   const arrowSvg = ind.isUp
@@ -8385,6 +8444,7 @@ async function switchToMonth(key){
   pendingNewItemIds.clear();   // "just added" only means in the month you added it in
   settings.currentMonth = key;
   closeSumOpen = false;
+  closeOnlyChanged = false;
   saveSettings();
   renderMonthDropdown();
   // The current month, the previous month (for comparison), and the rolling-average

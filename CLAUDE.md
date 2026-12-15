@@ -2984,3 +2984,20 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     A month closed early keeps its ticks until it ends, since its unpaid lines still count.
 139. **The pull-down tab is faint at rest** (item 137's was "a little distracting"): 44x8 in the
     strip's own border colour, with the grip line only on hover. Its tap area is much larger.
+
+140. **"N lines changed since" is a button** (`toggleOnlyChanged`): it fades everything that hasn't
+    moved since the close (`.only-changed` on `#view-ledger`, reapplied by `updateSummary`), opens
+    any folded category holding a changed line, and scrolls to the first if none is in view. In
+    memory, reset by `switchToMonth`, and it ends itself when nothing is changed any more.
+141. **Up/down price arrows show only once a period is over** (`priceChangeHtml`), since a running
+    month holds only part of its spending. Insights still uses `getPriceChangeIndicator` directly.
+142. **The close strip's cue is a short line either side of the heading** (`.close-ray`) that sweeps
+    outward as it opens. Replaces the pull-down tab (items 137, 139). Tried and dropped so far:
+    chevron, mini bar, card stack, pull-down tab. Two traps: each ray grows to .5, not 1, because two
+    reaching a combined 1 early ends the sweep in ~70ms; and the strip is laid out already open, so
+    the reset to closed must be made with transitions off.
+143. **The balance is shown as part of the month's income.** The bar's full width is exactly the money
+    in, and its last slice (`.cv-left`, sized by the BALANCE) holds the kept-back pieces, scaled to
+    fit inside it, since they can come to more than there is. A green bracket, green figures and "20%
+    of income" tie it to Income ("of money in" when some was carried in). Presentation only: the
+    balance is what remains of the income, so adding it to the Income total would count it twice.
