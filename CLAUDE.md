@@ -2893,3 +2893,13 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     `renderMonthClosePanel` just hides it, which is also what closes it after a successful close.
     The remainder line reads "Money out not on a line here" when negative: on the real November it is
     −$5,172.76, i.e. more left the account than the month's lines account for.
+
+127. **The close strip fills its width: one proportional bar, figures beneath.** Supersedes item
+    126's two narrow centred columns, which left most of a wide screen empty. `.cv-bar` splits the
+    month's money to scale; colour is by KIND (costs blue, saved green, kept back `--kept` amber,
+    unexplained grey), so the three kept-back pieces share one. `cell()` in `closeBarHtml` emits a
+    figure and its bar piece together, tied by `data-k` so hovering either dims the rest; a new kind
+    needs its line in that `:has()` list. Layout is by CONTAINER query: one row over 1250px, two rows
+    under it, label/amount rows under 620px. On a phone the actions drop below the Alter boxes.
+    `fitMiniTotals()` drops the cents from the Income/Costs card only when the figure would be cut
+    off, re-measured by a ResizeObserver.
