@@ -2827,3 +2827,14 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     checks or saver pickers, since those describe a transfer already made, and opening it no longer
     offers to cross items off. Deleting the record brings the live closing panel back. Everything is
     read from the stored record, so closes from before item 113 have no "Where it went" section.
+
+123. **A close record is altered by hand, not replaced.** The options are Delete and Alter;
+    "Replace record" (items 121/122) is gone, because it re-derived the figure from today's balance,
+    which after the sweep is meaningless. `commitMonthClose` now refuses a month that has a record,
+    so re-closing means deleting first. Alter (`monthCloseEditing`, `monthCloseRecordHtml(r, true)`)
+    draws the same layout with every stored figure as an input and upserts onto the same id, keeping
+    `closedAt`. A close with no stored destinations (before item 113) offers the goal and misc savers
+    at 0, so its "Where it went" can be filled in. Savers not adding up to the total is said, not
+    enforced. A failed save leaves the typed values in place.
+    `breakdown.alteredAt` marks it ("Altered by hand …") and stops `closeRecordEdited` quoting a
+    "would now give" figure: an altered amount is no longer the result of the sum that replays.
