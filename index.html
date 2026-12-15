@@ -1031,6 +1031,14 @@ html:has(.modal-overlay.show){overflow:hidden;}
 .rec-card.collapsible[data-rec].open .rec-summary::before{transform:rotate(90deg);}
 .rec-card[data-rec] .rec-remove-btn{margin:0; opacity:.6;}
 .rec-card[data-rec] .rec-remove-btn:hover{opacity:1;}
+.rec-rename{display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; margin-left:4px; padding:0; border:none; background:none; color:var(--ink-faint); cursor:pointer; vertical-align:middle; transition:opacity .15s, color .15s;}
+.rec-title-txt{display:inline-flex; align-items:center; max-width:100%;}
+.rec-title-txt > button{flex:none;}
+.rec-rename{order:1;}
+.rec-rename:hover{color:var(--gold);}
+@media (hover:hover){.rec-rename{opacity:0;} .rec-summary:hover .rec-rename, .rec-rename:focus-visible{opacity:1;}}
+.rec-title-txt.renaming > :not(.rec-name-input){display:none;}
+.rec-name-input{font:inherit; letter-spacing:inherit; color:var(--ink); width:240px; max-width:100%; box-sizing:border-box; margin:0; padding:0 0 1px; border:none; border-bottom:2px solid var(--gold); border-radius:0; background:none; outline:none;}
 .rec-fig{flex:none; text-align:right; font-size:1.08rem; font-weight:800; letter-spacing:-.01em; color:var(--ink); font-variant-numeric:tabular-nums;}
 .rec-fig small{display:block; font-size:.68rem; font-weight:500; letter-spacing:0; color:var(--ink-faint);}
 :is(#view-other, #inlinePanelHost) table.rtable :is(th, td):not(:first-child), :is(#view-other, #inlinePanelHost) table.rtable td:not(:first-child) input{text-align:center;}
@@ -2383,7 +2391,7 @@ try{
     <div class="view" id="view-other">
 
     <div class="rec-card collapsible" id="techRecordCard" data-rec="tech">
-      <div class="rec-summary" data-rec-toggle><span class="rec-ic" data-rec-ic="tech"></span><h2><span class="rec-title-txt">Tech Replacement costs <button class="tpl-info-btn" data-tip="A repeat-purchase calculator: enter an item, its cost, and how many years it should last, and this works out how much to set aside monthly. Not just for tech — use it for anything you replace on a cycle. Removing it keeps your data — it just stops syncing to your template."><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16.5"/><circle cx="12" cy="7.5" r="0.9" fill="currentColor" stroke="none"/></svg></button></span><span class="rc-sub" data-rec-sub="tech" data-what="Set-aside fund">Set-aside fund</span></h2><span class="rec-fig" data-rec-fig="tech"></span><button class="rec-remove-btn" data-remove-record="tech" title="Remove from Records" aria-label="Remove from Records"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 20 7"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 12.5h9l1-12.5"/><line x1="10" y1="11" x2="10" y2="16"/><line x1="14" y1="11" x2="14" y2="16"/></svg></button></div>
+      <div class="rec-summary" data-rec-toggle><span class="rec-ic" data-rec-ic="tech"></span><h2><span class="rec-title-txt"><span class="rec-name" data-rec-name="tech">Tech Replacement costs</span><button type="button" class="rec-rename" data-rec-rename="tech" title="Rename" aria-label="Rename Tech Replacement costs"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4.5L16.500 4a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.500 19z"/></svg></button> <button class="tpl-info-btn" data-tip="A repeat-purchase calculator: enter an item, its cost, and how many years it should last, and this works out how much to set aside monthly. Not just for tech — use it for anything you replace on a cycle. Removing it keeps your data — it just stops syncing to your template."><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16.5"/><circle cx="12" cy="7.5" r="0.9" fill="currentColor" stroke="none"/></svg></button></span><span class="rc-sub" data-rec-sub="tech" data-what="Set-aside fund">Set-aside fund</span></h2><span class="rec-fig" data-rec-fig="tech"></span><button class="rec-remove-btn" data-remove-record="tech" title="Remove from Records" aria-label="Remove from Records"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 20 7"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 12.5h9l1-12.5"/><line x1="10" y1="11" x2="10" y2="16"/><line x1="14" y1="11" x2="14" y2="16"/></svg></button></div>
       <div class="rec-body"><div class="rec-body-inner">
         <div class="rec-table-wrap">
         <table class="rtable">
@@ -2406,7 +2414,7 @@ try{
     </div>
 
     <div class="rec-card collapsible" id="groceryRecordCard" data-rec="grocery">
-      <div class="rec-summary" data-rec-toggle><span class="rec-ic" data-rec-ic="grocery"></span><h2><span class="rec-title-txt">Groceries <button class="tpl-info-btn" data-tip="Works out a daily grocery cost from the items you list here, apportioned across the days in the month (minus days you're eating out). Removing it keeps your data — it just stops syncing to your template."><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16.5"/><circle cx="12" cy="7.5" r="0.9" fill="currentColor" stroke="none"/></svg></button></span><span class="rc-sub" data-rec-sub="grocery" data-what="Daily cost calculator">Daily cost calculator</span></h2><span class="rec-fig" data-rec-fig="grocery"></span><button class="rec-remove-btn" data-remove-record="grocery" title="Remove from Records" aria-label="Remove from Records"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 20 7"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 12.5h9l1-12.5"/><line x1="10" y1="11" x2="10" y2="16"/><line x1="14" y1="11" x2="14" y2="16"/></svg></button></div>
+      <div class="rec-summary" data-rec-toggle><span class="rec-ic" data-rec-ic="grocery"></span><h2><span class="rec-title-txt"><span class="rec-name" data-rec-name="grocery">Groceries</span><button type="button" class="rec-rename" data-rec-rename="grocery" title="Rename" aria-label="Rename Groceries"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4.5L16.500 4a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.500 19z"/></svg></button> <button class="tpl-info-btn" data-tip="Works out a daily grocery cost from the items you list here, apportioned across the days in the month (minus days you're eating out). Removing it keeps your data — it just stops syncing to your template."><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16.5"/><circle cx="12" cy="7.5" r="0.9" fill="currentColor" stroke="none"/></svg></button></span><span class="rc-sub" data-rec-sub="grocery" data-what="Daily cost calculator">Daily cost calculator</span></h2><span class="rec-fig" data-rec-fig="grocery"></span><button class="rec-remove-btn" data-remove-record="grocery" title="Remove from Records" aria-label="Remove from Records"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 20 7"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 12.5h9l1-12.5"/><line x1="10" y1="11" x2="10" y2="16"/><line x1="14" y1="11" x2="14" y2="16"/></svg></button></div>
       <div class="rec-body"><div class="rec-body-inner">
         <div class="rec-table-wrap">
         <table class="rtable">
@@ -2430,7 +2438,7 @@ try{
          arbitrary recurring costs, each with its own charge interval - same set-aside
          maths per row (see recurringMonthlyAmount), just no longer limited to one. -->
     <div class="rec-card collapsible" id="recurringRecordCard" data-rec="recurring">
-      <div class="rec-summary" data-rec-toggle><span class="rec-ic" data-rec-ic="recurring"></span><h2><span class="rec-title-txt">Recurring costs</span><span class="rc-sub" data-rec-sub="recurring" data-what="Set-aside calculator">Set-aside calculator</span></h2><span class="rec-fig" data-rec-fig="recurring"></span><button class="rec-remove-btn" data-remove-record="recurring" title="Remove from Records" aria-label="Remove from Records"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 20 7"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 12.5h9l1-12.5"/><line x1="10" y1="11" x2="10" y2="16"/><line x1="14" y1="11" x2="14" y2="16"/></svg></button></div>
+      <div class="rec-summary" data-rec-toggle><span class="rec-ic" data-rec-ic="recurring"></span><h2><span class="rec-title-txt"><span class="rec-name" data-rec-name="recurring">Recurring costs</span><button type="button" class="rec-rename" data-rec-rename="recurring" title="Rename" aria-label="Rename Recurring costs"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4.5L16.500 4a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.500 19z"/></svg></button></span><span class="rc-sub" data-rec-sub="recurring" data-what="Set-aside calculator">Set-aside calculator</span></h2><span class="rec-fig" data-rec-fig="recurring"></span><button class="rec-remove-btn" data-remove-record="recurring" title="Remove from Records" aria-label="Remove from Records"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 20 7"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 12.5h9l1-12.5"/><line x1="10" y1="11" x2="10" y2="16"/><line x1="14" y1="11" x2="14" y2="16"/></svg></button></div>
       <div class="rec-body"><div class="rec-body-inner">
         <p class="ballet-desc">Anything charged on a repeating cycle rather than monthly. Set what it costs, how often it's charged, when it was last charged and what's currently saved for it — each row works out how much to put aside per month so it never runs short.</p>
         <div class="rec-table-wrap">
@@ -2449,7 +2457,7 @@ try{
     </div>
 
     <div class="rec-card collapsible" id="mtgRecordCard" data-rec="mtg">
-      <div class="rec-summary" data-rec-toggle><span class="rec-ic" data-rec-ic="mtg"></span><h2><span class="rec-title-txt">MTG expenditure</span><span class="rc-sub" data-rec-sub="mtg" data-what="Hobby trading tracker">Hobby trading tracker</span></h2><span class="rec-fig" data-rec-fig="mtg"></span><button class="rec-remove-btn" data-remove-record="mtg" title="Remove from Records" aria-label="Remove from Records"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 20 7"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 12.5h9l1-12.5"/><line x1="10" y1="11" x2="10" y2="16"/><line x1="14" y1="11" x2="14" y2="16"/></svg></button></div>
+      <div class="rec-summary" data-rec-toggle><span class="rec-ic" data-rec-ic="mtg"></span><h2><span class="rec-title-txt"><span class="rec-name" data-rec-name="mtg">MTG expenditure</span><button type="button" class="rec-rename" data-rec-rename="mtg" title="Rename" aria-label="Rename MTG expenditure"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4.5L16.500 4a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.500 19z"/></svg></button></span><span class="rc-sub" data-rec-sub="mtg" data-what="Hobby trading tracker">Hobby trading tracker</span></h2><span class="rec-fig" data-rec-fig="mtg"></span><button class="rec-remove-btn" data-remove-record="mtg" title="Remove from Records" aria-label="Remove from Records"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 20 7"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 12.5h9l1-12.5"/><line x1="10" y1="11" x2="10" y2="16"/><line x1="14" y1="11" x2="14" y2="16"/></svg></button></div>
       <div class="rec-body"><div class="rec-body-inner">
         <div class="rec-table-wrap">
           <table class="rtable">
@@ -2465,7 +2473,7 @@ try{
     </div>
 
     <div class="rec-card collapsible" id="monthlyCostsRecordCard" data-rec="monthlycosts">
-      <div class="rec-summary" data-rec-toggle><span class="rec-ic" data-rec-ic="monthlycosts"></span><h2><span class="rec-title-txt">Monthly costs <button class="tpl-info-btn" data-tip="Pick any flat monthly amount here — like an insurance premium or subscription — and it apportions it by days into whichever template item shares its exact name. Removing it keeps your data — it just stops syncing to your template."><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16.5"/><circle cx="12" cy="7.5" r="0.9" fill="currentColor" stroke="none"/></svg></button></span><span class="rc-sub" data-rec-sub="monthlycosts" data-what="Flat recurring items">Flat recurring items</span></h2><span class="rec-fig" data-rec-fig="monthlycosts"></span><button class="rec-remove-btn" data-remove-record="monthlycosts" title="Remove from Records" aria-label="Remove from Records"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 20 7"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 12.5h9l1-12.5"/><line x1="10" y1="11" x2="10" y2="16"/><line x1="14" y1="11" x2="14" y2="16"/></svg></button></div>
+      <div class="rec-summary" data-rec-toggle><span class="rec-ic" data-rec-ic="monthlycosts"></span><h2><span class="rec-title-txt"><span class="rec-name" data-rec-name="monthlycosts">Monthly costs</span><button type="button" class="rec-rename" data-rec-rename="monthlycosts" title="Rename" aria-label="Rename Monthly costs"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4.5L16.500 4a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.500 19z"/></svg></button> <button class="tpl-info-btn" data-tip="Pick any flat monthly amount here — like an insurance premium or subscription — and it apportions it by days into whichever template item shares its exact name. Removing it keeps your data — it just stops syncing to your template."><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16.5"/><circle cx="12" cy="7.5" r="0.9" fill="currentColor" stroke="none"/></svg></button></span><span class="rc-sub" data-rec-sub="monthlycosts" data-what="Flat recurring items">Flat recurring items</span></h2><span class="rec-fig" data-rec-fig="monthlycosts"></span><button class="rec-remove-btn" data-remove-record="monthlycosts" title="Remove from Records" aria-label="Remove from Records"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 20 7"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 12.5h9l1-12.5"/><line x1="10" y1="11" x2="10" y2="16"/><line x1="14" y1="11" x2="14" y2="16"/></svg></button></div>
       <div class="rec-body"><div class="rec-body-inner">
         <div class="rec-table-wrap">
           <table class="rtable">
@@ -6085,12 +6093,7 @@ const LINK_SVG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" st
 function recurringFeatureAvailable(){ return !!featureFlags.recurring; }
 function mtgFeatureAvailable(){ return isAdmin; }
 
-function sourceDisplayLabel(source){
-  if(source === 'tech') return 'Tech Replacement';
-  if(source === 'grocery') return 'Groceries';
-  if(source === 'recurring') return 'Recurring costs';
-  return 'Monthly Costs';
-}
+function sourceDisplayLabel(source){ return recordLabel(source === 'monthlycost' ? 'monthlycosts' : source); }
 function tplSourceFor(name){
   const n = (name||'').trim().toLowerCase();
   if(n.includes('tech replacement')) return featureFlags.tech ? 'tech' : null;
@@ -6281,6 +6284,7 @@ function renderFeatureToggle(feature){
 // platform-hidden state depends on that, not just on featureFlags.
 function refreshAllFeatureVisibility(){
   new Set([...Object.keys(FEATURE_COLUMNS), ...Object.keys(FEATURE_CARD_IDS)]).forEach(renderFeatureToggle);
+  renderRecordNames();
   renderRecReadd();
   setupPagerViewPositions();
   updatePagerPosition(false);
@@ -6297,6 +6301,51 @@ function cacheHiddenNavViews(){
   if(early) early.remove();
 }
 const FEATURE_LABELS = { tech:'Tech Replacement', grocery:'Groceries', monthlycosts:'Monthly Costs', recurring:'Recurring costs', mtg:'MTG expenditure', up:'Up Bank', dashboard:'Dashboard', records:'Other Records', template:'Template' };
+// Names given to Records sections. They ride in platform_hidden, the one jsonb settings column,
+// under a key no feature uses. Display only: lines still sync by their own names.
+function recordNames(){ return platformHidden.recordNames || {}; }
+function recordLabel(f){ return recordNames()[f] || FEATURE_LABELS[f]; }
+function renderRecordNames(){
+  document.querySelectorAll('[data-rec-name]').forEach(el => {
+    if(!el.dataset.default) el.dataset.default = el.textContent;
+    el.textContent = recordNames()[el.dataset.recName] || el.dataset.default;
+  });
+}
+function startRecordRename(f){
+  const nameEl = document.querySelector(`[data-rec-name="${f}"]`), title = nameEl.parentElement;
+  if(title.querySelector('.rec-name-input')) return;
+  const input = document.createElement('input');
+  input.className = 'rec-name-input';
+  input.maxLength = 40;
+  input.value = nameEl.textContent;
+  input.placeholder = nameEl.dataset.default;
+  input.setAttribute('aria-label', 'Section name');
+  title.classList.add('renaming');
+  nameEl.after(input);
+  input.focus({preventScroll: true});
+  input.select();
+  let done = false;
+  const finish = save => {
+    if(done) return;
+    done = true;
+    const name = input.value.trim(), names = {...recordNames()};
+    title.classList.remove('renaming');
+    input.remove();
+    if(!save || name === nameEl.textContent) return;
+    if(name && name !== nameEl.dataset.default) names[f] = name; else delete names[f];
+    platformHidden.recordNames = names;
+    db.saveSettings({platform_hidden: platformHidden}).catch(() => toast('Couldn’t save that name', {error: true}));
+    renderRecordNames();
+    renderRecReadd();
+    renderPlatformVisRows();
+    if(monthData) renderGroups();
+    if(monthTemplate) renderTemplateEditor();
+  };
+  input.addEventListener('keydown', (e) => {
+    if(e.key === 'Enter' || e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); finish(e.key === 'Enter'); }
+  });
+  input.addEventListener('blur', () => finish(true));
+}
 // One mutually-exclusive state per feature rather than two independent switches - "hidden
 // on both" and "shown on both" are just as valid a choice as either single-platform option,
 // and a 4-way segmented control makes all four equally reachable in one tap instead of
@@ -6338,7 +6387,7 @@ function renderPlatformVisRows(){
   container.innerHTML = controllableFeatures().map(f => {
     const current = platformVisStateFor(f);
     const segButtons = PLATFORM_VIS_STATES.map(s => `<button class="pvs-btn${s.key===current?' active':''}" data-plat-vis="${f}:${s.key}">${s.label}</button>`).join('');
-    return `<div class="platform-vis-row"><span>${escapeAttr(FEATURE_LABELS[f])}</span><div class="platform-vis-seg">${segButtons}</div></div>`;
+    return `<div class="platform-vis-row"><span>${escapeAttr(recordLabel(f))}</span><div class="platform-vis-seg">${segButtons}</div></div>`;
   }).join('');
 }
 document.getElementById('platformVisRows').addEventListener('click', (e) => {
@@ -6379,7 +6428,7 @@ async function archiveRecordData(f){
   const a = {id: uid('ra'), kind: f, archivedAt: new Date().toISOString(), data: JSON.parse(JSON.stringify(RECORD_DATA[f].get()))};
   try{ await writeWithSession(() => db.saveRecordArchive(a)); }
   catch(e){
-    toast(`Couldn’t archive ${FEATURE_LABELS[f]}, so nothing was changed — ${describeDbError(e, 'record_archives').short}`, {error:true});
+    toast(`Couldn’t archive ${recordLabel(f)}, so nothing was changed — ${describeDbError(e, 'record_archives').short}`, {error:true});
     return false;
   }
   recordArchives.push(a);
@@ -6423,7 +6472,7 @@ function renderRecReadd(){
   const removed = Object.keys(FEATURE_CARD_IDS).filter(f => !isFeatureVisibleNow(f));
   wrap.style.display = removed.length ? '' : 'none';
   if(!removed.length) wrap.classList.remove('open');
-  document.getElementById('recReaddMenu').innerHTML = removed.map(f => `<button type="button" data-readd-record="${f}">${escapeAttr(FEATURE_LABELS[f])}</button>`).join('');
+  document.getElementById('recReaddMenu').innerHTML = removed.map(f => `<button type="button" data-readd-record="${f}">${escapeAttr(recordLabel(f))}</button>`).join('');
   // A card switched off in Account settings, or removed before archiving existed, still has its
   // data in the live table. It belongs in this list too, or nothing says it is there.
   const rows = [
@@ -6431,7 +6480,7 @@ function renderRecReadd(){
     ...(recordArchives || []).filter(a => FEATURE_CARD_IDS[a.kind]).slice().reverse().map(a => ({kind: a.kind, what: recordArchiveLabel(a), attr: `data-restore-archive="${escapeAttr(a.id)}"`}))
   ];
   document.getElementById('recArchived').style.display = rows.length ? '' : 'none';
-  document.getElementById('recArchivedList').innerHTML = rows.map(r => `<div class="rec-arch-row" data-rec="${r.kind}"><span class="rec-ic">${recIconSvg(r.kind)}</span><span class="rec-arch-name">${escapeAttr(FEATURE_LABELS[r.kind])}<small>${escapeAttr(r.what)}</small></span><button type="button" class="rec-arch-restore" ${r.attr}>Bring back</button></div>`).join('');
+  document.getElementById('recArchivedList').innerHTML = rows.map(r => `<div class="rec-arch-row" data-rec="${r.kind}"><span class="rec-ic">${recIconSvg(r.kind)}</span><span class="rec-arch-name">${escapeAttr(recordLabel(r.kind))}<small>${escapeAttr(r.what)}</small></span><button type="button" class="rec-arch-restore" ${r.attr}>Bring back</button></div>`).join('');
 }
 document.getElementById('recReaddBtn').addEventListener('click', (e) => {
   e.stopPropagation();
@@ -6463,7 +6512,7 @@ document.getElementById('recReaddMenu').addEventListener('click', async (e) => {
   }
   setFeatureVisState(f, 'both');
   renderRecReadd();
-  toast(`${FEATURE_LABELS[f]} added${note}`, note ? {wide:true} : undefined);
+  toast(`${recordLabel(f)} added${note}`, note ? {wide:true} : undefined);
   revealRecordCard(f);
 });
 document.getElementById('recArchivedList').addEventListener('click', async (e) => {
@@ -6471,7 +6520,7 @@ document.getElementById('recArchivedList').addEventListener('click', async (e) =
   if(show){
     const f = show.dataset.showRecord;
     setFeatureVisState(f, 'both');
-    toast(`${FEATURE_LABELS[f]} is back`);
+    toast(`${recordLabel(f)} is back`);
     revealRecordCard(f);
     return;
   }
@@ -6480,7 +6529,7 @@ document.getElementById('recArchivedList').addEventListener('click', async (e) =
   e.stopPropagation();
   const a = recordArchives.find(x => x.id === b.dataset.restoreArchive);
   if(!a) return;
-  const f = a.kind, label = FEATURE_LABELS[f];
+  const f = a.kind, label = recordLabel(f);
   const swapping = recordHasData(f) && isFeatureVisibleNow(f);
   const ok = await customConfirm(swapping
     ? `Bring back ${label} (${recordArchiveLabel(a)})? What ${label} holds now is archived in its place.`
@@ -6497,7 +6546,7 @@ document.getElementById('recArchivedList').addEventListener('click', async (e) =
   revealRecordCard(f);
 });
 async function onRecordRemoveClick(btn){
-  const f = btn.dataset.removeRecord, label = FEATURE_LABELS[f];
+  const f = btn.dataset.removeRecord, label = recordLabel(f);
   const has = recordHasData(f);
   if(has && !recordArchivesAvailable){
     toast(`Archiving ${label} needs a one-time database update first, so nothing was changed`, {error:true});
@@ -6641,7 +6690,9 @@ document.getElementById('settingsFormContent').addEventListener('click', async (
 document.getElementById('view-other').addEventListener('click', (e) => {
   const removeBtn = e.target.closest('.rec-remove-btn');
   if(removeBtn){ onRecordRemoveClick(removeBtn); return; }
-  if(e.target.closest('.tpl-info-btn')) return;
+  const renameBtn = e.target.closest('[data-rec-rename]');
+  if(renameBtn){ startRecordRename(renameBtn.dataset.recRename); return; }
+  if(e.target.closest('.tpl-info-btn, .rec-name-input')) return;
   const toggle = e.target.closest('[data-rec-toggle]');
   if(!toggle) return;
   toggleRecCard(toggle.closest('.rec-card'));

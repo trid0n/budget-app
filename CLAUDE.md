@@ -3050,3 +3050,7 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     settles on an edge. Anything added to the list as a direct child must be that height too, or the
     bottom edge drifts off. Records table fields no longer fill their cell on hover (the number takes
     the colour), and the Template's goal field is as wide as its number so it centres in its pill.
+152. **Records sections can be renamed** (pencil beside the title; blank restores the default). Names live
+    in `platform_hidden.recordNames`, since that jsonb column already exists and a new one would need a
+    migration. Use `recordLabel(f)`, never `FEATURE_LABELS[f]`, for anything shown. Display only:
+    `tplSourceFor` still matches template lines by the lines' own names.
