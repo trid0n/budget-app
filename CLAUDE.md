@@ -2881,3 +2881,15 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     - A deleted category leaves a dashed block (`removedCategoriesHtml`).
     Anything that adds or removes a record must call `renderLedger()`, since the headers change
     meaning with it.
+
+126. **The record popup is gone; a closed month explains itself.** `closeBarHtml` draws the whole
+    record in `#monthCloseBar`: two columns (stacked on a phone), how the balance came about and what
+    was kept back from it, then what was sent. Supersedes item 125's six-cell strip and item 122's
+    record view. The first line folds it, remembered in `localStorage.closeSumFolded`.
+    Add transactions / Alter / Delete are quiet text actions beneath. Alter edits in place, and
+    `monthCloseEditing` holds the record's ID; `renderMonthCloseBar` runs on every `updateSummary`, so
+    it returns early while inputs are open or a half-typed amount would be lost.
+    `#monthCloseOverlay` is now only for months NOT yet closed; with a record,
+    `renderMonthClosePanel` just hides it, which is also what closes it after a successful close.
+    The remainder line reads "Money out not on a line here" when negative: on the real November it is
+    −$5,172.76, i.e. more left the account than the month's lines account for.
