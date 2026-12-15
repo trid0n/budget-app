@@ -2903,3 +2903,12 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     under it, label/amount rows under 620px. On a phone the actions drop below the Alter boxes.
     `fitMiniTotals()` drops the cents from the Income/Costs card only when the figure would be cut
     off, re-measured by a ResizeObserver.
+
+128. **Close strip: one colour per piece, centred, folded by default.** Supersedes item 127's colour
+    by kind: asked for no grey and no shared colours, so each of the eight pieces has its own
+    `--cv-*` token, the same in both themes. The set was searched for, not picked by eye: neighbours
+    stay apart for colour-blind viewing and no two look alike in normal vision (the first hand-picked
+    set failed both). Re-check the whole set before changing or adding one. Three are just under 3:1
+    on white, which is fine only because every piece is also labelled with its figure.
+    Everything is centred except the phone layout's label/amount rows. Open state is
+    `localStorage.closeSumOpen`, a new key so the old default's stored value doesn't keep it open.

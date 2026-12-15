@@ -30,7 +30,7 @@
   --teal:#0F9E8E;
   --teal-bg:#E4F7F4;
   --chip:#D7DCE4;
-  --kept:#C27A12;
+  --cv-cost:#1D6EC9; --cv-goal:#17754E; --cv-other:#C92420; --cv-held:#7CB008; --cv-later:#9D89F8; --cv-reserve:#C8800D; --cv-runway:#AF2F9B; --cv-result:#24A5AB;
   --shadow:0 1px 2px rgba(27,31,39,.05), 0 1px 3px rgba(27,31,39,.06);
 }
 body.dark{
@@ -51,7 +51,6 @@ body.dark{
   --teal:#3FC9BB;
   --teal-bg:#173330;
   --chip:#3B4454;
-  --kept:#D99A3D;
   --shadow:0 1px 2px rgba(0,0,0,.4);
 }
 body{transition:background .15s ease, color .15s ease;}
@@ -315,24 +314,27 @@ button.amt-was:hover{text-decoration:underline;}
 .amt-was.good, .close-delta.good, .tx-view-was .good{color:var(--credit);}
 .amt-was.bad, .close-delta.bad, .tx-view-was .bad{color:var(--debit);}
 .close-delta{display:block; font-size:.72rem; font-weight:700; line-height:1.2; text-align:right; font-variant-numeric:tabular-nums;}
-.month-close-bar.closed{container-type:inline-size; display:block;}
-.cv-top{display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0 20px;}
-.close-head{display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; padding:10px 0; background:none; border:none; font-family:'Inter',sans-serif; font-size:.8rem; color:var(--ink-soft); cursor:pointer;}
+.month-close-bar.closed{container-type:inline-size; flex-direction:column; align-items:stretch; flex-wrap:nowrap; gap:0;}
+.close-head{display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:4px 10px; padding:10px 0; background:none; border:none; font-family:'Inter',sans-serif; font-size:.8rem; color:var(--ink-soft); cursor:pointer;}
 .close-head strong{font-size:1.3rem; letter-spacing:-.01em; color:var(--ink); font-variant-numeric:tabular-nums;}
 .close-head strong.short{color:var(--debit);}
 .close-chev{display:flex; color:var(--ink-faint); transition:transform .18s; transform:rotate(-90deg);}
 .close-chev.open{transform:none;}
-.close-acts{display:flex; gap:20px;}
+.close-acts{display:flex; justify-content:center; gap:24px; padding:2px 0 10px;}
 .close-acts button{background:none; border:none; padding:5px 2px; font-family:'Inter',sans-serif; font-size:.74rem; font-weight:600; color:var(--ink-soft); cursor:pointer;}
 .close-acts button:hover{color:var(--ink);}
 .close-acts button.main{color:var(--gold);}
 .close-acts button.del:hover{color:var(--debit);}
-/* Where the month's money went, to scale, with each figure beneath it. One colour per KIND:
-   spent, saved, kept back, and unexplained. */
-.cv-cost{background:var(--gold);}
-.cv-saved{background:var(--credit);}
-.cv-kept{background:var(--kept);}
-.cv-other{background:var(--ink-faint);}
+/* Where the month's money went, to scale, with each figure beneath it. Every
+   piece has a colour of its own, so a dot only ever means one thing. */
+.cv-cost{background:var(--cv-cost);}
+.cv-goal{background:var(--cv-goal);}
+.cv-other{background:var(--cv-other);}
+.cv-heldRemaining{background:var(--cv-held);}
+.cv-laterCredits{background:var(--cv-later);}
+.cv-reserve{background:var(--cv-reserve);}
+.cv-runway{background:var(--cv-runway);}
+.cv-result{background:var(--cv-result);}
 .cv-bar{display:flex; gap:2px; height:12px; margin:4px 0 18px;}
 .cv-seg{flex:1 1 0; min-width:4px; transition:opacity .15s;}
 .cv-seg:first-child{border-radius:4px 0 0 4px;}
@@ -340,15 +342,16 @@ button.amt-was:hover{text-decoration:underline;}
 .cv-groups{display:flex; gap:24px; padding-bottom:14px;}
 .cv-group{flex:var(--n) 1 0; display:grid; grid-template-columns:repeat(var(--n), minmax(0,1fr)); gap:0 14px;}
 .cv-group + .cv-group{border-left:1px solid var(--rule); padding-left:24px;}
-.cv-cell{min-width:0; transition:opacity .15s;}
-.cv-lbl{display:flex; align-items:center; gap:6px; font-size:.74rem; color:var(--ink-soft); margin-bottom:4px;}
+.cv-cell{min-width:0; text-align:center; transition:opacity .15s;}
+.cv-lbl{display:flex; align-items:center; justify-content:center; gap:6px; font-size:.74rem; color:var(--ink-soft); margin-bottom:4px;}
 .cv-lbl i{flex:none; width:8px; height:8px; border-radius:2px;}
 .cv-val{display:block; font-size:1.02rem; font-weight:600; color:var(--ink); font-variant-numeric:tabular-nums; white-space:nowrap;}
 .cv-cell.total .cv-lbl{color:var(--ink); font-weight:700;}
 .cv-cell.total .cv-val{font-weight:800;}
 .cv-val.short{color:var(--debit);}
-.cv-val .close-delta{text-align:left; margin-top:2px;}
-.month-close-bar .mc-note{text-align:left; margin:-2px 0 12px;}
+.cv-val .close-delta{text-align:center; margin-top:2px;}
+.cv-cell .mc-edit-box{margin:0 auto;}
+.month-close-bar .mc-note{margin:-2px 0 8px;}
 .month-close-bar .mc-note:empty{display:none;}
 @media (hover:hover){
   .month-close-bar:has([data-k="cost"]:hover) [data-k]:not([data-k="cost"]),
@@ -376,12 +379,6 @@ button.amt-was:hover{text-decoration:underline;}
   .cv-lbl{margin:0; font-size:.8rem;}
   .cv-val{font-size:.86rem; text-align:right;}
   .cv-val .close-delta{text-align:right;}
-}
-/* On a phone the actions go last, so Save comes after the boxes it saves. */
-@media (max-width:700px){
-  .month-close-bar.closed{display:flex; flex-direction:column; align-items:stretch; flex-wrap:nowrap; gap:0;}
-  .cv-top{display:contents;}
-  .close-acts{order:1; justify-content:center; padding:2px 0 10px;}
 }
 .group-removed{border:1px dashed var(--rule); border-radius:12px; overflow:hidden; margin-bottom:12px;}
 .group-removed-hdr{display:flex; justify-content:space-between; padding:11px 16px 11px 30px; font-size:.88rem; font-weight:700; color:var(--ink-faint); border-bottom:1px solid var(--rule);}
@@ -4698,8 +4695,8 @@ function removedCategoriesHtml(){
 }
 // The close, told inside the month: how the balance came about, what was kept back from it, and
 // what that left to send. Folds to its first line, remembered per browser.
-const CLOSE_SUM_KEY = 'closeSumFolded';
-function closeSumFolded(){ try{ return localStorage.getItem(CLOSE_SUM_KEY) === '1'; }catch(e){ return false; } }
+const CLOSE_SUM_KEY = 'closeSumOpen';
+function closeSumFolded(){ try{ return localStorage.getItem(CLOSE_SUM_KEY) !== '1'; }catch(e){ return true; } }
 function closeBarHtml(r, editing){
   const b = r.breakdown || {}, snap = r.snapshot || {};
   const when = new Date(r.closedAt).toLocaleDateString('en-AU', {day:'numeric', month:'short'});
@@ -4713,25 +4710,25 @@ function closeBarHtml(r, editing){
   const segs = [];
   // `key` ties a figure to its piece of the bar: hovering either one dims the rest.
   const cell = (label, val, o = {}) => {
-    if(o.seg > 0) segs.push(`<span class="cv-seg cv-${o.hue}" data-k="${o.key}" style="flex-grow:${o.seg}" title="${escapeAttr(`${label}: ${money(o.seg)}`)}"></span>`);
-    return `<div class="cv-cell${o.total ? ' total' : ''}"${o.seg > 0 ? ` data-k="${o.key}"` : ''}><span class="cv-lbl">${o.seg > 0 ? `<i class="cv-${o.hue}"></i>` : ''}${escapeAttr(label)}</span><span class="cv-val${o.short ? ' short' : ''}">${val}</span></div>`;
+    if(o.seg > 0) segs.push(`<span class="cv-seg cv-${o.key}" data-k="${o.key}" style="flex-grow:${o.seg}" title="${escapeAttr(`${label}: ${money(o.seg)}`)}"></span>`);
+    return `<div class="cv-cell${o.total ? ' total' : ''}"${o.seg > 0 ? ` data-k="${o.key}"` : ''}><span class="cv-lbl">${o.seg > 0 ? `<i class="cv-${o.key}"></i>` : ''}${escapeAttr(label)}</span><span class="cv-val${o.short ? ' short' : ''}">${val}</span></div>`;
   };
   const made = [], kept = [];
   if(!b.projecting && b.balance != null && Array.isArray(snap.categories)){
     const {inc, cost, goal, carried} = closeSumParts(r);
     if(carried >= 0.005) made.push(cell('Carried in', money(carried)));
-    made.push(cell('Income', money(inc) + moved(true)), cell('Costs', signed(-cost) + moved(false), {seg: cost, key: 'cost', hue: 'cost'}));
-    if(goal) made.push(cell('Goal, sent earlier', signed(-goal), {seg: goal, key: 'goal', hue: 'saved'}));
+    made.push(cell('Income', money(inc) + moved(true)), cell('Costs', signed(-cost) + moved(false), {seg: cost, key: 'cost'}));
+    if(goal) made.push(cell('Goal, sent earlier', signed(-goal), {seg: goal, key: 'goal'}));
     // Whatever the month's own lines don't explain. Negative means more left the account than
     // they account for, which "carried in" would misdescribe.
-    if(carried <= -0.005) made.push(cell('Out, not on a line', signed(carried), {seg: -carried, key: 'other', hue: 'other'}));
+    if(carried <= -0.005) made.push(cell('Out, not on a line', signed(carried), {seg: -carried, key: 'other'}));
   }
   made.push(cell('Balance', b.balance == null ? '—' : signed(b.balance), {total: true}));
   if(n('incoming') > 0) kept.push(cell('Income still to come', money(n('incoming'))));
   [['Not yet crossed off','heldRemaining'],['For a later month','laterCredits'],['Kept to level months','reserve'],['Kept until next pay','runway']]
-    .forEach(([label, f]) => { if(n(f) > 0) kept.push(cell(label, signed(-n(f)), {seg: n(f), key: f, hue: 'kept'})); });
+    .forEach(([label, f]) => { if(n(f) > 0) kept.push(cell(label, signed(-n(f)), {seg: n(f), key: f})); });
   const result = closeRound(n('balance') + n('incoming') - n('heldRemaining') - n('laterCredits') - n('reserve') - n('runway'));
-  kept.push(cell(result > 0 ? 'Safe to transfer' : 'Nothing spare', signed(result), {total: true, short: result < 0, seg: result, key: 'result', hue: 'saved'}));
+  kept.push(cell(result > 0 ? 'Safe to transfer' : 'Nothing spare', signed(result), {total: true, short: result < 0, seg: result, key: 'result'}));
   if(editing) kept.push(cell('Transferred', input('amount', r.amount, 'Amount transferred out')));
   else if(Math.abs(closeRound(r.amount - result)) >= 0.005) kept.push(cell('Transferred', signed(Number(r.amount)||0)));
   closeRecordDestinations(r, editing).forEach((d, i) => {
@@ -4745,9 +4742,9 @@ function closeBarHtml(r, editing){
     ? '<button type="button" id="mcEditCancelBtn">Cancel</button><button type="button" class="main" id="mcEditSaveBtn">Save</button>'
     : `${canAdd ? '<button type="button" class="main" id="mcAddReceiptsBtn" title="This close was recorded before transactions were kept with it. Adds them on every line that still matches its saved total.">Add transactions</button>' : ''}<button type="button" id="mcEditBtn">Alter</button><button type="button" class="del" data-mc-del="${escapeAttr(r.id)}">Delete</button>`;
   const group = cells => `<div class="cv-group" style="--n:${cells.length}">${cells.join('')}</div>`;
-  return `<div class="cv-top"><button type="button" class="close-head" id="closeSumToggle" aria-expanded="${!folded}"><span class="close-chev${folded ? '' : ' open'}">${CHEV_SVG}</span><span>Closed ${escapeAttr(when)}</span><strong class="${r.amount > 0 ? '' : 'short'}">${signed(Number(r.amount)||0)}</strong>${changes ? `<span class="month-close-edited">${changes} line${changes===1?'':'s'} changed since</span>` : ''}</button>${folded ? '' : `<div class="close-acts">${acts}</div>`}</div>`
+  return `<button type="button" class="close-head" id="closeSumToggle" aria-expanded="${!folded}"><span class="close-chev${folded ? '' : ' open'}">${CHEV_SVG}</span><span>Closed ${escapeAttr(when)}</span><strong class="${r.amount > 0 ? '' : 'short'}">${signed(Number(r.amount)||0)}</strong>${changes ? `<span class="month-close-edited">${changes} line${changes===1?'':'s'} changed since</span>` : ''}</button>`
     + (folded ? '' : `${segs.length ? `<div class="cv-bar">${segs.join('')}</div>` : ''}<div class="cv-groups">${group(made)}${group(kept)}</div>
-    ${editing ? '<div class="mc-note" id="mcEditSum"></div>' : notes.length ? `<div class="mc-note">${escapeAttr(notes.join('. '))}</div>` : ''}`);
+    ${editing ? '<div class="mc-note" id="mcEditSum"></div>' : notes.length ? `<div class="mc-note">${escapeAttr(notes.join('. '))}</div>` : ''}<div class="close-acts">${acts}</div>`);
 }
 function closeRemovedLines(cat){
   const rec = latestCloseFor(settings.currentMonth);
@@ -5230,7 +5227,7 @@ document.addEventListener('click', e => {
   if(e.target.closest('#mcAddReceiptsBtn')){ addCloseReceipts(); return; }
   if(e.target.closest('#closeSumToggle')){
     if(monthCloseEditing) return;
-    try{ localStorage.setItem(CLOSE_SUM_KEY, closeSumFolded() ? '0' : '1'); }catch(err){}
+    try{ localStorage.setItem(CLOSE_SUM_KEY, closeSumFolded() ? '1' : '0'); }catch(err){}
     renderMonthCloseBar();
     return;
   }
