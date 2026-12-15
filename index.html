@@ -30,6 +30,7 @@
   --teal:#0F9E8E;
   --teal-bg:#E4F7F4;
   --chip:#D7DCE4;
+  --stack-edge:#CDD3DD;
   --cv-cost:#1D6EC9; --cv-goal:#17754E; --cv-other:#C92420; --cv-held:#7CB008; --cv-later:#9D89F8; --cv-reserve:#C8800D; --cv-runway:#AF2F9B; --cv-result:#24A5AB;
   --shadow:0 1px 2px rgba(27,31,39,.05), 0 1px 3px rgba(27,31,39,.06);
 }
@@ -51,6 +52,7 @@ body.dark{
   --teal:#3FC9BB;
   --teal-bg:#173330;
   --chip:#3B4454;
+  --stack-edge:#465064;
   --shadow:0 1px 2px rgba(0,0,0,.4);
 }
 body{transition:background .15s ease, color .15s ease;}
@@ -337,20 +339,24 @@ button.amt-was:hover{text-decoration:underline;}
 .cv-result{background:var(--cv-result);}
 .cv-bar{display:flex; gap:2px; height:12px; margin:4px 0 18px;}
 .cv-seg{flex:1 1 0; min-width:4px; transition:opacity .15s;}
-.cv-none{background:var(--chip);}
-.cv-bar:not(.mini){cursor:pointer;}
-.cv-bar.mini{flex:none; width:100%; max-width:132px; height:4px; margin:8px 0 2px; pointer-events:none; transition:max-width .25s cubic-bezier(.34,1.02,.64,1);}
-.cv-bar.mini .cv-seg{min-width:3px;}
-@media (hover:hover){.close-head:hover .cv-bar.mini{max-width:190px;}}
-.close-head:focus-visible .cv-bar.mini{max-width:190px;}
+.cv-bar{cursor:pointer;}
+/* Folded, the edges of more cards show beneath the strip: what says there is more inside, without
+   an arrow. Drawn below it rather than behind, since the strip is its own stacking context. */
+.month-close-bar.closed{position:relative;}
+.month-close-bar.closed::before, .month-close-bar.closed::after{content:''; position:absolute; height:6px; background:var(--surface); border:1px solid var(--stack-edge); border-top:none; border-radius:0 0 10px 10px; opacity:0; pointer-events:none; transition:top .2s ease, opacity .2s ease;}
+.month-close-bar.closed::before{left:14px; right:14px; top:calc(100% - 5px);}
+.month-close-bar.closed::after{left:30px; right:30px; top:calc(100% - 5px);}
+.month-close-bar.closed:has(.close-head[aria-expanded="false"]){margin-bottom:30px; border-color:var(--stack-edge);}
+.month-close-bar.closed:has(.close-head[aria-expanded="false"])::before{top:100%; opacity:1;}
+.month-close-bar.closed:has(.close-head[aria-expanded="false"])::after{top:calc(100% + 6px); opacity:.75;}
+@media (hover:hover){
+  .month-close-bar.closed:has(.close-head[aria-expanded="false"]:hover)::before{top:calc(100% + 2px);}
+  .month-close-bar.closed:has(.close-head[aria-expanded="false"]:hover)::after{top:calc(100% + 10px);}
+}
 /* Only on the press itself: the strip is redrawn on every edit and must not replay this. */
-.cv-bar.grow{animation:cvGrow .38s cubic-bezier(.34,1.02,.64,1);}
-.cv-bar.grow ~ *{animation:cvFade .38s ease;}
-.cv-bar.shrink{animation:cvShrink .3s ease;}
-@keyframes cvGrow{from{margin-left:calc(50% - 66px); margin-right:calc(50% - 66px); height:4px;}}
-@keyframes cvShrink{from{max-width:100%; height:12px;}}
-@keyframes cvFade{from{opacity:0;}}
-@media (prefers-reduced-motion:reduce){.cv-bar.grow, .cv-bar.grow ~ *, .cv-bar.shrink{animation:none;}}
+.close-deal{animation:closeDeal .32s cubic-bezier(.2,.8,.3,1) backwards; animation-delay:calc(var(--i) * 45ms);}
+@keyframes closeDeal{from{opacity:0; transform:translateY(-10px);}}
+@media (prefers-reduced-motion:reduce){.close-deal{animation:none;}}
 .cv-seg:first-child{border-radius:4px 0 0 4px;}
 .cv-seg:last-child{border-radius:0 4px 4px 0;}
 .cv-groups{display:flex; gap:24px; padding-bottom:14px;}
@@ -3752,8 +3758,9 @@ function linkedTotalsForMonth(key){
 function lineFigures(catId, i, landed, closed){
   const amt = Number(i.amount) || 0;
   if(i.charged) return {expected: amt, paid: amt};
-  // Reopened by hand: that outranks the transactions saying it is paid.
-  if(i.uncrossed) return {expected: Math.max(amt, catId !== 'income' && isSourceSyncedItem(i.name) ? 0 : catId === 'income' ? incomeBudget(i) : itemBudget(i)), paid: 0};
+  // Reopened by hand: that outranks the transactions saying it is paid. Still worth only what it
+  // came to once the period is over, when the planned figure no longer means anything.
+  if(i.uncrossed) return {expected: closed ? amt : Math.max(amt, catId !== 'income' && isSourceSyncedItem(i.name) ? 0 : catId === 'income' ? incomeBudget(i) : itemBudget(i)), paid: 0};
   if(catId !== 'income' && isSourceSyncedItem(i.name)) return {expected: amt, paid: 0};
   const got = landed.get(catId + '|' + i.id) || 0;
   if(got <= 0) return {expected: amt, paid: 0};
@@ -4170,11 +4177,11 @@ function updateSummary(){
   if(!monthData) return;
   const parts = leftOverParts();
   const t = parts.totals;
-  // Nothing is outstanding in a closed month, so these say what it came to instead - less any line
-  // since uncrossed, which says that money didn't come in or go out.
+  // Nothing is outstanding in a closed month, so these are the total of its lines instead, crossed
+  // off or not: the same sum the section headers below show.
   const recorded = !!latestCloseFor(settings.currentMonth);
-  document.getElementById('miniIncome').dataset.amount = recorded ? reopenedOff(t.income, monthData.income) : t.unreceivedIncome;
-  document.getElementById('miniCost').dataset.amount = recorded ? reopenedOff(t.cost, monthData.categories.flatMap(c => c.items)) : t.remaining;
+  document.getElementById('miniIncome').dataset.amount = recorded ? closeSum(monthData.income) : t.unreceivedIncome;
+  document.getElementById('miniCost').dataset.amount = recorded ? closeSum(monthData.categories.flatMap(c => c.items)) : t.remaining;
   fitMiniTotals();
   const { usingManual, usingRememberedUp, effectiveBalance, goal, goalSent, applyBalanceToTotal, inHand } = parts;
   // While a month is still being worked on, the headline answers the question that actually gets
@@ -4682,7 +4689,6 @@ function closeHeaderDelta(delta, isIncome){
 }
 // A section header's figure. Normally what is still outstanding, but in a month that has been
 // closed that is $0 everywhere, so it becomes what the section came to and how far it has moved.
-const reopenedOff = (total, items) => closeRound(total - closeSum(items.filter(i => i.uncrossed && !i.charged)));
 function sectionTotalHtml(catId, items){
   const lines = closeLinesNow();
   if(!lines) return money(outstandingOn(catId, items));
@@ -4693,7 +4699,7 @@ function sectionTotalHtml(catId, items){
   // Renamed since the close: follow its lines instead.
   if(!was.length) was = lines.now.filter(n => n.catId === catId && n.was).map(n => n.was);
   const now = closeSum(items);
-  return money(reopenedOff(now, items)) + closeHeaderDelta(closeRound(now - closeSum(was)), isIncome);
+  return money(now) + closeHeaderDelta(closeRound(now - closeSum(was)), isIncome);
 }
 function removedLineHtml(w, lines){
   const mv = closeReceiptMoves(w, settings.currentMonth, lines);
@@ -4762,9 +4768,7 @@ function closeBarHtml(r, editing){
     ? '<button type="button" id="mcEditCancelBtn">Cancel</button><button type="button" class="main" id="mcEditSaveBtn">Save</button>'
     : `${canAdd ? '<button type="button" class="main" id="mcAddReceiptsBtn" title="This close was recorded before transactions were kept with it. Adds them on every line that still matches its saved total.">Add transactions</button>' : ''}<button type="button" id="mcEditBtn">Alter</button><button type="button" class="del" data-mc-del="${escapeAttr(r.id)}">Delete</button>`;
   const group = cells => `<div class="cv-group" style="--n:${cells.length}">${cells.join('')}</div>`;
-  // Folded, the same bar in miniature is what says there is more inside: opening grows it.
-  const mini = folded ? `<span class="cv-bar mini" aria-hidden="true">${segs.join('') || '<span class="cv-seg cv-none"></span>'}</span>` : '';
-  return `<button type="button" class="close-head" id="closeSumToggle" title="${folded ? 'Show' : 'Hide'} how this was worked out" aria-expanded="${!folded}"><span class="close-line"><span>Closed ${escapeAttr(when)}</span><strong class="${r.amount > 0 ? '' : 'short'}">${signed(Number(r.amount)||0)}</strong>${changes ? `<span class="month-close-edited">${changes} line${changes===1?'':'s'} changed since</span>` : ''}</span>${mini}</button>`
+  return `<button type="button" class="close-head" id="closeSumToggle" title="${folded ? 'Show' : 'Hide'} how this was worked out" aria-expanded="${!folded}"><span class="close-line"><span>Closed ${escapeAttr(when)}</span><strong class="${r.amount > 0 ? '' : 'short'}">${signed(Number(r.amount)||0)}</strong>${changes ? `<span class="month-close-edited">${changes} line${changes===1?'':'s'} changed since</span>` : ''}</span></button>`
     + (folded ? '' : `${segs.length ? `<div class="cv-bar">${segs.join('')}</div>` : ''}<div class="cv-groups">${group(made)}${group(kept)}</div>
     ${editing ? '<div class="mc-note" id="mcEditSum"></div>' : notes.length ? `<div class="mc-note">${escapeAttr(notes.join('. '))}</div>` : ''}<div class="close-acts">${acts}</div>`);
 }
@@ -5251,7 +5255,7 @@ document.addEventListener('click', e => {
     if(monthCloseEditing) return;
     closeSumOpen = !closeSumOpen;
     renderMonthCloseBar();
-    document.querySelector('#monthCloseBar .cv-bar')?.classList.add(closeSumOpen ? 'grow' : 'shrink');
+    document.querySelectorAll('#monthCloseBar .close-head ~ *').forEach((el, i) => { el.classList.add('close-deal'); el.style.setProperty('--i', i); });
     return;
   }
   if(e.target.closest('#mcEditBtn')){ monthCloseEditing = (latestCloseFor(settings.currentMonth)||{}).id || null; renderMonthCloseBar(); updateCloseEditSum(); return; }
@@ -5572,12 +5576,13 @@ function renderStrikeDebugPanel(){
   document.body.appendChild(panel);
 }
 // The line is capped at the name box's visible width, so one measured before the box reached its
-// final size stopped short of the last letters and stayed that way.
+// final size stopped short of the last letters and stayed that way. Length only: this can fire while
+// a row is still sliding to its new place, when its height on the row measures wrong.
 const strikeBoxObserver = new ResizeObserver(entries => entries.forEach(e => {
   const row = e.target.closest('.lrow');
-  if(row && e.target.offsetParent !== null) updateStrikeWidth(row);
+  if(row && e.target.offsetParent !== null) updateStrikeWidth(row, true);
 }));
-function updateStrikeWidth(row){
+function updateStrikeWidth(row, lengthOnly){
   const input = row.querySelector('.name-input');
   if(!input) return;
   if(row.classList.contains('charged')) strikeBoxObserver.observe(input);
@@ -5595,12 +5600,13 @@ function updateStrikeWidth(row){
   const textLeft = input.offsetLeft + (parseFloat(cs.paddingLeft)||0);
   row.style.setProperty('--strike-left', (textLeft - 1) + 'px');
   row.style.setProperty('--strike-w', Math.max(0, Math.min(safeW + 2, visibleW + 1)) + 'px');
+  if(lengthOnly) return;
   const strikeTop = computeStrikeTop(input, cs);
   if(strikeTop != null) row.style.setProperty('--strike-top', strikeTop + 'px');
   if(!isWidthSane(input.value, w)) requestAnimationFrame(() => requestAnimationFrame(() => updateStrikeWidth(row)));
 }
 function updateAllStrikeWidths(){
-  document.querySelectorAll('#view-ledger .lrow').forEach(updateStrikeWidth);
+  document.querySelectorAll('#view-ledger .lrow').forEach(r => updateStrikeWidth(r));
   releaseInstantStrikes();
   renderStrikeDebugPanel();
 }

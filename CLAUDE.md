@@ -2946,3 +2946,17 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     reproduced in the harness at 375 to 2200px. The shortfall was the same on every name, which fits
     a line capped to a name box that had not reached its final width. `strikeBoxObserver` re-measures
     a crossed-off row whenever its name box resizes. If it comes back, that theory was wrong.
+
+133. **In a closed month, Income and Costs are the plain sum of the lines, crossed off or not.**
+    Reverses item 130's `reopenedOff`. It added an uncrossed line at its PLANNED figure and took it
+    off at its actual one, leaving a meaningless remainder ($2,849.46 beside lines adding to
+    $14,822.01); and even done right, $0 above a list of amounts reads as broken. `lineFigures` also
+    uses the actual amount for an uncrossed line once the period is over. Harness data where
+    `planned === amount` cannot show this: seed lines where they differ.
+134. **The closed strip's "there is more inside" cue is a stack of card edges** (`::before`/`::after`
+    under `.month-close-bar.closed`, `--stack-edge`), replacing item 131's miniature bar, which the
+    user liked as an idea but asked to see something else. Opening deals the contents in
+    (`.close-deal`), added only on the press.
+135. **`strikeBoxObserver` (item 132) sets the line's LENGTH only.** It also fires while a row is
+    sliding after being crossed off, when its height measures 8px out, so the strike landed above
+    the letters until the next render.
