@@ -2801,3 +2801,12 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     (item 109: both may coexist). With nothing attributed yet it still arms, as before.
     Verified: toggle → Only leaves just `=steam__out|89.95`, reopening shows Only selected; a
     pre-existing general rule to another line survives choosing Only.
+
+120. **A category folds itself once every line in it is crossed off** (Income too).
+    `isCatFolded(catId, items)` holds the state in `catFoldState`, keyed month + category, and
+    re-decides it **only when "all crossed off" changes**: becoming done folds, stopping being done
+    opens. So a finished category opened by hand stays open through re-renders, and a manual fold
+    now survives `renderGroups` as well (it used to be lost, since the class lived only on the
+    element). Blank lines (no name, no amount) are ignored, so "+ add line" in a finished category
+    doesn't disturb it. The fold is applied in `rerenderCategoryRows`, i.e. after the strike-through
+    has drawn, not on the click. In memory only: a reload folds whatever is finished again.

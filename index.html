@@ -5021,6 +5021,7 @@ function rerenderCategoryRows(catId){
     const cat = monthData.categories.find(c => c.id === catId);
     if(!cat) return;
     container.innerHTML = itemsForDisplay(cat.items).map(i => leafRowHtml(catId, i)).join('');
+    applyCatFold(catId);
   }
   updateAllItemNameWidths();
   updateAllStrikeWidths();
@@ -5041,6 +5042,7 @@ function renderIncome(){
       <div class="del-cell"><button data-cat="income" data-item="${i.id}" class="item-del" title="Remove">${X_SVG}</button></div>
     </div>`;
   }).join('');
+  applyCatFold('income');
 }
 let _mirrorSpan = null;
 function getMirrorSpan(){
@@ -6693,10 +6695,34 @@ function catColor(cat){
   const idx = Math.abs(hash) % CAT_COLORS.length;
   return CAT_COLORS[idx];
 }
+// Fold state per month + category, kept here because renderGroups replaces every element. It is
+// only re-decided when a category BECOMES fully crossed off (folds) or stops being (opens), so a
+// finished one opened by hand stays open through later re-renders.
+const catFoldState = {};
+function isCatFolded(catId, items){
+  const named = (items||[]).filter(i => (i.name||'').trim() || Number(i.amount));
+  const done = named.length > 0 && named.every(i => i.charged);
+  const key = `${settings.currentMonth}:${catId}`;
+  const prev = catFoldState[key];
+  if(!prev || prev.done !== done) catFoldState[key] = {done, folded: done};
+  return catFoldState[key].folded;
+}
+function catFoldEl(catId){
+  return catId === 'income' ? document.getElementById('incomeCard') : document.querySelector(`#view-ledger .group[data-group="${catId}"]`);
+}
+function applyCatFold(catId){
+  const el = catFoldEl(catId), items = findList(catId);
+  if(el && items) el.classList.toggle('collapsed', isCatFolded(catId, items));
+}
+function toggleCatFold(catId){
+  const folded = !isCatFolded(catId, findList(catId));
+  catFoldState[`${settings.currentMonth}:${catId}`].folded = folded;
+  catFoldEl(catId).classList.toggle('collapsed', folded);
+}
 function groupHtml(cat){
   const gTotal = outstandingOn(cat.id, cat.items);
   const color = catColor(cat);
-  return `<div class="group" data-group="${cat.id}" data-col="${cat.col===1?1:0}" style="--cat-color:${color}">
+  return `<div class="group${isCatFolded(cat.id, cat.items)?' collapsed':''}" data-group="${cat.id}" data-col="${cat.col===1?1:0}" style="--cat-color:${color}">
     <div class="grow" data-toggle="${cat.id}" data-drag-cat="${cat.id}">
       <span class="grip-handle" title="Drag to reorder">${GRIP_SVG}</span>
       <div class="grow-name"><span class="chev">${CHEV_SVG}</span>${catEmojiHtml(cat, 'data-cat-emoji-picker')}<input class="sh-name-input" data-cat-name="${cat.id}" value="${escapeAttr(cat.name)}"></div>
@@ -8050,6 +8076,7 @@ function uncrossAllItems(){
   document.querySelectorAll('#view-ledger .lrow.charged').forEach(row => {
     row.classList.remove('charged');
   });
+  ['income', ...monthData.categories.map(c => c.id)].forEach(applyCatFold);
   updateSummary();
   scheduleSave();
   toast('Uncrossed everything for this month');
@@ -8554,6 +8581,7 @@ document.getElementById('view-ledger').addEventListener('click', async (e) => {
       const container = document.querySelector(`[data-cat-rows="${catId}"]`);
       const cat = monthData.categories.find(c=>c.id===catId);
       if(container) container.innerHTML = itemsForDisplay(cat.items).map(i=>leafRowHtml(catId,i)).join('');
+      applyCatFold(catId);
     }
     updateSummary(); scheduleSave(); updateAllNameTooltips(); updateAllStrikeWidths(); updateAllCatNameWidths(); updateAllItemNameWidths();
     if(released){ renderUpTxList(); toast(`${released} transaction${released>1?'s':''} back in the Up tab to re-assign`); }
@@ -8577,12 +8605,12 @@ document.getElementById('view-ledger').addEventListener('click', async (e) => {
   }
   const toggle = e.target.closest('[data-toggle]');
   if(toggle && !e.target.closest('.sh-name-input') && !e.target.closest('.sh-del') && !e.target.closest('.cat-emoji')){
-    toggle.closest('.group').classList.toggle('collapsed');
+    toggleCatFold(toggle.dataset.toggle);
     return;
   }
   const incomeToggle = e.target.closest('[data-income-toggle]');
   if(incomeToggle && !e.target.closest('.cat-emoji')){
-    document.getElementById('incomeCard').classList.toggle('collapsed');
+    if(monthData) toggleCatFold('income');
     return;
   }
   const leafRow = e.target.closest('.lrow');
