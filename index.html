@@ -845,6 +845,8 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 .balance-mode-toggle{display:flex; gap:6px;}
 .modal-overlay{position:fixed; inset:0; background:rgba(10,12,16,.55); display:none; align-items:center; justify-content:center; z-index:200;}
 .modal-overlay.show{display:flex;}
+/* Centred on the content, not the window: the sidebar's width is not part of what is being read. */
+@media (min-width:681px){.modal-overlay{padding-left:210px;}}
 /* Freeze the page behind an open modal - otherwise the tab underneath keeps its own
    scrollbar (visible down the right-hand edge next to the modal) and scrolls when you
    wheel over the backdrop. No width compensation needed: scrollbar-gutter:stable on
@@ -3958,7 +3960,11 @@ function lineFigures(catId, i, landed, closed, ended){
   if(ended || i.charged) return {expected: amt, paid: amt};
   // Reopened by hand: that outranks the transactions saying it is paid. Still worth only what it
   // came to once the period is over, when the planned figure no longer means anything.
-  if(i.uncrossed) return {expected: closed ? amt : Math.max(amt, catId !== 'income' && isSourceSyncedItem(i.name) ? 0 : catId === 'income' ? incomeBudget(i) : itemBudget(i)), paid: 0};
+  // Only while the transactions do cover it, though: if the expected figure has gone up since, the
+  // row shows what has landed out of it, and that much is already in the balance.
+  const gotNow = landed.get(catId + '|' + i.id) || 0;
+  const covers = closed || gotNow <= 0 || (catId === 'income' ? incomeReceived(i, gotNow) : budgetUsedUp(i, gotNow));
+  if(i.uncrossed && covers) return {expected: closed ? amt : Math.max(amt, catId !== 'income' && isSourceSyncedItem(i.name) ? 0 : catId === 'income' ? incomeBudget(i) : itemBudget(i)), paid: 0};
   if(catId !== 'income' && isSourceSyncedItem(i.name)) return {expected: amt, paid: 0};
   const got = landed.get(catId + '|' + i.id) || 0;
   if(got <= 0) return {expected: amt, paid: 0};

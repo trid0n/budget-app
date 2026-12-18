@@ -3211,3 +3211,9 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     superseding item 104's "never crosses itself off". Asked for because of "Excess take out": assigning
     to it means it has been paid. Lines with a budget still wait until it is covered. Lines already
     sitting uncrossed are put right when their month is opened; one uncrossed by hand stays so.
+179. **Pop-up boxes are centred on the content, not the window** (`.modal-overlay` has the sidebar's 210px
+    as left padding above 680px).
+180. **A line uncrossed by hand only counts as wholly unpaid while its transactions cover it**
+    (`lineFigures`, narrowing item 130). ANZ showed "2454.93 / $5,280.17" while the totals counted all
+    $5,280.17 as still to come, so the pay already in the balance was added twice and the closing figure
+    was $2,454.93 too high. Found from a screenshot: check the row's fraction against the totals.
