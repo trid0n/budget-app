@@ -7732,8 +7732,9 @@ function catFoldEl(catId){
 }
 function applyCatFold(catId){
   const el = catFoldEl(catId), items = findList(catId);
-  if(el && items) el.classList.toggle('collapsed', isCatFolded(catId, items));
-  scheduleGroupArrange();
+  const folded = el && items && isCatFolded(catId, items);
+  if(el && items && el.classList.contains('collapsed') !== folded) arrangeGroupsInPlace(null, () => el.classList.toggle('collapsed', folded));
+  else scheduleGroupArrange();
 }
 function toggleCatFold(catId){
   const folded = !isCatFolded(catId, findList(catId));
@@ -7741,8 +7742,7 @@ function toggleCatFold(catId){
   state.folded = folded;
   // A finished group opened for a look stays where it was pressed until the month is next opened.
   state.low = folded || state.done;
-  catFoldEl(catId).classList.toggle('collapsed', folded);
-  scheduleGroupArrange(catId);
+  arrangeGroupsInPlace(catId, () => catFoldEl(catId).classList.toggle('collapsed', folded));
 }
 // Open groups first, folded ones under them, the two columns about as tall as each other. Drawn
 // that way only: the stored order is untouched, except that a group moved by hand keeps its place
@@ -7811,23 +7811,74 @@ function arrangedGroups(){
   return groupLayout.cols.map(ids => ids.map(id => cats.find(c => c.id === id)));
 }
 let groupArrangeTimer = null;
-// After the fold has finished: moving an element cuts its transition short.
-function scheduleGroupArrange(followId){
+// A moment later, so focus going from one field to the next doesn't count as leaving.
+function scheduleGroupArrange(){
   clearTimeout(groupArrangeTimer);
-  groupArrangeTimer = setTimeout(() => arrangeGroupsInPlace(followId), 240);
+  groupArrangeTimer = setTimeout(() => arrangeGroupsInPlace(), 240);
 }
-function arrangeGroupsInPlace(followId){
-  if(!monthData || dragMode) return;
+// Folding and moving as one motion. Both run on the same clock and curve: a group's place on the
+// page shifts as the ones above it fold, and its slide makes up the rest, so together it travels
+// in a straight line. Starts from what is on screen, so pressing another part-way carries on.
+const GROUP_MOVE = {duration: 340, easing: 'cubic-bezier(.4,0,.2,1)', id: 'group-move'};
+function animateGroupChange(change, followId){
+  const movers = () => new Map([...document.querySelectorAll('#view-ledger .group[data-group], #addCategoryBtn')].map(el => [el.dataset.group || 'add', el]));
+  const parts = el => ({body: el.querySelector('.group-body'), inner: el.querySelector('.group-body-inner'), chev: el.querySelector('.grow-name .chev')});
+  const before = new Map([...movers()].map(([id, el]) => {
+    const p = parts(el), r = el.getBoundingClientRect();
+    return [id, {left: r.left, top: r.top, h: p.body && p.body.getBoundingClientRect().height, chev: p.chev && getComputedStyle(p.chev).transform}];
+  }));
+  change();
+  const now = movers();
+  now.forEach(el => {
+    el.getAnimations({subtree: true}).forEach(a => { if(a.id === GROUP_MOVE.id){ a.onfinish = null; a.cancel(); } });
+    el.style.position = el.style.zIndex = '';
+  });
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const full = new Map([...now].map(([id, el]) => { const p = parts(el); return [id, !p.body || el.classList.contains('collapsed') ? 0 : p.inner.scrollHeight]; }));
+  now.forEach((el, id) => {
+    const was = before.get(id), p = parts(el);
+    if(!was || !p.body || Math.abs(was.h - full.get(id)) < 1) return;
+    p.body.animate([{gridTemplateRows: was.h + 'px'}, {gridTemplateRows: full.get(id) + 'px'}], GROUP_MOVE);
+    p.chev.animate([{transform: was.chev}, {transform: el.classList.contains('collapsed') ? 'rotate(-90deg)' : 'none'}], GROUP_MOVE);
+  });
+  const rects = new Map([...now].map(([id, el]) => [id, el.getBoundingClientRect()]));
+  now.forEach((el, id) => {
+    const was = before.get(id), r = rects.get(id);
+    if(!was) return;
+    const dx = was.left - r.left, dy = was.top - r.top;
+    if(Math.abs(dx) < .5 && Math.abs(dy) < .5) return;
+    // The one pressed passes over the others, and those changing column over those that aren't.
+    el.style.position = 'relative';
+    el.style.zIndex = id === followId ? 3 : Math.abs(dx) > 1 ? 2 : 1;
+    el.animate([{transform: `translate(${dx}px,${dy}px)`}, {transform: 'none'}], GROUP_MOVE).onfinish = () => { el.style.position = el.style.zIndex = ''; };
+  });
+  // One just opened can land off screen on a phone, where everything is in one column. Scrolled to
+  // where it is going, while it goes.
+  const opened = followId && now.get(followId);
+  if(!opened || opened.classList.contains('collapsed')) return;
+  const top = rects.get(followId).top, tall = 48 + full.get(followId);
+  if(top >= 60 && top <= innerHeight - 80) return;
+  const wrap = opened.closest('.wrap');
+  const scroller = wrap && /auto|scroll/.test(getComputedStyle(wrap).overflowY) ? wrap : window;
+  scroller.scrollBy({top: top - Math.max(70, (innerHeight - tall) / 2), behavior: 'smooth'});
+}
+function arrangeGroupsInPlace(followId, fold){
+  clearTimeout(groupArrangeTimer);
+  if(!monthData || dragMode){ if(fold) fold(); return; }
+  const move = groupMoveNeeded();
+  if(fold || move) animateGroupChange(() => { if(fold) fold(); if(move) move(); }, followId);
+}
+// What would put the groups in their places, or null if they are already there.
+function groupMoveNeeded(){
   const wraps = [0, 1].map(i => document.getElementById('groupsWrap' + i));
   // Moving a group would take the cursor out of whatever is being typed; focusout tries again.
-  if(wraps.some(w => w.contains(document.activeElement) && document.activeElement.matches('input'))) return;
+  if(wraps.some(w => w.contains(document.activeElement) && document.activeElement.matches('input'))) return null;
   const cols = arrangedGroups();
   const shown = wraps.map(w => [...w.querySelectorAll(':scope > .group[data-group]')]);
-  if(cols.every((list, i) => list.map(c => c.id).join() === shown[i].map(el => el.dataset.group).join())) return;
+  if(cols.every((list, i) => list.map(c => c.id).join() === shown[i].map(el => el.dataset.group).join())) return null;
   const els = new Map(shown.flat().map(el => [el.dataset.group, el]));
-  if(cols.some((list, i) => !list.length || !shown[i].length) || cols.flat().some(c => !els.has(c.id))){ renderGroups(); return; }
-  const before = flipCaptureGroups('#view-ledger .group');
-  cols.forEach((list, i) => {
+  if(cols.some((list, i) => !list.length || !shown[i].length) || cols.flat().some(c => !els.has(c.id))) return renderGroups;
+  return () => cols.forEach((list, i) => {
     let next = wraps[i].firstElementChild;
     list.forEach(c => {
       const el = els.get(c.id);
@@ -7836,13 +7887,6 @@ function arrangeGroupsInPlace(followId){
       else wraps[i].insertBefore(el, next);
     });
   });
-  flipPlayGroups(before);
-  // One just opened can land off screen on a phone, where everything is in one column.
-  const el = followId && !isCatFolded(followId, findList(followId)) && els.get(followId);
-  if(el) setTimeout(() => {
-    const r = el.getBoundingClientRect();
-    if(r.top < 60 || r.top > innerHeight - 80) el.scrollIntoView({block: 'center', behavior: 'smooth'});
-  }, 260);
 }
 document.getElementById('view-ledger').addEventListener('focusout', () => scheduleGroupArrange());
 function groupHtml(cat, col){

@@ -3217,3 +3217,9 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     (`lineFigures`, narrowing item 130). ANZ showed "2454.93 / $5,280.17" while the totals counted all
     $5,280.17 as still to come, so the pay already in the balance was added twice and the closing figure
     was $2,454.93 too high. Found from a screenshot: check the row's fraction against the totals.
+181. **Folding a group and re-ordering the groups are one movement** (`animateGroupChange`), replacing
+    fold, wait 240ms, then slide. The body's height and every group's slide run on the same clock
+    (`GROUP_MOVE`), so nothing is moved twice. It starts from what is on screen, so pressing another
+    group part-way carries on instead of jumping, and the page follows a group opened from low down.
+    Only the focusout route still waits. **To test**: pause the `group-move` animations and set
+    `currentTime`, rather than timing a wait.
