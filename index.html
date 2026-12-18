@@ -1171,9 +1171,8 @@ html:has(.modal-overlay.show){overflow:hidden;}
 .up-account-chip.clickable{cursor:pointer; transition:border-color .15s;}
 .up-account-chip.clickable:hover{border-color:var(--gold);}
 /* grab only inside the savers grid - the spending hero isn't reorderable. No
-   touch-action:none here on purpose: see the pointerdown handler for why touch keeps its
-   normal scrolling gesture. */
-.up-savers-grid .up-account-chip{cursor:grab;}
+   touch-action:none here on purpose: a plain touch drag scrolls, holding lifts the saver. */
+.up-savers-grid .up-account-chip{cursor:grab; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;}
 /* Lifted out of the grid and following the cursor (its transform is set per pointermove).
    pointer-events:none so it can't be its own hover target while under the cursor, and the
    tooltip is suppressed because a "click to view transactions" hint hovering over a chip
@@ -1279,7 +1278,10 @@ body.saver-dragging-active{user-select:none; -webkit-user-select:none;}
 .up-tx-status.unassigned:hover, .up-tx-status.guess:hover{border-color:var(--gold); color:var(--gold);}
 .up-tx-row2-main{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px; position:relative;}
 .up-tx-row2-name{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink); font-weight:600; display:flex; align-items:center; gap:6px;}
-.up-tx-row2-date{color:var(--ink-faint); font-size:.72rem;}
+.up-tx-row2-date{color:var(--ink-faint); font-size:.72rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.up-tx-row2-date b{font-weight:600; color:var(--ink-soft);}
+.up-tx-row2-date b.guess{color:var(--gold);}
+.up-tx-list.selecting [data-tx-row-id]{cursor:pointer;}
 .up-tx-note-dot{color:var(--gold); font-size:.5rem;}
 .up-tx-exclude-btn{flex-shrink:0; width:22px; height:22px; border-radius:50%; border:1px solid var(--rule); background:var(--paper-dim); color:var(--ink-faint); font-size:.9rem; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:border-color .15s, color .15s; position:relative;}
 .up-tx-exclude-btn:hover{border-color:var(--debit); color:var(--debit);}
@@ -1520,6 +1522,7 @@ body.saver-dragging-active{user-select:none; -webkit-user-select:none;}
 .up-tx-row2-amt{font-weight:700; font-variant-numeric:tabular-nums; flex-shrink:0; text-align:right;}
 .up-tx-row2-amt.neg{color:var(--debit);}
 .up-tx-row2-amt.pos{color:var(--credit);}
+.m-short{display:none;}
 .chart{display:flex; align-items:flex-end; gap:5px; height:110px; margin:14px 0 4px; padding-bottom:2px;}
 .chart::-webkit-scrollbar{height:6px;}
 .chart::-webkit-scrollbar-track{background:transparent;}
@@ -1919,7 +1922,18 @@ select.mini-select{font-family:'Inter',sans-serif; font-size:.78rem; border:1px 
      avoiding the correction; the tooltip only shows on real hover, essentially never on
      touch, so clipping it here costs nothing in practice. */
   .chart{overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; scrollbar-width:thin; scrollbar-color:var(--rule) transparent; touch-action:pan-x;}
-  .chart-bar-wrap{flex:0 0 26px; width:26px;}
+  /* Grows to fill the width; only a long history scrolls. */
+  .chart-bar-wrap{flex:1 0 26px; width:auto;}
+  /* Taps use the floating tooltip. This hidden one still took up width, and so a scrollbar. */
+  .chart-bar-wrap::before{display:none !important;}
+  #view-dashboard .timeframe-btn{padding-left:11px; padding-right:11px;}
+  .m-full{display:none;}
+  .m-short{display:inline;}
+  #view-dashboard table.rtable th, #view-dashboard table.rtable td{padding:7px 3px; font-size:.7rem;}
+  #view-dashboard table.rtable th{font-size:.54rem; letter-spacing:.02em;}
+  #view-dashboard .rec-hero{display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;}
+  #view-dashboard .rec-hero .rh-num{font-size:1.1rem;}
+  #view-dashboard .rec-hero .rh-lbl{font-size:.56rem; letter-spacing:.03em;}
   .up-savers-grid .up-account-chip{flex-basis:calc(50% - 5px); width:auto;}
   .insight-grid{grid-template-columns:1fr 1fr;}
   .up-connect-row{flex-direction:column; align-items:stretch;}
@@ -1935,16 +1949,11 @@ select.mini-select{font-family:'Inter',sans-serif; font-size:.78rem; border:1px 
   .name-input, .sh-name-input, .up-tx-row2-name, .tx-view-row-desc, .mover-name{
     -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
   }
-  /* "My template" is redundant with the tab's own label - the info
-     button (moved into the goal card's corner above) already covers what the heading's
-     tooltip was for. */
-  .template-top-title h2, .template-top-title .review-sub{display:none;}
-  .template-top-title .tpl-info-btn{position:relative; left:auto; top:auto; transform:none; margin-left:0;}
   .tpl-goal-card{flex:none; padding:16px;}
   .template-top-row{justify-content:center;}
   .add-cat-card{width:100%;}
   .rc-sub{display:none;}
-  .dash-running-col{display:none;}
+
   .up-tx-actions-row{justify-content:center; flex-wrap:wrap;}
   .up-status-row{width:100%; margin-left:0;}
   /* Four buttons already fill a phone's row, so the box takes a line of its own below them
@@ -2283,7 +2292,7 @@ try{
         <div class="chart" id="dashChart"></div>
         <div class="rec-table-wrap">
           <table class="rtable">
-            <thead><tr><th>Month</th><th style="text-align:right;">Income</th><th style="text-align:right;">Costs</th><th style="text-align:right;">Difference</th><th class="dash-running-col" style="text-align:right;">Running total</th></tr></thead>
+            <thead><tr><th>Month</th><th style="text-align:right;">Income</th><th style="text-align:right;">Costs</th><th style="text-align:right;">Difference</th><th class="dash-running-col" style="text-align:right;">Running<span class="m-full"> total</span></th></tr></thead>
             <tbody id="dashTableBody"></tbody>
           </table>
         </div>
@@ -2334,6 +2343,7 @@ try{
           </div>
           <button class="mini-btn" id="upUnassignedToggle" aria-pressed="false" title="Only show transactions that aren’t on a line yet">Uncategorised</button>
           <button class="mini-btn" id="manageTxRulesBtn">Manage rules</button>
+          <button class="mini-btn" id="upSelectToggle" aria-pressed="false" title="Pick several transactions, then deal with them all at once">Select</button>
           <div class="up-status-row" id="upStatusRow" style="display:none;">
             <button class="mini-btn" id="upChangeTokenBtn">🔑 Connected — change token</button>
             <button class="mini-btn" id="upChooseIncomeBtn" title="Click, then click a transaction below to set it as your income source">Choose income</button>
@@ -4805,7 +4815,7 @@ function monthSweepFigure(){
   // Held back so there is money to live on between the 1st and the month's first pay - see
   // spendRunwayInfo(). Not gated on the period being closed, unlike heldRemaining: this is money
   // for days that are still ahead whichever month is on screen, so it is held back all month.
-  const runwayInfo = p.effectiveBalance == null ? null : spendRunwayInfo();
+  const runwayInfo = p.effectiveBalance == null ? null : spendRunwayInfo(reserve);
   const runway = runwayInfo ? runwayInfo.amount : 0;
   // The goal is deliberately NOT deducted here any more. It is money that leaves the spending
   // account like everything else - it just has a destination of its own (the house saver), so it
@@ -4876,13 +4886,16 @@ function monthCloseChecks(){
     // several times the daily rate. The days take whatever is left, so rounding can't break it.
     const rows = [
       ...(r.dated || []).map(d => ({label: `${d.name}, ${on(d.date)}`, value: money(d.amount)})),
-      {label:`Everyday spending to ${when}`, value: money(Math.round((r.amount - r.datedDue - r.cushion) * 100) / 100)},
+      ...(r.transfersDue > 0 ? [{label:`Saver transfers on ${on(keyToDate(r.nextKey))}`, value: money(r.transfersDue)}] : []),
+      {label:`Everyday spending to ${when}`, value: money(Math.round((r.amount - r.datedDue - r.transfersDue - r.laterDue - r.cushion) * 100) / 100)},
+      ...(r.laterDue > 0 ? [{label:'Later costs above your pay', value: money(r.laterDue)}] : []),
       {label:'Buffer', value: money(r.cushion)}
     ];
     const notes = [];
     // A recurring cost whose own saver already holds the charge has NOTHING kept back for it, and
     // that is an assumption worth seeing: it is only true if the cover transfer actually happens.
     if((r.coveredBySaver || []).length) notes.push(`${r.coveredBySaver.join(', ')}: paid from ${r.coveredBySaver.length === 1 ? 'its saver' : 'their savers'}.`);
+    if(r.fromRecords.length) notes.push(`Includes ${r.fromRecords.slice(0, 3).map(chipName).join(', ')}${r.fromRecords.length > 3 ? ` and ${r.fromRecords.length - 3} more` : ''} from Records.`);
     out.push({level:'ok', key:'runway', text:`${money(fig.runway)} kept back to reach your next pay`, rows, notes});
   } else if(fig.balanceCounted && fig.runwayInfo && !fig.runwayInfo.firstPay){
     out.push({level:'warn', key:'runway', short:'No pay date known', text:'Nothing kept back to reach your next pay',
@@ -6951,19 +6964,20 @@ function handleRecToggleClick(e){
   // classList right after calling it would still see the pre-toggle state.
   const willBeOpen = !card.classList.contains('open');
   toggleRecCard(card);
-  if(card.id) localStorage.setItem('dashCardOpen_' + card.id, willBeOpen ? '1' : '0');
+  if(card.id) saveSharedView(card.id, willBeOpen);
 }
 document.getElementById('view-dashboard').addEventListener('click', handleRecToggleClick);
-(function applyStoredDashboardCardState(){
+function applyDashboardCardState(){
   DASHBOARD_COLLAPSIBLE_CARD_IDS.forEach(id => {
-    if(localStorage.getItem('dashCardOpen_' + id) !== '0') return;
+    const shared = (platformHidden.view || {})[id];
+    if(shared === undefined ? localStorage.getItem('dashCardOpen_' + id) !== '0' : shared) return;
     const card = document.getElementById(id);
     if(!card) return;
     card.classList.remove('open');
     const body = card.querySelector('.rec-body');
     if(body) body.style.maxHeight = '0px';
   });
-})();
+}
 function jumpToRecordCard(source){
   const map = {tech:'techRecordCard', grocery:'groceryRecordCard', recurring:'recurringRecordCard', monthlycost:'monthlyCostsRecordCard'};
   const cardId = map[source];
@@ -8564,16 +8578,6 @@ function smoothingReserve(){ return smoothingReserveInfo().amount; }
 // LATE_PAY_DAYS: one number for this household, and a column would be a migration for something
 // that changes about never. Change it here.
 const SPEND_CUSHION = 300;
-// Template lines whose money leaves the spending account to a saver on the 1st by standing order,
-// rather than being spent from the account over the month. They are marked on the Template tab.
-function templateAutoTransferTotal(){
-  if(!monthTemplate) return 0;
-  return Math.round((monthTemplate.categories || []).reduce((s, c) =>
-    s + (c.items || []).reduce((t, i) => t + (i.autoTransfer ? (Number(i.amount) || 0) : 0), 0), 0) * 100) / 100;
-}
-// What the coming month actually spends OUT OF the spending account: its budget less the lines
-// that auto-transfer away on the 1st. Those are spent from their savers, so counting them here
-// would reserve the same money twice - once in the saver and once as everyday spending.
 // Template lines charged on a known day rather than trickling out across the month - rent on the
 // 7th, a subscription on the 20th. The day is set on the Template tab, or comes from the
 // Recurring costs table, which already knows when each of its own charges next falls due.
@@ -8604,95 +8608,133 @@ function recurringNextCharge(rc, from){
   while(next < from && guard++ < 600) next.setDate(next.getDate() + step);
   return next;
 }
-// What the SPENDING account has to hold when a recurring cost is charged. With a saver linked the
-// money provably sits outside spending and is transferred in to cover the charge, so only a
-// shortfall has to be there; with no saver linked, the full cost - "I have not told the app where
-// the money is" must not read as "assume it is covered".
-function recurringSpendCover(rc){
-  const cost = Number(rc.cost) || 0;
-  if(!rc.saverAccountId) return cost;
-  return Math.round(Math.max(0, cost - (Number(rc.balance) || 0)) * 100) / 100;
-}
-function datedTemplateCharges(key){
+// Every cost the coming month still has to meet. The month itself is the authority once it has
+// been made, since lines get added, changed and paid there; until then it is the template. A
+// source-synced line always takes the template's figure: the month's own is only the share for the
+// days that were left when it was last opened. Recurring and monthly costs with no line anywhere
+// are added from Records, because the money still goes out.
+function comingMonthLines(key){
   if(!monthTemplate) return [];
-  const [y, m] = key.split('-').map(Number);
-  const last = daysInMonth(key);
-  const start = new Date(y, m - 1, 1);
-  const end = new Date(y, m - 1, last);
-  const rcs = recurringByName();
-  const out = [];
-  (monthTemplate.categories || []).forEach(c => (c.items || []).forEach(i => {
-    // autoTransfer wins: that money is gone to a saver on the 1st, so it is not a charge against
-    // the spending account at all. The panel only ever sets one of the three.
-    if(i.autoTransfer) return;
-    const line = Number(i.amount) || 0;
-    const day = Number(i.dueDay) || 0;
-    const rc = rcs.get((i.name || '').trim().toLowerCase());
-    // A recurring cost's own table owns the amount, the rule every source-synced line follows:
-    // the template line carries the monthly SET-ASIDE and the table carries the charge itself,
-    // which are never the same figure. Its date comes from the table too, unless a day has been
-    // set by hand - that is someone saying when it really lands, so it wins over the derived one.
-    const amount = rc ? recurringSpendCover(rc) : line;
-    // Clamped, so a line charged on the 31st still has a date in February.
-    const date = day ? new Date(y, m - 1, Math.min(day, last)) : (rc ? recurringNextCharge(rc, start) : null);
-    if(!date || date < start || date > end) return;
-    if(line <= 0 && amount <= 0) return;
-    out.push({name: i.name || 'Unnamed', amount, lineAmount: line, date,
-      coveredBySaver: !!rc && amount <= 0});
+  const low = s => (s || '').trim().toLowerCase();
+  const tpl = new Map(), out = [], seen = new Set();
+  (monthTemplate.categories || []).forEach(c => (c.items || []).forEach(i => { if(low(i.name)) tpl.set(low(i.name), i); }));
+  const month = cachedMonth(key);
+  const own = month && (month.categories || []).some(c => (c.items || []).length) ? month : null;
+  const landed = own ? linkedTotalsForMonth(key) : new Map();
+  ((own || monthTemplate).categories || []).forEach(c => (c.items || []).forEach(i => {
+    const t = tpl.get(low(i.name)) || {};
+    const got = own ? (landed.get(c.id + '|' + i.id) || 0) : 0;
+    const amount = !own ? Number(i.amount) || 0
+      : isSourceSyncedItem(i.name) && t.name ? Number(t.amount) || 0
+      : Math.max(Number(i.amount) || 0, got > 0 ? itemBudget(i) : 0);
+    const flags = own ? t : i;
+    out.push({name: i.name || 'Unnamed', amount, paid: own && i.charged ? amount : Math.min(got, amount),
+      autoTransfer: !!flags.autoTransfer, dueDay: Number(flags.dueDay) || 0});
+    seen.add(low(i.name));
   }));
+  const extra = (name, amount) => {
+    if(!low(name) || seen.has(low(name)) || !(amount > 0)) return;
+    seen.add(low(name));
+    out.push({name, amount, paid: 0, autoTransfer: false, dueDay: 0, fromRecords: true});
+  };
+  if(featureFlags.recurring) (recurringCosts.items || []).forEach(r => extra(r.name, recurringMonthlyAmount(r).monthly));
+  if(featureFlags.monthlycosts) (monthlyCosts.items || []).forEach(m => extra(m.name, monthlyCostEffective(m)));
+  return out;
+}
+// Whether the coming month's standing orders to the savers have yet to leave. Closing on the 1st
+// the balance is usually already net of them. Before then, or if they haven't run yet, that money
+// is still in the account and is not spare. They go out together, so one seen means all have gone.
+function saverTransfersStillToGo(key){
+  const start = keyToDate(key), now = new Date();
+  if(start > now) return true;
+  if(!upToken || !upTransactions.length || key !== dateToKey(now)) return false;
+  return !upTransactions.some(t => isInternalTransfer(t) && parseFloat(t.attributes.amount.value) < 0
+    && dateToKey(new Date(t.attributes.createdAt)) === key && inStartOfMonthTransferWindow(t));
+}
+// Lines charged on a known day, at what the SPENDING account has to hold that day. A recurring
+// cost's own table owns the amount: its line carries the monthly SET-ASIDE and the table the
+// charge, which are never the same figure. Its dates come from the table too, every one in the
+// month, unless a day was set by hand.
+function datedCharges(key, lines, transfersToGo){
+  const [y, m] = key.split('-').map(Number);
+  const last = daysInMonth(key), start = new Date(y, m - 1, 1), end = new Date(y, m - 1, last);
+  const rcs = recurringByName();
+  const round = n => Math.round(n * 100) / 100;
+  const out = [];
+  lines.forEach(l => {
+    const rc = rcs.get(l.name.trim().toLowerCase());
+    const set = l.dueDay ? new Date(y, m - 1, Math.min(l.dueDay, last)) : null;
+    if(!rc){
+      // Standing-order lines are gone to a saver on the 1st, so they are no charge on this account.
+      if(!l.autoTransfer && set && l.amount > 0){ out.push({line: l, name: l.name, date: set, amount: round(l.amount - l.paid)}); }
+      return;
+    }
+    // Set aside by standing order with no saver linked: the money is out of the account already.
+    if(l.autoTransfer && !rc.saverAccountId) return;
+    const dates = [];
+    if(set) dates.push(set);
+    else for(let d = recurringNextCharge(rc, start); d && d <= end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + Math.max(1, Number(rc.everyWeeks) || 6) * 7)) dates.push(d);
+    // What can meet them: the linked saver, or else whatever this line has already paid out.
+    let cover = rc.saverAccountId ? (Number(rc.balance) || 0) + (l.autoTransfer && transfersToGo ? l.amount - l.paid : 0)
+      : (rc.dateCharged && new Date(rc.dateCharged + 'T00:00:00') >= start ? 0 : l.paid);
+    dates.forEach(date => {
+      const cost = Number(rc.cost) || 0, amount = round(Math.max(0, cost - cover));
+      cover = Math.max(0, cover - cost);
+      if(cost > 0) out.push({line: l, name: l.name, date, amount, coveredBySaver: !!rc.saverAccountId && amount <= 0});
+    });
+  });
   return out.sort((a, b) => a.date - b.date);
 }
-// The LINE amounts of the dated charges, i.e. what to take back out of the averaged daily rate -
-// not the charges themselves, which for a recurring cost are a different figure entirely.
-// A charge a linked saver already covers is left in the average on purpose: its set-aside really
-// does leave the spending account over the month, and the charge itself is met from the saver.
-function datedTemplateLineTotal(key){
-  return Math.round(datedTemplateCharges(key)
-    .reduce((t, d) => t + (d.coveredBySaver ? 0 : d.lineAmount), 0) * 100) / 100;
-}
-// What the coming month spends OUT OF the spending account at an even daily rate: its budget less
-// the lines that auto-transfer away on the 1st, and less the lines with a charge day of their own.
-// The dated ones come out for a reason worth keeping: their whole amount is added back when it
-// falls before the next pay and NONE of it when it falls after, so averaging them as well would
-// both under-reserve the near ones and reserve a slice of the far ones.
-function everydayTemplateCost(key){
-  if(!monthTemplate) return 0;
-  const total = (monthTemplate.categories || []).reduce((s, c) =>
-    s + (c.items || []).reduce((t, i) => t + (Number(i.amount) || 0), 0), 0);
-  return Math.round(Math.max(0, total - templateAutoTransferTotal() - datedTemplateLineTotal(key)) * 100) / 100;
-}
-// How much has to stay in the account at a close so there is money to live on until the next pay.
-// The close happens on the 1st, and on a fortnightly cadence a month's first pay can fall as late
-// as the 14th - so sweeping the balance flat leaves up to a fortnight with nothing coming in. The
-// levelling reserve does not cover this: it is about income timing ACROSS months, and is $0 in
-// most of them.
-// The rate comes from the coming month's budget rather than from observed spending, by choice -
-// the ledger's own numbers, no transaction walk. The pay day itself is counted among the days to
-// cover, since a pay lands at some point during that day rather than at the start of it.
-function spendRunwayInfo(){
+// How much has to stay in the account at a close so the coming month can meet every cost on the
+// day it falls. The close happens on the 1st, and on a fortnightly cadence a month's first pay can
+// fall as late as the 14th, so at the least it covers everything up to then: dated charges in
+// full, the rest at an even daily rate. Then the rest of the month is walked day by day against
+// the pays in it, because a charge AFTER a pay can still be more than that pay brings in.
+// `reserve` is what is already being kept to level the months. It is sitting in the account too,
+// so only what it can't cover is added.
+// The pay day itself counts among the days to cover, since a pay lands at some point during it.
+function spendRunwayInfo(reserve){
   const s = payScheduleForYear();
   const nextKey = addMonths(settings.currentMonth, 1);
-  const start = keyToDate(nextKey);
+  const start = keyToDate(nextKey), dim = daysInMonth(nextKey);
+  const round = n => Math.round(n * 100) / 100;
+  const lines = comingMonthLines(nextKey);
+  const transfersToGo = saverTransfersStillToGo(nextKey);
+  const autoTransferred = round(lines.reduce((t, l) => t + (l.autoTransfer ? l.amount : 0), 0));
+  const transfersDue = transfersToGo ? round(lines.reduce((t, l) => t + (l.autoTransfer ? l.amount - l.paid : 0), 0)) : 0;
+  const base = {days: 0, firstPay: null, runway: 0, dated: [], datedDue: 0, transfersDue: 0, laterDue: 0,
+    coveredBySaver: [], fromRecords: [], cushion: SPEND_CUSHION, amount: 0, autoTransferred, nextKey};
   const first = (s.dates || []).map(t => new Date(t)).find(d => d >= start);
-  const everyday = everydayTemplateCost(nextKey);
-  const auto = templateAutoTransferTotal();
-  const dated = datedTemplateCharges(nextKey);
-  if(!first || (!everyday && !dated.length)) return {days: 0, firstPay: null, rate: 0, runway: 0, dated: [], datedDue: 0, cushion: SPEND_CUSHION, amount: 0, autoTransferred: auto, nextKey};
-  // Both ends snapped to local midnight before subtracting: a projected pay carries the time of
-  // day of the pay it was projected from, so a raw difference is a fraction of a day out and
-  // rounds up to an extra day. A pay on the 9th means days 1-9 to cover, inclusive.
-  const payDay = new Date(first.getFullYear(), first.getMonth(), first.getDate());
-  const days = Math.max(1, Math.round((payDay - start) / DAY_MS) + 1);
-  const rate = everyday / daysInMonth(nextKey);
-  // In full, not pro-rata: the money has to be sitting in the account on the day it is charged.
-  // A dated charge falling AFTER the pay contributes nothing - the pay covers it.
-  const due = dated.filter(d => d.date <= payDay);
-  const datedDue = Math.round(due.reduce((t, d) => t + d.amount, 0) * 100) / 100;
-  const runway = Math.round((rate * days + datedDue) * 100) / 100;
-  return {days, firstPay: first, rate, runway, dated: due.filter(d => !d.coveredBySaver), datedDue,
-    coveredBySaver: due.filter(d => d.coveredBySaver).map(d => d.name),
-    cushion: SPEND_CUSHION, amount: Math.round((runway + SPEND_CUSHION) * 100) / 100,
-    autoTransferred: auto, nextKey};
+  if(!first || !lines.length) return base;
+  const dated = datedCharges(nextKey, lines, transfersToGo);
+  // A charge its saver covers leaves the line in the even spending: that set-aside really does go
+  // out over the month. Any other dated line comes out, or it would be counted twice.
+  const dueLines = new Set(dated.filter(d => !d.coveredBySaver).map(d => d.line));
+  const spread = lines.filter(l => !l.autoTransfer && !dueLines.has(l));
+  const spreadBy = day => spread.reduce((t, l) => t + Math.max(0, l.amount * day / dim - l.paid), 0);
+  // Snapped to local midnight: a projected pay carries the time of day of the one it came from.
+  const dayOf = d => Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - start) / DAY_MS) + 1;
+  const datedBy = day => dated.reduce((t, d) => t + (dayOf(d.date) <= day ? d.amount : 0), 0);
+  const days = Math.max(1, dayOf(first));
+  const datedDue = round(datedBy(days));
+  const toPay = round(spreadBy(days) + datedDue);
+  let peak = 0;
+  if(s.perPay > 0){
+    const payDays = s.dates.map(t => dayOf(new Date(t))).filter(d => d >= 1 && d <= dim);
+    const planned = (monthTemplate.income || []).reduce((t, i) => t + (Number(i.amount) || 0), 0);
+    const payLine = payTargetTemplateItem();
+    // Other income has no known date, so it arrives evenly, the same way undated costs go out.
+    const other = Math.max(0, planned - (payLine ? Number(payLine.amount) || 0 : s.perPay * s.annualPays / 12));
+    for(let day = days + 1; day <= dim; day++){
+      peak = Math.max(peak, spreadBy(day) + datedBy(day) - s.perPay * payDays.filter(d => d < day).length - other * day / dim);
+    }
+  }
+  const laterDue = round(Math.max(0, peak - (Number(reserve) || 0) - toPay));
+  const runway = round(toPay + transfersDue + laterDue);
+  const due = dated.filter(d => dayOf(d.date) <= days);
+  return {...base, days, firstPay: first, runway, datedDue, transfersDue, laterDue,
+    dated: due.filter(d => d.amount > 0), coveredBySaver: [...new Set(due.filter(d => d.coveredBySaver).map(d => d.name))],
+    fromRecords: lines.filter(l => l.fromRecords && (spread.includes(l) || due.some(d => d.line === l))).map(l => l.name), amount: round(runway + SPEND_CUSHION)};
 }
 // The same walk, but keeping WHICH month the high-water mark falls on. A bare reserve figure is
 // impossible to sanity-check - a wrong one looks exactly like a right one - whereas "covers you
@@ -11282,10 +11324,18 @@ function inUpTimeframe(t){
 // exclude action performed on one of these applies the same outcome to all of them. See
 // applyBulkAssignIfSelected and the exclude handler in the #upTxList click listener.
 let selectedTxIds = new Set();
+// On, a tap anywhere on a row but its buttons picks it. Ctrl-click does the same without this, but
+// a phone has no Ctrl. The buttons keep working, and act on everything picked.
+let upSelecting = false;
 function updateTxSelectionVisuals(){
   document.querySelectorAll('[data-tx-row-id]').forEach(row => {
     row.classList.toggle('tx-selected', selectedTxIds.has(row.dataset.txRowId));
   });
+  const btn = document.getElementById('upSelectToggle');
+  btn.textContent = selectedTxIds.size ? `${selectedTxIds.size} selected ×` : upSelecting ? 'Done' : 'Select';
+  btn.classList.toggle('gold', upSelecting || selectedTxIds.size > 0);
+  btn.setAttribute('aria-pressed', upSelecting);
+  document.getElementById('upTxList').classList.toggle('selecting', upSelecting);
 }
 // Up's API should always return attributes.amount on every transaction resource, but
 // this app has no control over what comes back over the wire - guarding the ingestion
@@ -11299,6 +11349,14 @@ let upTxTimeframe = 'all';
 // which this app can't apply on its own. Per browser is right for it: which slice of history
 // you're reading is a property of where you're sitting, not of the account.
 const UP_TIMEFRAME_KEY = 'upTimeframe';
+// The phone and the computer open on the same view. Kept in platform_hidden, the one settings
+// column that can hold anything, and applied when the app opens, never under someone's hands.
+function saveSharedView(name, value){
+  const view = platformHidden.view || {};
+  if(JSON.stringify(view[name]) === JSON.stringify(value)) return;
+  platformHidden.view = {...view, [name]: value};
+  db.saveSettings({platform_hidden: platformHidden}).catch(() => {});
+}
 function saveUpTimeframePrefs(){
   try{
     localStorage.setItem(UP_TIMEFRAME_KEY, JSON.stringify({
@@ -11309,13 +11367,15 @@ function saveUpTimeframePrefs(){
       // buttons, so saving only upTxTimeframe left them reverting to All time on refresh.
       pc: upPayCycleFilter || null,
     }));
+    saveSharedView('up', JSON.parse(localStorage.getItem(UP_TIMEFRAME_KEY)));
   }catch(e){}
 }
 // Restores state only - deliberately does NOT fetch. Called before the Up tab's own initial
 // load, so that load picks these up and there's one request rather than two.
 function restoreUpTimeframePrefs(){
   let p = null;
-  try{ p = JSON.parse(localStorage.getItem(UP_TIMEFRAME_KEY) || 'null'); }catch(e){}
+  try{ p = (platformHidden.view || {}).up || JSON.parse(localStorage.getItem(UP_TIMEFRAME_KEY) || 'null'); }catch(e){}
+  applyDashboardCardState();
   if(!p || (!p.tf && !p.pc)) return;
   if(p.tf) upTxTimeframe = p.tf;
   if(p.from) setCustomDateSelects('upTxFrom', p.from);
@@ -11328,7 +11388,7 @@ function restoreUpTimeframePrefs(){
   if(upPayCycleFilter){
     clearAllTimeframeActive();
   } else {
-    const btn = document.querySelector(`.timeframe-btn[data-tf="${CSS.escape(p.tf || 'all')}"]`);
+    const btn = document.querySelector(`#upTxMorePanel .timeframe-btn[data-tf="${CSS.escape(p.tf || 'all')}"]`);
     if(btn){ clearAllTimeframeActive(); btn.classList.add('active'); }
   }
   updateUpTxMoreToggleIndicator();
@@ -11956,7 +12016,7 @@ function renderUpTxList(){
 // unassigned) - carries whichever data-tx-* attributes the existing delegated click
 // handler on #upTxList already knows how to act on, so this is purely a presentation
 // change, not a behaviour one.
-function buildUpTxStatusHtml(t, amt, transferAttr){
+function buildUpTxStatusHtml(t, amt, transferAttr, guess){
   const assignment = txAssignments[t.id];
   if(assignment && assignment.excluded){
     return `<button class="up-tx-status excluded" data-tx-unexclude="${t.id}" data-tip="Excluded from budget categories \u2014 tap to undo">\u2013</button>`;
@@ -11968,7 +12028,6 @@ function buildUpTxStatusHtml(t, amt, transferAttr){
     const catEmoji = resolveAssignmentCatEmoji(assignment);
     return `<button class="up-tx-status assigned" data-tx-assign="${t.id}" data-tx-amt="${amt}" data-tx-desc="${escapeAttr(t.attributes.description)}" data-tx-date="${escapeAttr(t.attributes.createdAt)}"${transferAttr} data-tip="Categorised as \u201c${escapeAttr(assignment.itemName) + filedElsewhere(t, assignment)}\u201d \u2014 tap to change">${catEmoji}</button>`;
   }
-  const guess = findGuessForTx(t.attributes.description, amt, t);
   if(guess){
     return `<button class="up-tx-status guess" data-tx-guess="${t.id}" data-tx-amt="${amt}" data-tx-desc="${escapeAttr(t.attributes.description)}" data-tx-date="${escapeAttr(t.attributes.createdAt)}" data-guess-cat="${escapeAttr(guess.categoryName)}" data-guess-item="${escapeAttr(guess.itemName)}" data-guess-reason="${guess.reason}"${guessOverflowAttrs(guess)}${transferAttr} data-tip="${guess.overflowFrom?`\u201c${escapeAttr(guess.overflowFrom.itemName)}\u201d is at its template amount \u2014 guessing \u201c${escapeAttr(guess.itemName)}\u201d instead. Tap to confirm`:`Guessing \u201c${escapeAttr(guess.itemName)}\u201d \u2014 tap to confirm`}">?</button><button class="up-tx-exclude-btn" data-tx-assign="${t.id}" data-tx-amt="${amt}" data-tx-desc="${escapeAttr(t.attributes.description)}" data-tx-date="${escapeAttr(t.attributes.createdAt)}"${transferAttr} data-tip="Wrong guess \u2014 search for the right one">\u00d7</button><button class="up-tx-exclude-btn" data-tx-exclude="${t.id}" data-tip="Exclude this transaction from the budget">\u2013</button>`;
   }
@@ -11980,7 +12039,14 @@ function buildUpTxRowHtml(t){
   const held = t.attributes.status === 'HELD' ? ' (pending)' : '';
   const transferAccountId = isInternalTransfer(t) ? (t.relationships.transferAccount.data.id || '') : '';
   const transferAttr = transferAccountId ? ` data-tx-transfer-account="${escapeAttr(transferAccountId)}"` : '';
-  const statusHtml = buildUpTxStatusHtml(t, amt, transferAttr);
+  const a = txAssignments[t.id];
+  const guess = a && (a.excluded || a.catId) ? null : findGuessForTx(t.attributes.description, amt, t);
+  const statusHtml = buildUpTxStatusHtml(t, amt, transferAttr, guess);
+  // The round button only has room for an icon, so the line it is on, or is guessed for, is named
+  // here the way the computer's list names it.
+  const where = a && a.excluded ? ' · Excluded'
+    : a && a.catId ? ` · <b>${escapeAttr((a.itemName || 'Line') + (linkIsBroken(a) ? ' · no line' : filedElsewhere(t, a)))}</b>`
+    : guess ? ` · <b class="guess">${guess.overflowFrom ? '⤵ ' : ''}${escapeAttr(guess.itemName)}?</b>` : '';
   const coverSource = findCoverSourceForTx(t);
   const coverIcon = coverSource ? coverIconHtml(t, amt, coverSource, 12) : '';
   const isIncomeSource = isIncomeSourceTx(t);
@@ -11996,7 +12062,7 @@ function buildUpTxRowHtml(t){
     ${statusHtml}
     <div class="up-tx-row2-main"${descClickable}${descTip?` data-tip="${escapeAttr(descTip)}"`:''}>
       <div class="up-tx-row2-name">${escapeAttr(t.attributes.description)}${held}${noteDot}${coverIcon}</div>
-      <div class="up-tx-row2-date">${date}</div>
+      <div class="up-tx-row2-date">${date}${where}</div>
     </div>
     <div class="up-tx-row2-amt ${amt<0?'neg':'pos'}">${amt<0?'\u2212':'+'}${money(Math.abs(amt))}</div>
   </div>`;
@@ -13559,6 +13625,11 @@ bindHoldAction(document.getElementById('upTxList'), '[data-tx-assign]', (btn) =>
   renderUpTxList();
   openTxAssignModal(btn.dataset.txAssign, btn.dataset.txAmt, btn.dataset.txDesc, btn.dataset.txDate, btn.dataset.txTransferAccount);
 });
+document.getElementById('upSelectToggle').addEventListener('click', () => {
+  upSelecting = !(upSelecting || selectedTxIds.size);
+  selectedTxIds.clear();
+  updateTxSelectionVisuals();
+});
 document.getElementById('upTxList').addEventListener('click', (e) => {
   // A completed hold already did the work; the browser fires click on release regardless, and
   // without this the tap action would run on top of it.
@@ -13566,7 +13637,7 @@ document.getElementById('upTxList').addEventListener('click', (e) => {
   // Ctrl/Cmd-click anywhere on a row toggles it into the multi-selection instead of
   // performing whatever that spot would normally do (assign/exclude/view note/etc) -
   // takes priority over every other handler below.
-  if(e.ctrlKey || e.metaKey){
+  if(e.ctrlKey || e.metaKey || (upSelecting && !e.target.closest('button'))){
     const selRow = e.target.closest('[data-tx-row-id]');
     if(selRow){
       e.preventDefault();
@@ -13807,24 +13878,48 @@ function clearSaverReflowStyles(grid){
   if(!grid) return;
   grid.querySelectorAll('.up-account-chip').forEach(c => { c.style.transition = ''; c.style.transform = ''; });
 }
+// By touch a saver has to be held first, since a plain drag there is how the page is scrolled.
+const SAVER_HOLD_MS = 350;
+let saverHold = null;
+function cancelSaverHold(){ if(saverHold){ clearTimeout(saverHold.timer); saverHold = null; } }
+function liftSaver(){
+  saverDrag.moved = true;
+  saverDrag.chip.classList.add('saver-dragging');
+  document.body.classList.add('saver-dragging-active');
+}
+document.addEventListener('touchmove', (e) => { if(saverDrag && saverDrag.touch && e.cancelable) e.preventDefault(); }, {passive:false});
+document.addEventListener('contextmenu', (e) => { if(saverHold || (saverDrag && saverDrag.touch)) e.preventDefault(); });
 document.addEventListener('pointerdown', (e) => {
-  if(e.button !== 0 || e.pointerType === 'touch') return;
+  if(e.button !== 0) return;
   const chip = e.target.closest('.up-savers-grid .up-account-chip[data-account-id]');
   if(!chip) return;
+  if(e.pointerType === 'touch'){
+    cancelSaverHold();
+    const {clientX, clientY, pointerId} = e;
+    saverHold = {x: clientX, y: clientY, timer: setTimeout(() => {
+      saverHold = null;
+      const r = chip.getBoundingClientRect();
+      saverDrag = {chip, startX: clientX, startY: clientY, grabX: clientX - r.left, grabY: clientY - r.top, moved: false, touch: true, pointerId};
+      liftSaver();
+      // The same finger is already being followed as a possible tab swipe or pull to refresh.
+      pagerDrag = null; pullDrag = null;
+      if(navigator.vibrate) navigator.vibrate(12);
+    }, SAVER_HOLD_MS)};
+    return;
+  }
   const rect = chip.getBoundingClientRect();
   // Where within the chip you grabbed it, so it stays under that same point rather than
   // snapping its corner or centre to the cursor.
   saverDrag = {chip, startX: e.clientX, startY: e.clientY, grabX: e.clientX - rect.left, grabY: e.clientY - rect.top, moved: false, pointerId: e.pointerId};
 });
 document.addEventListener('pointermove', (e) => {
+  if(saverHold && Math.hypot(e.clientX - saverHold.x, e.clientY - saverHold.y) > 8) cancelSaverHold();
   if(!saverDrag) return;
   if(!saverDrag.moved){
     // Small threshold so an ordinary click (which always jitters a pixel or two) still
     // opens the saver's transactions rather than counting as a drag.
     if(Math.hypot(e.clientX - saverDrag.startX, e.clientY - saverDrag.startY) < 6) return;
-    saverDrag.moved = true;
-    saverDrag.chip.classList.add('saver-dragging');
-    document.body.classList.add('saver-dragging-active');
+    liftSaver();
     try{ saverDrag.chip.setPointerCapture(saverDrag.pointerId); }catch(err){}
   }
   const chip = saverDrag.chip;
@@ -13852,7 +13947,8 @@ document.addEventListener('pointermove', (e) => {
   const layout = chip.getBoundingClientRect();
   chip.style.transform = `translate(${e.clientX - saverDrag.grabX - layout.left}px, ${e.clientY - saverDrag.grabY - layout.top}px)`;
 });
-document.addEventListener('pointerup', () => {
+function dropSaver(){
+  cancelSaverHold();
   if(!saverDrag) return;
   const {chip, moved} = saverDrag;
   saverDrag = null;
@@ -13869,8 +13965,10 @@ document.addEventListener('pointerup', () => {
   // The click that follows this pointerup would otherwise open the panel for whichever
   // chip was dragged. Cleared on the next task, once that click has been and gone.
   suppressSaverClick = true;
-  setTimeout(() => { suppressSaverClick = false; }, 0);
-});
+  setTimeout(() => { suppressSaverClick = false; }, 60);
+}
+document.addEventListener('pointerup', dropSaver);
+document.addEventListener('pointercancel', dropSaver);
 document.addEventListener('click', (e) => {
   const chip = e.target.closest('.up-account-chip[data-account-id]');
   if(!chip) return;
@@ -14006,7 +14104,7 @@ async function renderDashboard(){
   }).join('');
   const mostRecentFirst = withRunning.slice().reverse();
   document.getElementById('dashTableBody').innerHTML = mostRecentFirst.map(r => `
-    <tr><td>${monthLabel(r.key)}</td><td class="num">${money(r.income)}</td><td class="num">${money(r.cost)}</td>
+    <tr><td><span class="m-full">${monthLabel(r.key)}</span><span class="m-short">${monthLabel(r.key).replace(/^(\w{3})\w* \d\d/, "$1 '")}</span></td><td class="num">${money(r.income)}</td><td class="num">${money(r.cost)}</td>
     <td class="num ${r.diff>=0?'pos':'neg'}">${money(r.diff)}</td><td class="num dash-running-col">${money(r.running)}</td></tr>`).join('')
     || '<tr><td colspan="5" style="text-align:center;color:var(--ink-faint);padding:20px;">No months saved yet</td></tr>';
   window._dashRows = withRunning;

@@ -3239,3 +3239,19 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     `upTransactions` now always holds everything since the start of last month (`upRecent`), whatever
     the Up tab shows. Assign to it only through `mergeUpTx`; `inUpTimeframe` keeps extras off the list.
     **Rule**: a figure must never depend on localStorage or on what a device happens to have loaded.
+183. **The kept-back amount counts every cost of the coming month** (`spendRunwayInfo`, `comingMonthLines`,
+    `datedCharges`; supersedes the template-only, first-pay-only sums of items 78, 101 and 102). It missed:
+    - Lines that exist only in the coming month. Once that month is made, its own lines are used and
+      anything already paid drops out; until then, the template.
+    - Recurring and monthly costs in Records with no budget line (noted as "Includes X from Records").
+    - Every charge but the first of a cost that falls several times in a month.
+    - Charges AFTER the first pay that are bigger than that pay. The month is walked day by day against its
+      pays; the extra is "Later costs above your pay", less what the levelling reserve already holds.
+    - The standing orders to savers on the 1st, while they haven't left yet (`saverTransfersStillToGo`).
+      Mid-month, the Budget card promised that money to Misc.
+    A new term here needs a row in the close panel, so the rows still add up to the figure.
+184. **Phone and computer do the same things.** Phone rows name the line a transaction is on or guessed for;
+    Select picks several at once (Ctrl-click still works); savers reorder after a 350ms hold; the Dashboard
+    has its running total and a full-width chart. The Up timeframe and folded Dashboard cards are shared
+    through `platform_hidden.view` (`saveSharedView`), applied only when the app opens.
+    Different on purpose: group positions per layout, the phone's date headings, Settings as a tab.
