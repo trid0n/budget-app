@@ -3474,8 +3474,7 @@ function extractMerchantKey(desc, amt){
 }
 // A cost line's BUDGET, as opposed to item.amount - which applyTxAmountToItem overwrites with
 // the transactions' own total the moment one lands, so it stops being the budget at exactly the
-// point this question gets asked. 0 means no budget was set, which is "no figure to use up"
-// rather than "a budget of nothing" - the same reading item.overflowTo gives a blank cap.
+// point this question gets asked. 0 means no budget was set.
 function itemBudget(item){
   const p = Number(item && item.planned);
   return Number.isFinite(p) && p > 0 ? Math.round(p * 100) / 100 : 0;
@@ -3492,9 +3491,10 @@ function settleFigure(x){
   return ((cents % 100) + 100) % 100 === 99 ? (cents + 1) / 100 : cents / 100;
 }
 function coversBudget(landed, b){ return settleFigure(landed) >= settleFigure(b) - 0.005; }
+// With no budget nothing was still to be paid, so whatever lands is the line being paid.
 function budgetUsedUp(item, landed){
   const b = itemBudget(item);
-  return b > 0 && coversBudget(landed, b);
+  return b > 0 ? coversBudget(landed, b) : landed > 0.005;
 }
 // An income line's expected figure. The first pay overwrites item.amount with what landed, so -
 // as with a cost line - the amount stops being the expectation at exactly the point it matters.

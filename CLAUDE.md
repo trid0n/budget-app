@@ -3207,3 +3207,7 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     backdrop. One `pressedOn` check on `window` covers every `.modal-overlay` and any text field, so new
     boxes need nothing of their own. **Test with a real drag and log where the press landed**: with an
     emulated viewport the pane's coordinates were off and missed the field.
+178. **A cost line with no budget crosses off as soon as a transaction lands on it** (`budgetUsedUp`),
+    superseding item 104's "never crosses itself off". Asked for because of "Excess take out": assigning
+    to it means it has been paid. Lines with a budget still wait until it is covered. Lines already
+    sitting uncrossed are put right when their month is opened; one uncrossed by hand stays so.
