@@ -3136,3 +3136,5 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     auto-transfer total and the marked-pay-line note. Only "paid from its saver" survives as a note. The
     slide is one document click handler animating the `<details>` height, ended by a timer; a press
     part-way turns round, and reduced motion gets the native open/close.
+162. **"Kept for smaller months" opens to phrases, not a table**: "Tops up January to March", "Extra pay
+    in April". The year appears only from 12 months ahead, where a month name alone is ambiguous.

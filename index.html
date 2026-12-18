@@ -695,7 +695,7 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 .mc-caret{flex:none; display:flex; color:var(--ink-faint); transition:transform .24s ease;}
 .mc-fold[open]:not(.closing) > summary .mc-caret{transform:rotate(180deg);}
 .mc-more{padding:0 12px 11px; font-size:.78rem; line-height:1.5; color:var(--ink-soft);}
-.mc-more > div + div{margin-top:3px;}
+.mc-more > div + div{margin-top:5px;}
 /* Values end where the line's own figure ends: its caret and gap are 21px. */
 .mc-sub{display:flex; align-items:baseline; gap:12px; padding-right:21px; line-height:1.6;}
 .mc-more > .mc-sub + .mc-sub{margin-top:5px;}
@@ -4781,9 +4781,13 @@ function monthCloseChecks(){
     const info = smoothingReserveInfo();
     const extras = payScheduleForYear().extraMonths || [];
     const nextExtra = extras.map(m => m.key).filter(k => k > settings.currentMonth)[0];
-    const rows = [{label:'Covers each month to', value: info.untilKey ? monthLabel(info.untilKey) : 'the next bigger month'}];
-    if(nextExtra && nextExtra !== info.untilKey) rows.push({label:'Next extra pay', value: monthLabel(nextExtra)});
-    out.push({level:'ok', key:'reserve', text:`${money(fig.reserve)} kept back to keep the coming months level`, rows});
+    const from = addMonths(settings.currentMonth, 1);
+    // The year only once a bare month name could mean either of two.
+    const name = k => k >= addMonths(settings.currentMonth, 12) ? monthLabel(k) : monthLabel(k).split(' ')[0];
+    const bits = [!info.untilKey ? 'Tops up the months before your next extra pay'
+      : info.untilKey > from ? `Tops up ${name(from)} to ${name(info.untilKey)}` : `Tops up ${name(info.untilKey)}`];
+    if(nextExtra && nextExtra !== info.untilKey) bits.push(`Extra pay in ${name(nextExtra)}`);
+    out.push({level:'ok', key:'reserve', text:`${money(fig.reserve)} kept back to keep the coming months level`, bits});
   }
   // Both of these are terms deliberately left OUT of the figure. Said out loud for the same
   // reason as the income-not-yet-arrived one: a term that silently vanishes is indistinguishable
