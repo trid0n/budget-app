@@ -3091,3 +3091,18 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     its own month only if its line is gone from the other one, since it may have been filed there on
     purpose. `december-check.js` (untracked, read-only, pasted into the console) lists every saver
     transfer's real state; ask for its report before guessing again.
+156. **December's links were stranded because its lines got new ids.** The evidence: every linked cost,
+    Groceries included, drew the fallback folder icon, so no `catId` resolved. Anything that rebuilds a
+    month from the template gives every line a new id and leaves it uncrossed, which is exactly
+    "uncrossed and de-linked". Which route did it live is NOT known; both found are closed:
+    - "Replace with my template" left the links behind. They follow now.
+    - A device whose memory predated the month offered the empty-state buttons, and pressing one
+      replaced the other device's month. `startMonth()` reads the server first, and refuses if it can't.
+    `relinkBrokenLinks()` (start of `autoApplyTxRules`, so every Up draw and month open) puts each
+    stranded link back where exactly ONE line has its name, and says how many. Amounts and crossing
+    then follow the ordinary rules, so source-synced lines (Groceries, Monthly costs) still don't cross
+    off. With no line, or several, the chip reads "Dota plus · no line", counts as uncategorised, and is
+    never recreated silently. Skipped once a finished month has a close.
+    `assignment.itemName` is what makes this possible: keep it stored.
+    The chip's icon now falls back to the line's name, so a folder no longer just means "another month
+    is on screen".

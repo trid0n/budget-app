@@ -7733,6 +7733,28 @@ function buildFromTemplate(){
     notes:'', goal: Number(monthTemplate.goal)||0, ...(monthTemplate.incomeEmoji!=null?{incomeEmoji:monthTemplate.incomeEmoji}:{})
   };
 }
+// The other device may have started this month since this one last read it, and starting it again
+// would replace every line it has.
+async function startMonth(make){
+  const key = settings.currentMonth;
+  let row;
+  try{ await monthSaveChain; row = await db.loadMonth(key); }
+  catch(e){ toast('Couldn’t check whether this month already exists. Try again in a moment.', {error:true}); return; }
+  if(settings.currentMonth !== key || monthData) return;
+  if(row && ((row.categories || []).length || (row.income || []).length)){
+    allMonthsLoadedAt = 0;   // makes the switch read the server before drawing
+    await switchToMonth(key);
+    allMonthsLoadedAt = 1;   // the other months are still in memory, just not fresh
+    if(!existingMonths.includes(key)){ existingMonths.push(key); existingMonths.sort(); renderMonthDropdown(); }
+    toast(`${monthLabel(key)} was already started on another device`);
+    return;
+  }
+  const made = await make();
+  if(!made || settings.currentMonth !== key || monthData) return;
+  monthData = made;
+  finishLoadMonth();
+  return true;
+}
 function showEmptyState(){
   document.getElementById('monthContent').style.display='none';
   const es = document.getElementById('monthEmptyState');
@@ -7747,11 +7769,11 @@ function showEmptyState(){
       ${(monthTemplate && (monthTemplate.income.length || monthTemplate.categories.length)) ? `<button class="mini-btn gold" id="useTemplateBtn">Use my template</button>` : ''}
     </div>
   </div>`;
-  document.getElementById('startBlankBtn').onclick = () => { monthData = blankMonth(); finishLoadMonth(); };
+  document.getElementById('startBlankBtn').onclick = () => startMonth(blankMonth);
   const dup = document.getElementById('duplicateBtn');
-  if(dup) dup.onclick = async () => { const src = await loadMonth(prevKey); monthData = duplicateMonth(src); finishLoadMonth(); saveMonthIncomeEmoji(); };
+  if(dup) dup.onclick = async () => { if(await startMonth(async () => { const src = await loadMonth(prevKey); return src && duplicateMonth(src); })) saveMonthIncomeEmoji(); };
   const useTpl = document.getElementById('useTemplateBtn');
-  if(useTpl) useTpl.onclick = () => { monthData = buildFromTemplate(); finishLoadMonth(); saveMonthIncomeEmoji(); };
+  if(useTpl) useTpl.onclick = async () => { if(await startMonth(buildFromTemplate)) saveMonthIncomeEmoji(); };
 }
 // The transactions on a line already settle it, so the figures count it as paid and a load crosses
 // it off - unless it was uncrossed by hand (`uncrossed`, see uncrossLine), which is left alone.
@@ -9575,6 +9597,7 @@ document.getElementById('restoreFromTemplateBtn').addEventListener('click', asyn
   monthData = buildFromTemplate();
   renderLedger(); updateSummary(); scheduleSave(); saveMonthIncomeEmoji();
   toast('Month restored from template');
+  applyUpToOpenMonth();
 });
 document.getElementById('clearMonthBtn').addEventListener('click', async () => {
   if(!monthData) return;
@@ -11142,7 +11165,9 @@ function incomeSourceTargetForTx(t){
 function autoApplyTxRules(){
   // settings.currentMonth already names the month being opened while monthData is still the last one.
   if(monthOpening) return false;
-  let changed = false;
+  const relinked = relinkBrokenLinks();
+  if(relinked) toast(`Reconnected ${relinked} receipt${relinked === 1 ? '' : 's'} to ${relinked === 1 ? 'its line' : 'their lines'}`);
+  let changed = relinked > 0;
   const coverPattern = /^(cover|transfer)\s+(to|from)\s+/i;
   upTransactions.forEach(t => {
     const desc = (t.attributes.description||'').trim();
@@ -11461,6 +11486,9 @@ function buildUpTxStatusHtml(t, amt, transferAttr){
   if(assignment && assignment.excluded){
     return `<button class="up-tx-status excluded" data-tx-unexclude="${t.id}" data-tip="Excluded from budget categories \u2014 tap to undo">\u2013</button>`;
   }
+  if(linkIsBroken(assignment)){
+    return `<button class="up-tx-status guess" data-tx-assign="${t.id}" data-tx-amt="${amt}" data-tx-desc="${escapeAttr(t.attributes.description)}" data-tx-date="${escapeAttr(t.attributes.createdAt)}"${transferAttr} data-tip="Was on \u201c${escapeAttr(assignment.itemName)}\u201d, which is not in this month \u2014 tap to choose a line">!</button>`;
+  }
   if(assignment && assignment.catId){
     const catEmoji = resolveAssignmentCatEmoji(assignment);
     return `<button class="up-tx-status assigned" data-tx-assign="${t.id}" data-tx-amt="${amt}" data-tx-desc="${escapeAttr(t.attributes.description)}" data-tx-date="${escapeAttr(t.attributes.createdAt)}"${transferAttr} data-tip="Categorised as \u201c${escapeAttr(assignment.itemName) + filedElsewhere(t, assignment)}\u201d \u2014 tap to change">${catEmoji}</button>`;
@@ -11512,6 +11540,8 @@ function buildUpTxRowHtmlDesktop(t){
   let assignBtn, showWrongGuessBtn = false;
   if(assignment && assignment.excluded){
     assignBtn = `<button class="up-tx-assign-btn excluded" data-tx-unexclude="${t.id}" data-tip="Excluded from budget categories. Click to undo.">Excluded</button>`;
+  } else if(linkIsBroken(assignment)){
+    assignBtn = `<button class="up-tx-assign-btn guess" data-tx-assign="${t.id}" data-tx-amt="${amt}" data-tx-desc="${escapeAttr(t.attributes.description)}" data-tx-date="${escapeAttr(t.attributes.createdAt)}"${transferAttr} data-tip="Not in this month any more. Click to choose a line."><span class="up-tx-assign-btn-text">${escapeAttr(assignment.itemName || 'Line')} · no line</span></button>`;
   } else if(assignment && assignment.catId){
     const catEmoji = resolveAssignmentCatEmoji(assignment);
     assignBtn = `<button class="up-tx-assign-btn assigned" data-tx-assign="${t.id}" data-tx-amt="${amt}" data-tx-desc="${escapeAttr(t.attributes.description)}" data-tx-date="${escapeAttr(t.attributes.createdAt)}"${transferAttr} data-tip="${escapeAttr(assignment.itemName + filedElsewhere(t, assignment))}">✓ ${catEmoji} <span class="up-tx-assign-btn-text">${escapeAttr(assignment.itemName + filedElsewhere(t, assignment))}</span></button>`;
@@ -12072,7 +12102,7 @@ let upTxOnlyReturnTimer = null;
 // opinion, not a decision, which is the whole reason the close flags them.
 function isTxSettledForClose(t){
   const a = txAssignments[t.id];
-  return !!(a && (a.excluded || a.catId));
+  return !!(a && (a.excluded || a.catId)) && !linkIsBroken(a);
 }
 // Undoes a transaction's prior contribution to whatever item it was on, in whatever month that
 // was. This was previously called reverseTxAssignmentIfSameMonth and did exactly what its name
@@ -12150,10 +12180,13 @@ function filedElsewhere(t, a){
 function resolveAssignmentCatEmoji(assignment){
   const byId = findCatById(assignment.catId);
   if(byId) return getCategoryEmoji(byId);
-  const name = (assignment.categoryName||'').trim().toLowerCase();
+  // The id belongs to another month's category: go by the line's name in this one.
+  const catName = assignmentCategoryName(assignment), name = (catName||'').trim().toLowerCase();
+  const here = name && monthData ? monthData.categories.find(c => (c.name||'').trim().toLowerCase() === name) : null;
+  if(here) return getCategoryEmoji(here);
   const inTemplate = name && monthTemplate ? monthTemplate.categories.find(c => (c.name||'').trim().toLowerCase() === name) : null;
   if(inTemplate) return getCategoryEmoji(inTemplate);
-  return categoryEmoji(assignment.categoryName);
+  return categoryEmoji(catName);
 }
 // Sets an item's amount to the total of its linked transactions (this one plus whatever
 // was already attributed) rather than adding onto whatever item.amount happened to be -
@@ -12823,7 +12856,35 @@ function settleSaverTransfer(t, amt, target){
 }
 // For when the month on screen changes without the Up list being redrawn.
 function applyUpToOpenMonth(){
-  if(monthData && upTransactions.length && autoApplyTxRules()) renderUpTxList();
+  if(monthData && autoApplyTxRules() && upTransactions.length) renderUpTxList();
+}
+// A link whose line is no longer in the month on screen. It counts towards nothing.
+function linkIsBroken(a){
+  if(!a || a.excluded || !a.catId || !monthData || monthOpening || a.monthKey !== settings.currentMonth) return false;
+  const cat = findCatById(a.catId);
+  return !(cat && cat.items.some(i => i.id === a.itemId));
+}
+// Rebuilding a month from the template gives every line a new id, which strands every link on the
+// old ones: rows still read as linked while their lines show nothing. The link keeps the line's
+// name, so it goes back wherever exactly one line has it. Deleting a line releases its links, so
+// this never brings back one that was let go on purpose.
+function relinkBrokenLinks(){
+  if(!monthData || monthOpening || crossingEnded(settings.currentMonth)) return 0;
+  const lc = s => (s||'').trim().toLowerCase();
+  let n = 0;
+  Object.keys(txAssignments).forEach(id => {
+    const a = txAssignments[id];
+    if(!linkIsBroken(a) || !lc(a.itemName)) return;
+    const cats = a.catId === 'income' ? [findCatById('income')] : monthData.categories;
+    const hits = cats.flatMap(cat => cat.items.filter(i => lc(i.name) === lc(a.itemName)).map(item => ({cat, item})));
+    if(hits.length !== 1) return;
+    const {cat, item} = hits[0], open = item.handUncrossed && !item.charged;
+    const amt = Math.abs(Number(a.txAmt) || 0) * (a.catId === 'income' ? 1 : -1);
+    assignTxToItem(id, amt, a.desc, a.date, cat.id, item.id, item.name);
+    if(open) item.charged = false;
+    n++;
+  });
+  return n;
 }
 // The list used to be capped at a flat 420px, which on a tall window showed only ~8 rows
 // while leaving a large empty gap under the savers grid. Size it to whatever vertical room
