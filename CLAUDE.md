@@ -3067,3 +3067,19 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     - Undo after picking up the other device's work took that work out too; the stack is cleared then.
     `saveTxAssignments` sends only changed links (`serverTx`). **Still open**: a month is saved whole, so
     two devices editing the same month at once can still overwrite each other.
+154. **The monthly saver batch has no manual step any more.** The "Link & cross off" banner, its
+    highlight and the drag rail are gone (supersedes the banner half of items 43 and 96; only the
+    faint line beside a finished run stays). Item 96 filed a transfer once, on first sight, so a line
+    that lost its tick or its link afterwards stayed that way. `settleSaverTransfer()` now re-checks
+    every batch transfer whenever the Up list draws or a month is opened or created
+    (`applyUpToOpenMonth`): it crosses the line off again, and re-links a transfer whose line id is no
+    longer in the month, by the name it was linked under.
+    - `item.handUncrossed`, set by every uncross, is what it respects. Deliberately NOT `uncrossed`,
+      which the December damage may have left on lines nobody uncrossed.
+    - A batch transfer with no matching line is still excluded, but marked (`NO_SAVER_LINE` in
+      `itemName`, which has a column) so it links once a line matches. An exclusion without the mark may
+      have been made by hand and is never touched.
+    - A transfer linked by hand to some other line doesn't cross that line off.
+    - It never runs while a month is being fetched (`monthOpening`): `settings.currentMonth` already
+      names the new month then, and every link would look broken against the old one's lines.
+    This only covers saver transfers. Other December receipts still need the recovery in item 153.

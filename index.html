@@ -866,45 +866,11 @@ html:has(.modal-overlay.show){overflow:hidden;}
 .modal-actions{display:flex; justify-content:flex-end; gap:10px;}
 .tx-assign-box .modal-actions{justify-content:space-between; align-items:center;}
 .tx-assign-exclude-link{background:none; border:none; color:var(--ink-faint); font-size:.78rem; font-weight:600; cursor:pointer; text-decoration:underline; text-underline-offset:3px; padding:0;}
-.tx-group-banner{display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--gold-bg); border:1px solid var(--gold); border-radius:10px; padding:10px 14px; margin-bottom:8px; font-size:.85rem; color:var(--ink);}
-.tx-group-banner-text{font-weight:600;}
-.tx-group-banner .mini-btn:disabled{opacity:.45; cursor:not-allowed;}
-.up-tx-row.tx-group-highlight, .up-tx-row2.tx-group-highlight{background:color-mix(in srgb, var(--gold) 10%, var(--surface));}
 /* Ctrl/Cmd-click multi-selection - inset box-shadow instead of a real border so it doesn't
-   shift the row's own box/padding. Teal rather than gold specifically to avoid reading as
-   "part of this month's transfer batch" (the highlight directly above this one). */
+   shift the row's own box/padding. */
 .up-tx-row.tx-selected, .up-tx-row2.tx-selected{background:var(--teal-bg); box-shadow:inset 3px 0 0 var(--teal);}
-/* A distinct badge for a transfer that WOULD be auto-excluded (no mapping existed yet)
-   but resolves to a target via this month's group detection - showing the ordinary grey
-   "Excluded" badge right next to a gold "part of this group" highlight read as
-   contradictory. Same underlying action (data-tx-unexclude) as the real excluded badge,
-   just a different appearance while it's still pending a decision either way. */
-.up-tx-status.pending-link{background:var(--gold-bg); border-color:var(--gold); color:var(--gold);}
-.up-tx-assign-btn.pending-link{background:var(--gold-bg); border-color:var(--gold); color:var(--gold);}
-/* The rail is one continuous element per contiguous run of eligible transfer rows
-   (spanning every row in that run, whether currently included or excluded from the
-   group), not a per-row box-shadow - that was the "gaps in the line" the user pointed
-   out, since independent per-row shadows can't guarantee pixel-perfect abutment across
-   row borders/radii. JS-positioned (see renderTransferGroupRail), same technique already
-   used for #sideHighlight/positionOneInlinePanel elsewhere in this file. */
 .up-tx-list{position:relative;}
-/* touch-action:none so a drag along the rail is never stolen by the list's own scrolling
-   (the rail is inside .up-tx-list, which scrolls on desktop). */
-.tx-group-rail{position:absolute; left:0; width:4px; z-index:5; border-radius:3px; overflow:hidden; cursor:grab; touch-action:none; transition:width .12s ease;}
-/* Grows on hover (and stays grown while dragging) purely as an affordance - it's the only
-   cue that this thin line is a control you can grab at all. */
-.tx-group-rail:hover, .tx-group-rail.dragging{width:9px;}
-.tx-group-rail.dragging{cursor:grabbing;}
-.tx-group-rail-seg{width:100%; background:var(--rule); transition:background-color .1s;}
-.tx-group-rail-seg.included{background:var(--gold);}
-/* The remnant of a batch that's been dealt with - deliberately much quieter than the live
-   rail: thinner, faded, no hover growth and no pointer handling at all, so it reads as a
-   trace of something finished rather than a control. */
-.tx-group-rail.settled{width:2px; background:color-mix(in srgb, var(--gold) 32%, transparent); pointer-events:none; cursor:default; transition:none;}
-.tx-group-rail.settled:hover{width:2px;}
-/* Widens the actual hit target well past the visible 4px bar without widening what's
-   drawn - dragging a 4px-wide strip accurately is unrealistic, especially on touch. */
-.tx-group-rail::before{content:''; position:absolute; top:0; bottom:0; left:-10px; right:-10px;}
+.tx-group-rail{position:absolute; left:0; width:2px; z-index:5; border-radius:3px; background:color-mix(in srgb, var(--gold) 32%, transparent); pointer-events:none;}
 .tx-assign-exclude-link:hover{color:var(--debit);}
 .account-settings-box .modal-actions{justify-content:space-between; align-items:center;}
 .acct-logout-link{background:none; border:none; color:var(--ink-faint); font-size:.78rem; font-weight:600; cursor:pointer; text-decoration:underline; text-underline-offset:3px; padding:0;}
@@ -2363,10 +2329,6 @@ try{
           <button class="mini-btn gold" id="upTxApplyRangeBtn">Apply</button>
         </div>
         <div class="tx-loading-bar" id="upTxLoadingBar" style="display:none;"><div class="tx-loading-bar-inner"></div></div>
-        <div class="tx-group-banner" id="txGroupBanner" style="display:none;">
-          <span class="tx-group-banner-text" id="txGroupBannerText"></span>
-          <button class="mini-btn gold" id="txGroupCommitBtn">Link &amp; cross off</button>
-        </div>
         <div class="tx-only-banner" id="upTxOnlyBanner" style="display:none;">
           <span id="upTxOnlyText"></span>
           <button class="mini-btn gold" id="upTxOnlyBackBtn" style="display:none;">Back to closing totals</button>
@@ -5725,7 +5687,7 @@ function toggleItemCharged(catId, itemId, row){
   // as undoable as anything else, and "Uncross all" already did this. Taken after the item is
   // resolved so a click that hits nothing doesn't leave a no-op entry on the stack.
   pushUndo('month', monthData, {monthKey: settings.currentMonth});
-  if(item.charged) uncrossLine(catId, item); else item.charged = true;
+  if(item.charged) uncrossLine(catId, item); else { item.charged = true; delete item.handUncrossed; }
   if(row){
     row.classList.toggle('charged', item.charged);
     if(item.charged){
@@ -7808,6 +7770,7 @@ function paidByTransactions(catId, item, landed = linkedTotalsForMonth(settings.
 // nothing while the line is crossed off, so whatever crosses it again needn't clear it.
 function uncrossLine(catId, item, landed){
   item.charged = false;
+  item.handUncrossed = true;   // or its saver transfer would cross it straight back off
   if(isClosedPeriod(settings.currentMonth) || paidByTransactions(catId, item, landed)) item.uncrossed = true;
   else delete item.uncrossed;
 }
@@ -7829,7 +7792,7 @@ async function finishLoadMonth(opts){
   renderLedger();
   refreshInsertDropdowns();
   updateTemplateStatus();
-  if(!(opts && opts.noSave)) scheduleSave();
+  if(!(opts && opts.noSave)){ scheduleSave(); applyUpToOpenMonth(); }
 }
 function updateTemplateStatus(){
   const el = document.getElementById('templateStatus');
@@ -8888,6 +8851,7 @@ async function buildRollingAverageLookup(key, monthsBack){
   return computeRollingAverageFromMonths(keys.map(k => byKey[k]));
 }
 let monthSwitch = 0;
+let monthOpening = false;
 async function switchToMonth(key){
   // A pending debounced save still belongs to the month being left. saveCurrentMonth() reads
   // settings.currentMonth, so changing it first would write the outgoing month's data under the
@@ -8907,12 +8871,17 @@ async function switchToMonth(key){
   for(let i=1; i<=ROLLING_AVG_MONTHS; i++) avgKeys.push(addMonths(key, -i));
   const keys = [key, ...avgKeys];
   const fresh = monthsAreFresh();
-  if(!allMonthsLoadedAt) await loadMonthsBatch(keys);
+  if(!allMonthsLoadedAt){
+    monthOpening = true;
+    try{ await loadMonthsBatch(keys); }finally{ if(mine === monthSwitch) monthOpening = false; }
+  }
   if(mine !== monthSwitch) return;
+  monthOpening = false;
   const shown = JSON.stringify(keys.map(k => monthCache.get(k) || null));
   const serverBefore = serverMonths.get(key);
   const needsSave = showMonth(key, avgKeys);
-  if(fresh || !allMonthsLoadedAt){ if(needsSave) scheduleSave(); return; }
+  const lookForTransfers = () => { if(mine === monthSwitch) applyUpToOpenMonth(); };
+  if(fresh || !allMonthsLoadedAt){ if(needsSave) scheduleSave(); setTimeout(lookForTransfers, 0); return; }
   // Shown from memory, so check it against the server. Nothing the app adjusted by itself on the
   // way in is saved until that answers: it would put an old copy over the other device's work.
   const asDrawn = monthData && JSON.stringify(monthData);
@@ -8923,6 +8892,7 @@ async function switchToMonth(key){
     const changed = JSON.stringify(keys.map(k => monthCache.get(k) || null)) !== shown;
     if(changed && document.activeElement && document.activeElement.closest('#view-ledger input, #view-ledger textarea')) return;
     if(changed ? showMonth(key, avgKeys) : needsSave) scheduleSave();
+    lookForTransfers();
   });
 }
 // Draws a month from memory. True when opening it changed something worth saving.
@@ -10898,8 +10868,6 @@ function upTxSinceParam(){
 async function fetchUpTransactionsFresh(){
   const errEl = document.getElementById('upError');
   errEl.textContent = '';
-  transferGroupExcluded.clear();
-  transferGroupManual.clear();
   try{
     document.getElementById('upTxList').innerHTML = '<div class="pc-faint" style="padding:12px; text-align:center;">Loading transactions\u2026</div>';
     const txRes = await upFetch(`${upSpendingAccountId ? `/accounts/${upSpendingAccountId}/transactions` : '/transactions'}?page[size]=50${upTxSinceParam()}`);
@@ -11172,6 +11140,8 @@ function incomeSourceTargetForTx(t){
   return {categoryName: 'Income', itemName: tpl.name};
 }
 function autoApplyTxRules(){
+  // settings.currentMonth already names the month being opened while monthData is still the last one.
+  if(monthOpening) return false;
   let changed = false;
   const coverPattern = /^(cover|transfer)\s+(to|from)\s+/i;
   upTransactions.forEach(t => {
@@ -11186,10 +11156,9 @@ function autoApplyTxRules(){
     const transferAccountId = isInternalTransfer(t) ? (t.relationships.transferAccount.data.id || null) : null;
     const isOutTransfer = !!transferAccountId && amt < 0;
     // The monthly saver batch files itself. A transfer in the start-of-month window resolves
-    // through its saved rule or, failing that, the template item sharing the saver's name -
-    // the same two routes the batch banner offers, taken without being asked. The template
-    // route is window-gated on purpose: a one-off top-up mid-month is not the batch, and a
-    // name match is a weaker signal than a rule the user went and saved.
+    // through its saved rule or, failing that, the template item sharing the saver's name. The
+    // template route is window-gated on purpose: a one-off top-up mid-month is not the batch, and
+    // a name match is a weaker signal than a rule the user went and saved.
     const inBatchWindow = isOutTransfer && inStartOfMonthTransferWindow(t);
     const transferRule = isOutTransfer ? transferRules[transferAccountId] : null;
     // The accounts list arrives after the first render, so the saver's display name may not be
@@ -11232,12 +11201,16 @@ function autoApplyTxRules(){
       changed = true;
       return;
     }
+    if(existing && inBatchWindow){
+      if(settleSaverTransfer(t, amt, transferTarget)) changed = true;
+      return;
+    }
     if(isCoverOrTransfer && !transferTarget){
       // Only ever fires the first time a transaction is seen (existing is still
       // undefined) - once the user has excluded, un-excluded, or manually assigned it,
       // that choice sticks and isn't silently overwritten on the next render/refresh.
       if(existing) return;
-      txAssignments[t.id] = {monthKey: settings.currentMonth, excluded: true};
+      txAssignments[t.id] = {monthKey: settings.currentMonth, excluded: true, ...(inBatchWindow ? {itemName: NO_SAVER_LINE} : {})};
       changed = true;
       return;
     }
@@ -11273,9 +11246,8 @@ function autoApplyTxRules(){
     if(dest.overflowFrom) noteOverflowed(dest.overflowFrom, t.id);
     applyTxAmountToItem(dest.cat.id, dest.item, amt);
     // A saver transfer IS the whole of what that line costs this month, so the batch crosses its
-    // own rows off rather than leaving the banner to ask - the other half of "link and cross
-    // off". Window-gated like the target above, since outside it a mapped saver can still take
-    // a one-off top-up, which is not the line being settled. Never when the transaction was
+    // own rows off. Window-gated like the target above, since outside it a mapped saver can still
+    // take a one-off top-up, which is not the line being settled. Never when the transaction was
     // routed past a cap: the row it landed on is not the one the transfer was for.
     if(inBatchWindow && transferTarget && !dest.overflowFrom) dest.item.charged = true;
     const merchantKey = extractMerchantKey(t.attributes.description, amt);
@@ -11286,6 +11258,7 @@ function autoApplyTxRules(){
     saveTxAssignments();
     if(monthData){ scheduleSave(); renderIncome(); renderGroups(); updateSummary(); }
   }
+  return changed;
 }
 function findCoverSourceForTx(tx){
   if(!tx || !upTransactions) return null;
@@ -11385,16 +11358,11 @@ function renderPayCycleRow(){
 // it, then finally on amount - the cleaned digits/decimal-point of the term against the
 // transaction's absolute value formatted to cents, so "45" or "$45.50" both find a $45.50
 // transaction without requiring an exact full-amount match.
-// The single definition of "which transactions are on screen right now" - the rendered
-// list AND the saver-batch detection both read it, so they can never disagree. They used
-// to: the batch was computed straight off raw upTransactions, so with the incoming-only
-// filter on (or a search, or a pay-cycle range) the banner still counted outgoing saver
-// transfers that weren't rendered, and offered to cross off rows you couldn't see. The
-// batch's adjacency rule is positional too, so it has to be measured over the same rows.
 // Set by the month-close panel's "Assign them": the transactions it wants dealt with, shown here
 // rather than in a modal queue so they are assigned with the whole Up tab's tools (hold to
 // remember, exclude, multi-select) instead of one narrowed dialog at a time.
 let upTxOnlyIds = null;
+// Which transactions are on screen right now, after search and filters.
 function visibleUpTransactions(){
   const term = upTxSearchTerm.trim().toLowerCase();
   let filtered = term ? upTransactions.filter(t => txMatchesSearchTerm(t, term)) : upTransactions;
@@ -11443,7 +11411,6 @@ function txMatchesSearchTerm(t, term){
 let lastUpTxViewSig = null;
 function renderUpTxList(){
   autoApplyTxRules();
-  updateTransferGroupBanner();
   renderUpTxOnlyBanner();
   renderPayCycleRow();
   const prevEffectiveMonthKey = todaysEffectiveMonthKey;
@@ -11492,15 +11459,6 @@ function renderUpTxList(){
 function buildUpTxStatusHtml(t, amt, transferAttr){
   const assignment = txAssignments[t.id];
   if(assignment && assignment.excluded){
-    // A transfer to a not-yet-mapped saver gets auto-excluded by default the first time
-    // it's seen (see autoApplyTxRules) - but if this month's group detection can now
-    // resolve it anyway, showing the plain grey "Excluded" badge right next to a gold
-    // "part of this group" row highlight read as contradictory. Same underlying action
-    // (tap still un-excludes it) - just a distinct appearance while it's pending either
-    // way, instead of looking like two different systems disagreeing.
-    if(transferGroupEligibleIds.has(t.id)){
-      return `<button class="up-tx-status pending-link" data-tx-unexclude="${t.id}" data-tip="Part of this month\u2019s transfer batch \u2014 tap to exclude from the budget instead">~</button>`;
-    }
     return `<button class="up-tx-status excluded" data-tx-unexclude="${t.id}" data-tip="Excluded from budget categories \u2014 tap to undo">\u2013</button>`;
   }
   if(assignment && assignment.catId){
@@ -11523,16 +11481,15 @@ function buildUpTxRowHtml(t){
   const coverSource = findCoverSourceForTx(t);
   const coverIcon = coverSource ? coverIconHtml(t, amt, coverSource, 12) : '';
   const isIncomeSource = isIncomeSourceTx(t);
-  const isGroupHighlighted = transferGroupHighlightIds.has(t.id);
   const choosable = upChoosingIncome && amt > 0;
-  const descClickable = choosable ? ` data-tx-income-select="${t.id}"` : (isGroupHighlighted ? ` data-tx-group-toggle="${t.id}"` : '');
-  const descTip = choosable ? 'Tap to set as your income source' : (isGroupHighlighted ? 'Part of this month\u2019s transfer batch \u2014 tap to remove from the group' : '');
+  const descClickable = choosable ? ` data-tx-income-select="${t.id}"` : '';
+  const descTip = choosable ? 'Tap to set as your income source' : '';
   // Up's own transaction message is read-only bank data (e.g. a note the sender attached
   // to a payment) - this app has no way to write one back, so tapping a row just shows
   // whatever's already there rather than opening an editor.
   const noteText = t.attributes.message || '';
   const noteDot = noteText ? `<span class="up-tx-note-dot" data-tip="Has a note \u2014 tap the row to view it">\u25cf</span>` : '';
-  return `<div class="up-tx-row2${isIncomeSource?' is-income-source':''}${isGroupHighlighted?' tx-group-highlight':''}" data-tx-note="${escapeAttr(noteText)}" data-tx-row-id="${escapeAttr(t.id)}">
+  return `<div class="up-tx-row2${isIncomeSource?' is-income-source':''}" data-tx-note="${escapeAttr(noteText)}" data-tx-row-id="${escapeAttr(t.id)}">
     ${statusHtml}
     <div class="up-tx-row2-main"${descClickable}${descTip?` data-tip="${escapeAttr(descTip)}"`:''}>
       <div class="up-tx-row2-name">${escapeAttr(t.attributes.description)}${held}${noteDot}${coverIcon}</div>
@@ -11554,9 +11511,7 @@ function buildUpTxRowHtmlDesktop(t){
   const transferAttr = transferAccountId ? ` data-tx-transfer-account="${escapeAttr(transferAccountId)}"` : '';
   let assignBtn, showWrongGuessBtn = false;
   if(assignment && assignment.excluded){
-    assignBtn = transferGroupEligibleIds.has(t.id)
-      ? `<button class="up-tx-assign-btn pending-link" data-tx-unexclude="${t.id}" data-tip="Part of this month’s transfer batch — click to exclude from the budget instead">Pending link</button>`
-      : `<button class="up-tx-assign-btn excluded" data-tx-unexclude="${t.id}" data-tip="Excluded from budget categories. Click to undo.">Excluded</button>`;
+    assignBtn = `<button class="up-tx-assign-btn excluded" data-tx-unexclude="${t.id}" data-tip="Excluded from budget categories. Click to undo.">Excluded</button>`;
   } else if(assignment && assignment.catId){
     const catEmoji = resolveAssignmentCatEmoji(assignment);
     assignBtn = `<button class="up-tx-assign-btn assigned" data-tx-assign="${t.id}" data-tx-amt="${amt}" data-tx-desc="${escapeAttr(t.attributes.description)}" data-tx-date="${escapeAttr(t.attributes.createdAt)}"${transferAttr} data-tip="${escapeAttr(assignment.itemName)}">✓ ${catEmoji} <span class="up-tx-assign-btn-text">${escapeAttr(assignment.itemName)}</span></button>`;
@@ -11574,12 +11529,11 @@ function buildUpTxRowHtmlDesktop(t){
   const coverSource = findCoverSourceForTx(t);
   const coverIcon = coverSource ? coverIconHtml(t, amt, coverSource, 13) : '';
   const isIncomeSource = isIncomeSourceTx(t);
-  const isGroupHighlighted = transferGroupHighlightIds.has(t.id);
   const choosable = upChoosingIncome && amt > 0;
-  const descClickable = choosable ? ` data-tx-income-select="${t.id}"` : (isGroupHighlighted ? ` data-tx-group-toggle="${t.id}"` : '');
-  const descTip = choosable ? `${t.attributes.description} — click to set as your income source` : (isGroupHighlighted ? 'Part of this month’s transfer batch — click to remove from the group' : `${t.attributes.description}${held}${isIncomeSource ? ' · your income source' : ''}`);
+  const descClickable = choosable ? ` data-tx-income-select="${t.id}"` : '';
+  const descTip = choosable ? `${t.attributes.description} — click to set as your income source` : `${t.attributes.description}${held}${isIncomeSource ? ' · your income source' : ''}`;
   const noteHtml = t.attributes.message ? `<div class="up-tx-note" data-tip="${escapeAttr(t.attributes.message)}">${escapeAttr(t.attributes.message)}</div>` : '';
-  return `<div class="up-tx-row${isGroupHighlighted?' tx-group-highlight':''}" data-tx-row-id="${escapeAttr(t.id)}"><div class="up-tx-desc-chip${isIncomeSource?' is-income-source':''}"${descClickable} data-tip="${escapeAttr(descTip)}">${escapeAttr(t.attributes.description)}${held}</div>${assignBtn}${wrongGuessBtn}${excludeGuessBtn}${noteHtml}<div class="up-tx-date">${date}</div>${coverIcon}<div class="up-tx-amt ${amt<0?'neg':'pos'}">${amt<0?'-':'+'}${money(Math.abs(amt))}</div></div>`;
+  return `<div class="up-tx-row" data-tx-row-id="${escapeAttr(t.id)}"><div class="up-tx-desc-chip${isIncomeSource?' is-income-source':''}"${descClickable} data-tip="${escapeAttr(descTip)}">${escapeAttr(t.attributes.description)}${held}</div>${assignBtn}${wrongGuessBtn}${excludeGuessBtn}${noteHtml}<div class="up-tx-date">${date}</div>${coverIcon}<div class="up-tx-amt ${amt<0?'neg':'pos'}">${amt<0?'-':'+'}${money(Math.abs(amt))}</div></div>`;
 }
 // Groups transactions the way the Up app itself does: a month banner (with that month's
 // total spend) over one date banner per day, over the transactions from that day - not
@@ -12809,213 +12763,51 @@ document.getElementById('manageTxRulesBtn').addEventListener('click', () => {
   renderTransferRulesList();
   document.getElementById('txRulesOverlay').classList.add('show');
 });
-// Ambient version of what used to be two separate buttons: rather than the user asking
-// "is there a transfer batch to process", every render of the Up tab list itself checks -
-// scoped to the automated batch window right at the start of the month (deliberately NOT
-// "any transfer to a mapped saver sometime this month" - a one-off manual top-up made
-// mid-month shouldn't get swept up), resolved via an existing transferRules mapping or a
-// best-effort guess (findTransferGuess, matching the saver's own Up display name against
-// template item names) if there isn't one yet. Matches get visually grouped in the list
-// (see .tx-group-highlight) with a banner offering to commit the whole group at once;
-// clicking a highlighted row's own name removes it from the group instead of excluding it
-// from the budget entirely (that's still what the exclude button is for).
+// The monthly saver batch: transfers from spending to savers in the first two days of the month.
+// They link to their budget line and cross it off by themselves (autoApplyTxRules). The window is
+// what keeps a one-off top-up made mid-month from settling a line it was never for.
 const START_OF_MONTH_TRANSFER_WINDOW_MS = 48 * 60 * 60 * 1000; // covers bank processing running a little late without reaching into the rest of the month
-// Shared by the group detection below and by autoApplyTxRules, which files the batch on its own -
-// the two must not be able to disagree about what counts as the start-of-month batch.
 function inStartOfMonthTransferWindow(t){
   const txDate = new Date(t.attributes.createdAt);
   const monthStart = new Date(txDate.getFullYear(), txDate.getMonth(), 1);
   return (txDate - monthStart) <= START_OF_MONTH_TRANSFER_WINDOW_MS;
 }
-let transferGroupExcluded = new Set(); // tx ids the user has manually pulled out of the group this session
-let transferGroupManual = new Set(); // tx ids the user has dragged INTO the group that auto-detection didn't pick up (e.g. a transfer that landed a few days after the batch)
-let transferGroupHighlightIds = new Set(); // recomputed every render - the currently INCLUDED subset
-let transferGroupEligibleIds = new Set(); // recomputed every render - every candidate regardless of included/excluded, so the drag rail can reach excluded-but-eligible rows too
-let transferGroupSettledIds = new Set(); // recomputed every render - runs already linked AND crossed off, drawn as a faded remnant rail
-function resolveTransferGroupTarget(t){
-  const accountId = t.relationships.transferAccount.data.id;
-  const rule = transferRules[accountId];
-  if(rule){
-    const found = findCatItemByName(rule.categoryName, rule.itemName);
-    return found ? {categoryName: rule.categoryName, itemName: rule.itemName, cat: found.cat, item: found.item, isNewRule: false} : null;
-  }
-  const guess = findTransferGuess(accountId);
-  if(!guess) return null;
-  const found = findCatItemByName(guess.categoryName, guess.itemName);
-  return found ? {categoryName: guess.categoryName, itemName: guess.itemName, cat: found.cat, item: found.item, isNewRule: true} : null;
-}
-// Could this transaction be part of a saver batch at all? Outgoing internal transfer, in
-// the month being viewed. Deliberately WITHOUT the start-of-month window - that window is
-// what auto-detection uses to decide the batch on its own, but dragging is an explicit
-// instruction from the user, and the whole point of dragging past the ends of the rail is
-// to pick up a transfer that landed outside it (a few days late, say).
-function canJoinTransferGroup(t){
-  if(!t || !isInternalTransfer(t)) return false;
-  if(!(parseFloat(t.attributes.amount.value) < 0)) return false;
-  return dateToKey(new Date(t.attributes.createdAt)) === settings.currentMonth;
-}
-// A saver transfer IS the whole of what that line item cost this month, so committing one
-// makes it the item's ONLY linked transaction and sets the item's amount to exactly that
-// transfer (rather than stacking on top of a manual estimate or last month's leftover).
-// This checks whether an item already looks that way. Written in terms of "every
-// transaction on the item belongs to this batch, and the amount equals their total" rather
-// than a literal "exactly one transaction", so two transfers legitimately landing on the
-// same item settle instead of fighting each other forever.
-// It used to also demand that EVERY transaction on the item belong to this batch. That made an
-// item which legitimately already holds something else - a purchase assigned by hand - never
-// register as settled: the transfer was re-offered on every render, and each commit detached
-// that manual assignment and dropped its value from the item. Now it only asks that this
-// transfer is linked and the item's amount matches everything linked to it, so an item can hold
-// a batch transfer alongside other work without the two fighting.
-function isTransferNormalised(txId, target){
-  if(!target) return false;
-  const txs = getTxsForItem(target.cat.id, target.item.id);
-  if(!txs.length || !txs.some(x => x.txId === txId)) return false;
-  // A source-synced item's amount is owned by its table, so it will never equal the transaction
-  // total and there's nothing to normalise against.
-  if(isSourceSyncedItem(target.item.name)) return true;
-  const total = Math.round(txs.reduce((s,x)=>s+(Number(x.amt)||0),0) * 100) / 100;
-  return Math.abs((Number(target.item.amount)||0) - total) < 0.005;
-}
-// True when THIS transfer has been fully dealt with: linked to its item, crossed off, AND
-// left in the state a commit produces. A batch committed before that last rule existed
-// fails this and so is offered again - pressing "Link & cross off" once brings it into
-// line, which is how an older month gets fixed up retrospectively.
-// batchIds is no longer needed now that normalisation doesn't require exclusivity. Kept in the
-// signature so the several call sites don't all have to change, and so the expensive
-// transferBatchCandidates() fallback they existed to avoid is simply gone.
-function isTransferAlreadySettled(txId, target){
-  if(!target || !target.item.charged) return false;
-  const a = txAssignments[txId];
-  if(!(a && !a.excluded && a.catId === target.cat.id && a.itemId === target.item.id)) return false;
-  return isTransferNormalised(txId, target);
-}
-// Every transfer that could belong to a batch on its own merits, BEFORE the "must be
-// touching another one" rule is applied - shared by the live-batch and the settled-remnant
-// detection below so both judge membership identically. Each entry carries its list
-// position (idx) so either caller can work out adjacency.
-//
-// Membership is decided by the transfer's SHAPE (an outgoing internal transfer inside the
-// start-of-month window), NOT by whether it happens to resolve to a budget item. Requiring
-// a resolvable target meant a saver with no rule and no name match dropped out of the
-// group entirely, splitting the batch into disconnected runs with gaps between them -
-// which is exactly what the whole batch is not. Unresolvable ones still join the group
-// (target:null) so the run reads as one continuous thing; the commit step just can't link
-// those, and says so rather than silently doing nothing.
-function transferBatchCandidates(){
-  if(!monthData) return [];
-  // Positions are taken over the transactions that actually RENDER as rows (search and
-  // filters included - see visibleUpTransactions), not raw upTransactions: a hidden row
-  // would otherwise count as something sitting between two transfers that are visibly
-  // adjacent, and a filter that hides the batch entirely would still have it offered here.
-  const visible = visibleUpTransactions();
-  const candidates = [];
-  visible.forEach((t, idx) => {
-    if(!canJoinTransferGroup(t)) return;
-    const manual = transferGroupManual.has(t.id);
-    // Outside the auto window it only counts once the user has explicitly dragged it in.
-    if(!inStartOfMonthTransferWindow(t) && !manual) return;
-    const target = resolveTransferGroupTarget(t);
-    // Nothing is dropped for being already attributed or already crossed off - a transfer
-    // that's ALREADY sitting on the right item is still part of the batch visually, and
-    // committing with it in the selection is harmless (the commit step skips whatever is
-    // already done rather than re-adding its amount). Whether the batch as a whole still
-    // has anything outstanding is decided once, in recomputeTransferGroupSets, so a fully
-    // settled batch disappears instead of every row individually vanishing from it.
-    candidates.push({tx: t, target, idx, manual});
-  });
-  return candidates;
-}
-function detectTransferEligible(){
-  const candidates = transferBatchCandidates();
-  // A batch is a RUN of saver transfers sitting directly against each other in the list.
-  // A single transfer with ordinary spending either side of it is just a transfer, not the
-  // start-of-month batch, so it's dropped however well it matches on date/shape. A manual
-  // drag is an explicit instruction and stays exempt - that's what lets a stray one be
-  // pulled in deliberately.
-  const idxs = new Set(candidates.map(c => c.idx));
-  return candidates
-    .filter(c => c.manual || idxs.has(c.idx - 1) || idxs.has(c.idx + 1))
-    .map(({tx, target}) => ({tx, target}));
-}
-// The leftovers of a batch that's been dealt with: a run of adjacent saver transfers that
-// are all linked to their item AND crossed off. Inferred from that state rather than from
-// a "this was committed as a batch" flag on the assignment, because tx_assignments is a
-// real table with fixed columns (see db.saveTxAssignments) - recording a new field there
-// would need a schema migration, which can't be applied from here. Inference also means
-// batches crossed off before this existed still show their remnant.
-function detectSettledTransferRuns(candidates, batchIds){
-  const all = candidates || transferBatchCandidates();
-  const ids2 = batchIds || new Set(all.map(c => c.tx.id));
-  const settled = all.filter(c => !c.manual && isTransferAlreadySettled(c.tx.id, c.target, ids2));
-  const byIdx = new Map(settled.map(c => [c.idx, c]));
-  const ids = new Set();
-  settled.forEach(c => {
-    // Same "must be touching" rule as a live batch - a single crossed-off transfer on its
-    // own was never a group, so it gets no remnant.
-    if(byIdx.has(c.idx - 1) || byIdx.has(c.idx + 1)) ids.add(c.tx.id);
-  });
-  return ids;
-}
-function detectTransferGroup(){
-  return detectTransferEligible().filter(({tx}) => !transferGroupExcluded.has(tx.id));
-}
-// Shared by the render path and the drag path - the drag needs the sets refreshed on every
-// pointer move (so the rail can redraw as it grows) without also rebuilding row HTML.
-function recomputeTransferGroupSets(){
-  // Candidates (and the id set derived from them) are built once here and threaded into
-  // everything below - isTransferAlreadySettled needs that set, and letting each call
-  // rebuild it would make this quadratic over the transaction list.
-  const candidates = transferBatchCandidates();
-  const batchIds = new Set(candidates.map(c => c.tx.id));
-  const idxs = new Set(candidates.map(c => c.idx));
-  const eligible = candidates
-    .filter(c => c.manual || idxs.has(c.idx - 1) || idxs.has(c.idx + 1))
-    .map(({tx, target}) => ({tx, target}));
-  const group = eligible.filter(({tx}) => !transferGroupExcluded.has(tx.id));
-  transferGroupSettledIds = detectSettledTransferRuns(candidates, batchIds);
-  // Once every transfer in the batch is linked AND crossed off there's nothing left to
-  // offer, so the whole thing stands down - no rail, no highlight, no banner. Decided for
-  // the batch as a whole rather than per row, so an already-done transfer sitting among
-  // still-outstanding ones stays visibly part of the group (and can be committed with
-  // them, which is a no-op for it) instead of punching a hole in the run.
-  const anyOutstanding = group.some(g => !isTransferAlreadySettled(g.tx.id, g.target, batchIds));
-  if(!anyOutstanding){
-    transferGroupEligibleIds = new Set();
-    transferGroupHighlightIds = new Set();
-    return [];
-  }
-  transferGroupEligibleIds = new Set(eligible.map(g => g.tx.id));
-  transferGroupHighlightIds = new Set(group.map(g => g.tx.id));
-  return group;
-}
-// Called from renderUpTxList() before the row HTML is built, so buildUpTxRowHtml/
-// buildUpTxRowHtmlDesktop can read transferGroupEligibleIds/transferGroupHighlightIds
-// while rendering each row. The rail itself is drawn afterward, once real row positions
-// exist to measure (see renderTransferGroupRail, called at the end of renderUpTxList).
-function updateTransferGroupBanner(){
-  const group = recomputeTransferGroupSets();
-  const banner = document.getElementById('txGroupBanner');
-  if(group.length >= 2){
-    banner.style.display = '';
-    const unmatched = group.filter(g => !g.target).length;
-    // The whole run stays on screen even when most of it is done (a settled transfer sitting
-    // among unfinished ones shouldn't punch a hole in the group), but counting all of them
-    // read as "15 still to link" when 14 were already crossed off. Lead with what's actually
-    // left to do and mention the rest as done.
-    const done = group.filter(g => g.target && isTransferAlreadySettled(g.tx.id, g.target)).length;
-    const todo = group.length - done;
-    document.getElementById('txGroupBannerText').textContent =
-      (done
-        ? `${todo} of ${group.length} in this month's saver batch still to link — the other ${done} ${done === 1 ? 'is' : 'are'} done.`
-        : `${group.length} transfers look like the start of this month's saver batch.`)
-      + (unmatched ? ` ${unmatched} ${unmatched === 1 ? 'has no matching budget item' : 'have no matching budget item'} yet.` : '');
-    // Nothing to commit if every one of them is unmatched - the button would be a no-op.
-    document.getElementById('txGroupCommitBtn').disabled = unmatched === group.length;
-    document.getElementById('txGroupCommitBtn').textContent = done ? `Link & cross off ${todo}` : 'Link & cross off';
+// Marks a batch transfer the app excluded because no line matched it, so it can still be linked
+// once one does. Kept in itemName, which tx_assignments has a column for; an exclusion without it
+// may have been made by hand and is left alone.
+const NO_SAVER_LINE = '(no matching line)';
+// A batch transfer seen before: keeps its line crossed off, and puts the link back when the line it
+// points at is no longer in the month. Returns whether anything changed.
+function settleSaverTransfer(t, amt, target){
+  const a = txAssignments[t.id], key = settings.currentMonth;
+  if(!monthData || crossingEnded(key)) return false;
+  const found = target && findCatItemByName(target.categoryName, target.itemName);
+  const cross = item => {
+    if(item.charged || item.handUncrossed) return false;
+    item.charged = true;
+    return true;
+  };
+  let dest = null;
+  if(a.excluded){
+    if(a.itemName !== NO_SAVER_LINE || !found || periodKeyForTx(t) !== key) return false;
+    dest = found;
   } else {
-    banner.style.display = 'none';
+    if(!a.catId || a.monthKey !== key) return false;
+    const cat = findCatById(a.catId), item = cat && cat.items.find(i => i.id === a.itemId);
+    // Linked to some other line by hand, or sent there by an overflow: not what settles that line.
+    if(item) return !found || found.item === item ? cross(item) : false;
+    const lc = s => (s||'').trim().toLowerCase();
+    const sameName = a.itemName && monthData.categories.find(c => c.items.some(i => lc(i.name) === lc(a.itemName)));
+    dest = sameName ? {cat: sameName, item: sameName.items.find(i => lc(i.name) === lc(a.itemName))} : found;
+    if(!dest) return false;
   }
+  assignTxToItem(t.id, amt, t.attributes.description, t.attributes.createdAt, dest.cat.id, dest.item.id, dest.item.name);
+  cross(dest.item);
+  return true;
+}
+// For when the month on screen changes without the Up list being redrawn.
+function applyUpToOpenMonth(){
+  if(monthData && upTransactions.length && autoApplyTxRules()) renderUpTxList();
 }
 // The list used to be capped at a flat 420px, which on a tall window showed only ~8 rows
 // while leaving a large empty gap under the savers grid. Size it to whatever vertical room
@@ -13072,7 +12864,7 @@ window.addEventListener('resize', sizeUpTxList);
 // Everything below the list is what decides how much room the list may have, and those
 // pieces arrive/change at times this code doesn't control - the savers grid lands with an
 // async /accounts fetch and rewraps to more rows as savers are added, the status row and
-// income chip appear once a token resolves, the transfer banner comes and goes. Any
+// income chip appear once a token resolves. Any
 // sizeUpTxList() call that ran before one of those grew leaves a list that's too tall and
 // a page that scrolls. Rather than trying to hook every one of those moments (the approach
 // that kept missing one), watch the elements themselves and re-cap whenever their height
@@ -13081,206 +12873,41 @@ window.addEventListener('resize', sizeUpTxList);
 function observeUpLayoutShifts(){
   if(!window.ResizeObserver) return;
   const observer = new ResizeObserver(() => sizeUpTxList());
-  ['upStatusRow', 'upAccounts', 'txGroupBanner'].forEach(id => {
+  ['upStatusRow', 'upAccounts'].forEach(id => {
     const el = document.getElementById(id);
     if(el) observer.observe(el);
   });
 }
 observeUpLayoutShifts();
-// Draws one continuous draggable rail per contiguous run of eligible rows (walking every
-// rendered transaction row in order - a run breaks only where an INeligible row sits
-// between two eligible ones, not at date-group boundaries within the mobile view). Each
-// rail is a stack of per-row segments so dragging can flip individual rows, but abutting
-// segments share an edge with no gap - that continuity, not any single row's own border,
-// is what reads as "one line" for a run of included rows.
+// The quiet line down the side of a finished saver batch, so scrolling back through the list still
+// shows which transfers went together. Only where two or more sit directly against each other.
 function renderTransferGroupRail(){
   const list = document.getElementById('upTxList');
   list.querySelectorAll('.tx-group-rail').forEach(el => el.remove());
   const rows = [...list.querySelectorAll('.up-tx-row, .up-tx-row2')];
-  if(!rows.length) return;
-  renderSettledTransferRail(list, rows);
-  if(!transferGroupEligibleIds.size) return;
-  // offsetTop/offsetHeight (pure CSS box-model, resolved against the nearest positioned
-  // ancestor - #upTxList itself, see .up-tx-list{position:relative}) rather than
-  // getBoundingClientRect() - the latter is viewport/paint-pipeline-relative and can read
-  // stale immediately after the innerHTML swap above finishes, before layout has fully
-  // caught up; offsetTop/offsetHeight come from the layout tree directly and don't have
-  // that race.
+  if(!rows.length || !monthData) return;
+  const settled = new Set(upTransactions.filter(t => {
+    const a = txAssignments[t.id];
+    if(!a || a.excluded || !a.catId || !isInternalTransfer(t) || parseFloat(t.attributes.amount.value) >= 0 || !inStartOfMonthTransferWindow(t)) return false;
+    const cat = findCatById(a.catId), item = cat && cat.items.find(i => i.id === a.itemId);
+    return !!item && item.charged;
+  }).map(t => t.id));
   let run = [];
-  const flushRun = () => {
-    if(run.length){
-      const rail = document.createElement('div');
-      rail.className = 'tx-group-rail';
-      const top = run[0].offsetTop;
-      const bottom = run[run.length-1].offsetTop + run[run.length-1].offsetHeight;
-      rail.style.top = top + 'px';
-      rail.style.height = (bottom - top) + 'px';
-      run.forEach(row => {
-        const seg = document.createElement('div');
-        seg.className = 'tx-group-rail-seg' + (transferGroupHighlightIds.has(row.dataset.txRowId) ? ' included' : '');
-        seg.style.height = row.offsetHeight + 'px';
-        seg.dataset.txId = row.dataset.txRowId;
-        rail.appendChild(seg);
-      });
-      rail.addEventListener('pointerdown', onTransferGroupRailPointerDown);
-      if(transferGroupDrag) rail.classList.add('dragging');
-      list.appendChild(rail);
-    }
-    run = [];
-  };
-  rows.forEach(row => {
-    if(transferGroupEligibleIds.has(row.dataset.txRowId)) run.push(row);
-    else flushRun();
-  });
-  flushRun();
-}
-// The quiet trace a finished batch leaves behind: the same left-edge line, faded right
-// down and non-interactive, so scrolling back through the month still shows which
-// transfers were dealt with as one group. Drawn as a single bar per run rather than
-// per-row segments - there's nothing to toggle any more, so it doesn't need them.
-function renderSettledTransferRail(list, rows){
-  if(!transferGroupSettledIds.size) return;
-  let run = [];
+  // offsetTop/offsetHeight, not getBoundingClientRect: straight after an innerHTML swap the rects
+  // can still be stale.
   const flushRun = () => {
     if(run.length >= 2){
-      const rail = document.createElement('div');
-      rail.className = 'tx-group-rail settled';
-      const top = run[0].offsetTop;
-      const bottom = run[run.length-1].offsetTop + run[run.length-1].offsetHeight;
-      rail.style.top = top + 'px';
-      rail.style.height = (bottom - top) + 'px';
+      const rail = document.createElement('div'), last = run[run.length-1];
+      rail.className = 'tx-group-rail';
+      rail.style.top = run[0].offsetTop + 'px';
+      rail.style.height = (last.offsetTop + last.offsetHeight - run[0].offsetTop) + 'px';
       list.appendChild(rail);
     }
     run = [];
   };
-  rows.forEach(row => {
-    const id = row.dataset.txRowId;
-    // A row that's part of the LIVE batch is already getting the active rail - it would
-    // sit underneath and just muddy the edge.
-    if(transferGroupSettledIds.has(id) && !transferGroupEligibleIds.has(id)) run.push(row);
-    else flushRun();
-  });
+  rows.forEach(row => { if(settled.has(row.dataset.txRowId)) run.push(row); else flushRun(); });
   flushRun();
 }
-let transferGroupDrag = null; // {mode, touchedIds}
-// Hit-tests against the transaction ROWS rather than the rail's own segments, so a drag
-// that runs past either end of the rail keeps going and pulls in neighbouring transfers
-// the auto-detection didn't claim - that's what makes "drag to include more" work rather
-// than just "drag within what's already grouped".
-function transferGroupRowAt(clientY){
-  const rows = [...document.querySelectorAll('#upTxList .up-tx-row, #upTxList .up-tx-row2')];
-  return rows.find(row => {
-    const r = row.getBoundingClientRect();
-    return clientY >= r.top && clientY <= r.bottom;
-  }) || null;
-}
-function onTransferGroupRailPointerDown(e){
-  const startRow = transferGroupRowAt(e.clientY);
-  const startId = startRow && startRow.dataset.txRowId;
-  if(!startId) return;
-  const startIncluded = transferGroupHighlightIds.has(startId);
-  transferGroupDrag = { mode: startIncluded ? 'exclude' : 'include', touchedIds: new Set() };
-  e.currentTarget.classList.add('dragging');
-  // Flip the row under the initial press BEFORE requesting pointer capture - capture can
-  // throw (e.g. the pointer is already released/invalid by the time this runs), which
-  // would otherwise skip the press's own toggle and only start responding on the first
-  // move, making a plain click on the rail appear to do nothing.
-  applyTransferGroupDragAt(e.clientY);
-  try{ e.currentTarget.setPointerCapture(e.pointerId); }catch(err){}
-  e.preventDefault();
-}
-function applyTransferGroupDragAt(clientY){
-  if(!transferGroupDrag) return;
-  const row = transferGroupRowAt(clientY);
-  const txId = row && row.dataset.txRowId;
-  if(!txId || transferGroupDrag.touchedIds.has(txId)) return;
-  const tx = upTransactions.find(t => t.id === txId);
-  // Anything that couldn't be part of a saver batch at all (an ordinary purchase, or a
-  // transfer from another month) is simply skipped - dragging over it neither includes it
-  // nor breaks the sweep, so passing across one on the way to a real transfer is harmless.
-  if(!canJoinTransferGroup(tx)) return;
-  transferGroupDrag.touchedIds.add(txId);
-  if(transferGroupDrag.mode === 'exclude'){
-    transferGroupExcluded.add(txId);
-    transferGroupManual.delete(txId);
-  } else {
-    transferGroupExcluded.delete(txId);
-    transferGroupManual.add(txId);
-  }
-  // Redraw just the rail (cheap - a handful of divs) so it visibly grows/shrinks as the
-  // drag goes, without rebuilding row HTML on every pointermove. Row tint is toggled
-  // directly for the same reason; renderUpTxList() on pointerup reconciles everything
-  // properly (badges, banner text, commit button state).
-  recomputeTransferGroupSets();
-  if(row) row.classList.toggle('tx-group-highlight', transferGroupDrag.mode === 'include');
-  renderTransferGroupRail();
-}
-document.addEventListener('pointermove', (e) => {
-  if(!transferGroupDrag) return;
-  applyTransferGroupDragAt(e.clientY);
-});
-document.addEventListener('pointerup', () => {
-  if(!transferGroupDrag) return;
-  transferGroupDrag = null;
-  renderUpTxList();
-});
-document.getElementById('txGroupCommitBtn').addEventListener('click', () => {
-  if(!monthData) return;
-  const group = detectTransferGroup();
-  // Everything in the group that actually resolves somewhere - the rest stay grouped and
-  // highlighted (they're still part of the batch), they just have nowhere to be linked to
-  // until they're assigned an item manually or a rule exists.
-  const linkable = group.filter(g => g.target);
-  const unmatched = group.length - linkable.length;
-  if(!linkable.length){
-    toast('None of these have a matching budget item yet — assign one first.');
-    return;
-  }
-  pushUndo('month', monthData, {monthKey: settings.currentMonth});
-  const batchIds = new Set(transferBatchCandidates().map(c => c.tx.id));
-  let linkedCount = 0, alreadyDone = 0;
-  // Grouped by destination item, because a saver transfer is meant to BE that item's cost
-  // for the month: the item ends up holding exactly the batch's transfers for it and
-  // nothing else, with its amount set to their total rather than added to whatever was
-  // sitting there. Doing it per item (not per transfer) keeps that true even in the rare
-  // case where two transfers in the batch land on the same item.
-  const byItem = new Map();
-  linkable.forEach(entry => {
-    if(isTransferAlreadySettled(entry.tx.id, entry.target, batchIds)){ alreadyDone++; return; }
-    const key = entry.target.cat.id + '::' + entry.target.item.id;
-    if(!byItem.has(key)) byItem.set(key, {cat: entry.target.cat, item: entry.target.item, entries: []});
-    byItem.get(key).entries.push(entry);
-  });
-  byItem.forEach(({cat, item, entries}) => {
-    // Anything already linked to this item STAYS. It used to be detached on the reasoning that
-    // a saver transfer IS the item's cost for the month, but that quietly undid work you'd done
-    // by hand - an expense assigned to the same item lost its link and its value - and because
-    // such an item could never look "settled", every commit did it again.
-    entries.forEach(({tx, target}) => {
-      const accountId = tx.relationships.transferAccount.data.id;
-      if(target.isNewRule) transferRules[accountId] = {categoryName: target.categoryName, itemName: target.itemName, accountName: upAccountNameCache[accountId] || ''};
-      const amt = parseFloat(tx.attributes.amount.value);
-      // Only matters when this transfer was previously attributed to some OTHER item -
-      // that item needs its amount reduced. The target item's own amount is set outright
-      // below, so no reversal is needed against it.
-      reverseTxAssignment(tx.id);
-      const merchantKey = extractMerchantKey(tx.attributes.description, amt);
-      txAssignments[tx.id] = {monthKey: settings.currentMonth, catId: cat.id, itemId: item.id, itemName: item.name, categoryName: cat.name, merchantKey, txAmt: Math.abs(amt), desc: tx.attributes.description, date: tx.attributes.createdAt};
-      linkedCount++;
-    });
-    // Everything linked to the item, not just this batch's share - the batch adds to what's
-    // there rather than replacing it. Left alone entirely when a source table owns the amount.
-    if(!isSourceSyncedItem(item.name)) item.amount = spentOnItem(cat.id, item.id);
-    item.charged = true;
-  });
-  saveTransferRules();
-  saveTxAssignments();
-  scheduleSave();
-  renderIncome(); renderGroups(); updateSummary(); renderUpTxList();
-  toast(`Linked and crossed off ${linkedCount} transfer${linkedCount!==1?'s':''}.`
-    + (alreadyDone ? ` ${alreadyDone} already done.` : '')
-    + (unmatched ? ` ${unmatched} still need a budget item.` : ''));
-});
 document.getElementById('txRulesSearch').addEventListener('input', (e) => { txRulesSearchTerm = e.target.value; renderTxRulesList(); });
 document.getElementById('txRulesCloseBtn').addEventListener('click', () => document.getElementById('txRulesOverlay').classList.remove('show'));
 document.getElementById('txRulesOverlay').addEventListener('click', (e) => { if(e.target.id === 'txRulesOverlay') document.getElementById('txRulesOverlay').classList.remove('show'); });
@@ -13333,12 +12960,6 @@ document.getElementById('upTxList').addEventListener('click', (e) => {
       updateTxSelectionVisuals();
       return;
     }
-  }
-  const groupToggle = e.target.closest('[data-tx-group-toggle]');
-  if(groupToggle){
-    transferGroupExcluded.add(groupToggle.dataset.txGroupToggle);
-    renderUpTxList();
-    return;
   }
   const incomeSelectChip = e.target.closest('[data-tx-income-select]');
   // Set only, never unset: clearing is the chip's own ✕, so no single tap on a row can take
