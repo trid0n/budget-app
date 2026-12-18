@@ -3079,7 +3079,15 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     - A batch transfer with no matching line is still excluded, but marked (`NO_SAVER_LINE` in
       `itemName`, which has a column) so it links once a line matches. An exclusion without the mark may
       have been made by hand and is never touched.
-    - A transfer linked by hand to some other line doesn't cross that line off.
+    - (Superseded by item 155: a transfer linked to some other line now crosses that line off.)
     - It never runs while a month is being fetched (`monthOpening`): `settings.currentMonth` already
       names the new month then, and every link would look broken against the old one's lines.
     This only covers saver transfers. Other December receipts still need the recovery in item 153.
+155. **A linked saver transfer crosses off whatever line it is linked to**, not only the line its name
+    points at; an overflow's destination and a hand-uncrossed line are the exceptions. Reported from
+    real data: Holiday and Household saver showed as linked but weren't crossed off. **The live cause is
+    NOT confirmed.** Both showed the fallback folder icon, which also fits a link stored under another
+    month. Such a link is now labelled on its chip ("Holiday · Nov", `filedElsewhere`). It moves back to
+    its own month only if its line is gone from the other one, since it may have been filed there on
+    purpose. `december-check.js` (untracked, read-only, pasted into the console) lists every saver
+    transfer's real state; ask for its report before guessing again.

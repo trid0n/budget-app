@@ -11463,7 +11463,7 @@ function buildUpTxStatusHtml(t, amt, transferAttr){
   }
   if(assignment && assignment.catId){
     const catEmoji = resolveAssignmentCatEmoji(assignment);
-    return `<button class="up-tx-status assigned" data-tx-assign="${t.id}" data-tx-amt="${amt}" data-tx-desc="${escapeAttr(t.attributes.description)}" data-tx-date="${escapeAttr(t.attributes.createdAt)}"${transferAttr} data-tip="Categorised as \u201c${escapeAttr(assignment.itemName)}\u201d \u2014 tap to change">${catEmoji}</button>`;
+    return `<button class="up-tx-status assigned" data-tx-assign="${t.id}" data-tx-amt="${amt}" data-tx-desc="${escapeAttr(t.attributes.description)}" data-tx-date="${escapeAttr(t.attributes.createdAt)}"${transferAttr} data-tip="Categorised as \u201c${escapeAttr(assignment.itemName) + filedElsewhere(t, assignment)}\u201d \u2014 tap to change">${catEmoji}</button>`;
   }
   const guess = findGuessForTx(t.attributes.description, amt, t);
   if(guess){
@@ -11514,7 +11514,7 @@ function buildUpTxRowHtmlDesktop(t){
     assignBtn = `<button class="up-tx-assign-btn excluded" data-tx-unexclude="${t.id}" data-tip="Excluded from budget categories. Click to undo.">Excluded</button>`;
   } else if(assignment && assignment.catId){
     const catEmoji = resolveAssignmentCatEmoji(assignment);
-    assignBtn = `<button class="up-tx-assign-btn assigned" data-tx-assign="${t.id}" data-tx-amt="${amt}" data-tx-desc="${escapeAttr(t.attributes.description)}" data-tx-date="${escapeAttr(t.attributes.createdAt)}"${transferAttr} data-tip="${escapeAttr(assignment.itemName)}">✓ ${catEmoji} <span class="up-tx-assign-btn-text">${escapeAttr(assignment.itemName)}</span></button>`;
+    assignBtn = `<button class="up-tx-assign-btn assigned" data-tx-assign="${t.id}" data-tx-amt="${amt}" data-tx-desc="${escapeAttr(t.attributes.description)}" data-tx-date="${escapeAttr(t.attributes.createdAt)}"${transferAttr} data-tip="${escapeAttr(assignment.itemName + filedElsewhere(t, assignment))}">✓ ${catEmoji} <span class="up-tx-assign-btn-text">${escapeAttr(assignment.itemName + filedElsewhere(t, assignment))}</span></button>`;
   } else {
     const guess = findGuessForTx(t.attributes.description, amt, t);
     if(guess){
@@ -12140,6 +12140,13 @@ function findCatById(catId){
 // own categories are far more stable (edited in place, not regenerated), so a name match
 // there - which also picks up a manually-chosen custom emoji, not just a keyword guess -
 // is tried first as a middle tier before giving up to the keyword guess entirely.
+// " · Nov" on a link filed under a month other than the transaction's own. Without it the row reads
+// as done while that line in its own month shows nothing.
+function filedElsewhere(t, a){
+  const k = a.monthKey;
+  if(!k || k === dateToKey(new Date(t.attributes.createdAt)) || k === periodKeyForTx(t)) return '';
+  return ' · ' + monthLabel(k).slice(0, 3);
+}
 function resolveAssignmentCatEmoji(assignment){
   const byId = findCatById(assignment.catId);
   if(byId) return getCategoryEmoji(byId);
@@ -12792,10 +12799,19 @@ function settleSaverTransfer(t, amt, target){
     if(a.itemName !== NO_SAVER_LINE || !found || periodKeyForTx(t) !== key) return false;
     dest = found;
   } else {
-    if(!a.catId || a.monthKey !== key) return false;
+    if(!a.catId) return false;
+    if(a.monthKey !== key){
+      // Filed under another month. Left alone while its line is there, since that may have been
+      // chosen; with no such line it counts nowhere, so it comes back to the month it happened in.
+      const other = cachedMonth(a.monthKey);
+      if(!found || !allMonthsLoadedAt || periodKeyForTx(t) !== key) return false;
+      if(other && other.categories.some(c => c.id === a.catId && c.items.some(i => i.id === a.itemId))) return false;
+    }
     const cat = findCatById(a.catId), item = cat && cat.items.find(i => i.id === a.itemId);
-    // Linked to some other line by hand, or sent there by an overflow: not what settles that line.
-    if(item) return !found || found.item === item ? cross(item) : false;
+    // Whatever line it is linked to, not only the one its name points at: the row says linked, so
+    // the line has to say paid. Except where an overflow sent it: that line has its own budget.
+    const overflowed = monthData.categories.some(c => c.items.some(i => (i.overflowedTxIds || []).includes(t.id)));
+    if(item && a.monthKey === key) return overflowed ? false : cross(item);
     const lc = s => (s||'').trim().toLowerCase();
     const sameName = a.itemName && monthData.categories.find(c => c.items.some(i => lc(i.name) === lc(a.itemName)));
     dest = sameName ? {cat: sameName, item: sameName.items.find(i => lc(i.name) === lc(a.itemName))} : found;
