@@ -640,7 +640,7 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
   100%{background:transparent;}
 }
 .lrow.leaf input.amt-input{padding:5px 7px;}
-.add-cat-card{display:flex; align-items:center; justify-content:center; min-height:52px; background:none; border:1.5px dashed var(--rule); border-radius:12px; color:var(--ink-soft); font-family:'Inter',sans-serif; font-size:.85rem; cursor:pointer; padding:12px 20px; flex:1; margin-top:0;}
+.add-cat-card{display:flex; align-items:center; justify-content:center; min-height:52px; background:none; border:1.5px dashed var(--rule); border-radius:12px; color:var(--ink-soft); font-family:'Inter',sans-serif; font-size:.85rem; cursor:pointer; padding:12px 20px; flex:1; margin:0 auto;}
 .ledger-bottom-actions{display:flex; gap:12px; align-items:stretch; margin-top:16px; flex-wrap:wrap;}
 /* The month-actions gear used to live in here too (as .balance-bar-right, a flex sibling
    of .balance-bar-left) - it's moved into the Comments box's own header now (see
@@ -886,10 +886,13 @@ html:has(.modal-overlay.show){overflow:hidden;}
 /* template */
 #view-template{width:100%;}
 #templateCard{width:100%; box-sizing:border-box;}
-.template-top-row{display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:18px; flex-wrap:wrap; width:100%; box-sizing:border-box;}
-.template-top-row h2{margin:0; font-size:1.3rem;}
-.template-top-title{display:flex; align-items:center; gap:8px;}
-.template-top-title .review-sub{margin:0 0 0 4px; font-size:.8rem; color:var(--ink-faint);}
+.template-top-row{display:flex; align-items:center; justify-content:center; gap:14px; margin-bottom:18px; flex-wrap:wrap; width:100%; box-sizing:border-box;}
+.template-top-row h2{margin:0; font-size:1.65rem; font-weight:800; letter-spacing:-.01em; line-height:1.2;}
+.template-top-title{position:relative; text-align:center;}
+/* Hung off the side, so it is the words that are centred and not the words plus an icon. */
+.template-top-title .tpl-info-btn{position:absolute; left:100%; top:1rem; transform:translateY(-50%); margin-left:8px;}
+.template-top-title .review-sub{display:block; margin:4px 0 0; font-size:.8rem; color:var(--ink-faint);}
+.template-top-title .review-sub:empty{display:none;}
 .tpl-info-btn{display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; margin-left:4px; padding:0; border:none; background:none; color:var(--ink-faint); cursor:pointer; vertical-align:middle; position:relative;}
 .tpl-info-btn:hover{color:var(--gold);}
 .template-income-card{background:var(--surface); border:1px solid var(--rule); border-radius:10px; margin-bottom:14px; border-top:3px solid var(--credit); width:100%; box-sizing:border-box;}
@@ -1906,10 +1909,11 @@ select.mini-select{font-family:'Inter',sans-serif; font-size:.78rem; border:1px 
   .name-input, .sh-name-input, .up-tx-row2-name, .tx-view-row-desc, .mover-name{
     -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
   }
-  /* "My template" / "Template saved" were redundant with the tab's own label - the info
+  /* "My template" is redundant with the tab's own label - the info
      button (moved into the goal card's corner above) already covers what the heading's
      tooltip was for. */
   .template-top-title h2, .template-top-title .review-sub{display:none;}
+  .template-top-title .tpl-info-btn{position:relative; left:auto; top:auto; transform:none; margin-left:0;}
   .tpl-goal-card{flex:none; padding:16px;}
   .template-top-row{justify-content:center;}
   .add-cat-card{width:100%;}
@@ -8047,7 +8051,7 @@ function updateTemplateStatus(){
   const el = document.getElementById('templateStatus');
   if(!el) return;
   const hasContent = monthTemplate && (monthTemplate.income.length || monthTemplate.categories.length);
-  el.textContent = hasContent ? 'Template saved' : 'Empty — add lines below to build it';
+  el.textContent = hasContent ? '' : 'Empty — add lines below to build it';
 }
 function ensureTemplateIds(){
   if(!monthTemplate) monthTemplate = {income:[], categories:[], goal:0};
@@ -8100,7 +8104,8 @@ function scheduleTemplateSave(){
   clearTimeout(templateSaveTimer);
   templateSaveTimer = setTimeout(async () => {
     templateSaveTimer = null;
-    try{ await storeTemplate(); clearSaveStashIfClean(); updateTemplateStatus(); }catch(e){}
+    try{ await storeTemplate(); clearSaveStashIfClean(); updateTemplateStatus(); }
+    catch(e){ toast('Your last template change didn’t save. Check your connection, then change it again.', {error: true}); }
   }, 500);
 }
 // What the job's pay line SHOULD say, from the annual income and cadence - 0 when that can't be
