@@ -3148,3 +3148,15 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     finished month with uncrossed costs gets a warning instead, "2 not crossed off", with a Cross off
     button (`crossOffRemaining`, costs only, one undo). It used to be a passing check. A running month
     gets no warning: those are just "Costs still to pay".
+166. **Budget groups: open ones on top, folded ones under them, both columns about as tall as each
+    other** (`arrangedGroups`). Drawn that way only: stored order and `col` are untouched, and with
+    nothing folded it IS the stored order. On one column, all open groups come before all folded.
+    - A dragged group gets `cat.pin = {one|two: [col, at]}` and is worked around from then on, finished or
+      not. Per layout, so a move on the phone doesn't carry to the desktop. Not carried to a new month;
+      "Restore template order" clears it.
+    - `low` in `catFoldState` decides sinking, not `folded`: a finished group opened for a look stays put.
+    - Nothing moves while a field inside a group has focus (`focusout` retries), during a drag, or
+      because a line was added (the signature ignores line counts).
+    - Balancing moves as few groups as it can, starting from the columns on screen. A first version
+      started from the stored columns and sent half the groups across after one drag.
+167. **Closing panel warnings are a few words, centred.** Don't write explanations into `detail`.

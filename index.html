@@ -698,7 +698,7 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 .mc-fold > summary:focus-visible{outline:2px solid var(--gold); outline-offset:-2px;}
 .mc-caret{flex:none; display:flex; color:var(--ink-faint); transition:transform .24s ease;}
 .mc-fold[open]:not(.closing) > summary .mc-caret{transform:rotate(180deg);}
-.mc-more{cursor:pointer; padding:0 12px 11px; font-size:.78rem; line-height:1.5; color:var(--ink-soft);}
+.mc-more{cursor:pointer; text-align:center; padding:0 12px 11px; font-size:.78rem; line-height:1.5; color:var(--ink-soft);}
 .mc-more > div + div{margin-top:5px;}
 /* Values end where the line's own figure ends: its caret and gap are 21px. */
 .mc-sub{display:flex; align-items:baseline; gap:12px; padding-right:21px; line-height:1.6;}
@@ -4709,16 +4709,16 @@ function monthCloseChecks(){
   const out = [];
   const fig = monthSweepFigure();
   if(!fig.balanceCounted){
-    out.push({level:'warn', key:'balance', text:'No spending balance available', detail:'Connect Up Bank on the Up tab or enter one by hand — without it the figure is only income minus costs, not what is actually in the account.'});
+    out.push({level:'warn', key:'balance', text:'No spending balance available', detail:'Connect Up Bank, or type one in'});
   } else if(fig.balanceSource === 'remembered'){
-    out.push({level:'warn', key:'balance', short:'Balance may be out of date', text:'Balance is a remembered one, not live', detail:'Up has not responded this session, so it may be out of date.'});
+    out.push({level:'warn', key:'balance', short:'Balance may be out of date', text:'Balance is a remembered one, not live', detail:'Up hasn’t responded yet'});
   } else if(fig.balanceSource === 'manual'){
-    out.push({level:'warn', key:'balance', text:'Balance was entered by hand', detail:'Check it still matches the account before you transfer.'});
+    out.push({level:'warn', key:'balance', text:'Balance was entered by hand', detail:'Check it matches your account'});
   } else {
     out.push({level:'ok', key:'balance', text:'Balance is live from Up'});
   }
   if(fig.laterCredits > 0){
-    out.push({level:'ok', key:'latercredits', text:`${money(fig.laterCredits)} in the balance belongs to a later period`, detail:'Already held back — a pay landing in the last week of a month funds the month after it, so it has been subtracted rather than swept.'});
+    out.push({level:'ok', key:'latercredits', text:`${money(fig.laterCredits)} in the balance belongs to a later period`, detail:'Already in your account, for a later month.'});
   }
   if(fig.totals.unreceivedIncome > 0){
     // The figure counts this while the period is still running and does not once it has ended,
@@ -4749,7 +4749,7 @@ function monthCloseChecks(){
     out.push({level:'ok', key:'runway', text:`${money(fig.runway)} kept back to reach your next pay`, rows, notes});
   } else if(fig.balanceCounted && fig.runwayInfo && !fig.runwayInfo.firstPay){
     out.push({level:'warn', key:'runway', short:'No pay date known', text:'Nothing kept back to reach your next pay',
-      detail:'No pay date is known, so the days to cover cannot be worked out. Mark your pay line with the $ button on the Template tab, or link your income source on the Up tab, and the date comes from your last pay plus your pay cycle.'});
+      detail:'Mark your pay line with $ in Template'});
   }
   // The failure this exists to prevent, reported after a real close: a big cost with no charge
   // day on it is spread evenly, so only the days before the next pay are kept back - $2,390 of
@@ -4777,7 +4777,7 @@ function monthCloseChecks(){
     }));
     if(lumps.length) out.push({level:'warn', key:'lumps', short: lumps.length === 1 ? `When is ${lumps[0]} charged?` : `${lumps.length} costs with no charge day`,
       text:`${lumps.length} cost${lumps.length === 1 ? '' : 's'} could leave you short if charged early`,
-      detail:`Only ${r.days} days’ worth is kept back. Set its charge day on the Template tab, or mark it as spread over the month.`,
+      detail:`Set ${lumps.length === 1 ? 'the day' : 'their days'} in Template`,
       bits: lumps.length === 1 ? [] : lumps.slice(0, 6).concat(lumps.length > 6 ? [`+${lumps.length - 6} more`] : [])});
   }
   if(fig.reserve > 0){
@@ -4802,7 +4802,7 @@ function monthCloseChecks(){
   if(uncrossed.length){
     const n = uncrossed.length;
     out.push({level:'warn', key:'uncrossedout', short:`${n} not crossed off`, text:`${n} line${n===1?'':'s'} not crossed off`,
-      detail:`${fig.totals.remaining > 0 ? money(fig.totals.remaining) + ' isn’t held back for ' + (n===1?'it':'them') + '. ' : ''}Check nothing is still to come out.`,
+      detail: fig.totals.remaining > 0 ? `${money(fig.totals.remaining)} isn’t held back` : '',
       bits: uncrossed.slice(0, 6).map(i => chipName(i.name)).concat(n > 6 ? [`+${n - 6} more`] : []), action:'cross'});
   }
   if(fig.goal > 0 && monthData.goalTransferred){
@@ -4810,7 +4810,7 @@ function monthCloseChecks(){
   }
   const tplTransfers = templateTransferTotal();
   if(tplTransfers > 0){
-    out.push({level:'ok', key:'tpltransfers', text:`${money(tplTransfers)} of tech and recurring set-asides is not taken out of this figure`, detail:'Left in so the figure is simply what is in the account and free to move — adjust those transfers and make them yourself in Up, out of what is swept below.'});
+    out.push({level:'ok', key:'tpltransfers', text:`${money(tplTransfers)} of tech and recurring set-asides not taken out`});
   }
   if(!fig.periodIsCurrent && fig.balanceCounted){
     // Closing the month just gone, on the 1st, is the whole point of the screen - it is not
@@ -4832,14 +4832,14 @@ function monthCloseChecks(){
       (findGuessForTx(t.attributes.description, amt, t) ? guessed : unassigned).push(t);
     });
     const sum = list => Math.round(list.reduce((s,t) => s + Math.abs(parseFloat(t.attributes.amount.value)||0), 0) * 100) / 100;
-    if(unassigned.length) out.push({level:'warn', key:'unassigned', short:`${unassigned.length} to assign`, text:`${unassigned.length} transaction${unassigned.length===1?'':'s'} not assigned — ${money(sum(unassigned))}`, detail:`${money(sum(unassigned))} your budget hasn’t counted, so the figure above may be too high by that much.`, action:'assign', txs: unassigned});
-    if(guessed.length) out.push({level:'warn', key:'guesses', short:`${guessed.length} to confirm`, text:`${guessed.length} guess${guessed.length===1?'':'es'} unconfirmed — ${money(sum(guessed))}`, detail:`${money(sum(guessed))}, not counted until you confirm which line ${guessed.length===1?'it belongs':'they belong'} to.`, action:'assign', txs: guessed});
+    if(unassigned.length) out.push({level:'warn', key:'unassigned', short:`${unassigned.length} to assign`, text:`${unassigned.length} transaction${unassigned.length===1?'':'s'} not assigned — ${money(sum(unassigned))}`, detail:`${money(sum(unassigned))} not counted yet`, action:'assign', txs: unassigned});
+    if(guessed.length) out.push({level:'warn', key:'guesses', short:`${guessed.length} to confirm`, text:`${guessed.length} guess${guessed.length===1?'':'es'} unconfirmed — ${money(sum(guessed))}`, detail:`${money(sum(guessed))} not counted yet`, action:'assign', txs: guessed});
     // Only once BOTH piles are empty, or this contradicts itself - a guessed transaction is not
     // an assigned one, and saying "all assigned" beside "4 guesses unconfirmed" is worse than
     // saying nothing.
     if(!unassigned.length && !guessed.length) out.push({level:'ok', key:'unassigned', text:`All ${considered.length} transaction${considered.length===1?'':'s'} assigned`});
   } else {
-    out.push({level:'warn', key:'up', text:'Up Bank is not connected', detail:'Transactions cannot be checked against the budget, so only the figures you have typed are being verified.'});
+    out.push({level:'warn', key:'up', text:'Up Bank is not connected', detail:'Receipts can’t be checked'});
   }
   // Three checks were dropped here on request: pending (HELD) transactions, items paid but not
   // crossed off, and crossed-off items with no transaction. All three were about the figure
@@ -4850,7 +4850,7 @@ function monthCloseChecks(){
   monthData.categories.forEach(c => c.items.forEach(i => {
     if(!isSourceSyncedItem(i.name) && itemAmountExceedsTxTotal(c.id, i.id, i.amount)) overTx.push({c, i});
   }));
-  if(overTx.length) out.push({level:'warn', key:'overtx', short:`${overTx.length} line${overTx.length===1?'':'s'} above ${overTx.length===1?'its':'their'} receipts`, text:`${overTx.length} item${overTx.length===1?'':'s'} budgeted above ${overTx.length===1?'its':'their'} transactions`, detail:'Either more is still to come out, or the amount needs pulling down.', bits: overTx.slice(0, 6).map(x => chipName(x.i.name)).concat(overTx.length > 6 ? [`+${overTx.length - 6} more`] : [])});
+  if(overTx.length) out.push({level:'warn', key:'overtx', short:`${overTx.length} line${overTx.length===1?'':'s'} above ${overTx.length===1?'its':'their'} receipts`, text:`${overTx.length} item${overTx.length===1?'':'s'} budgeted above ${overTx.length===1?'its':'their'} transactions`, detail:'More to come out, or lower the amount', bits: overTx.slice(0, 6).map(x => chipName(x.i.name)).concat(overTx.length > 6 ? [`+${overTx.length - 6} more`] : [])});
   // The income-side mirror of the check above. "Income has not arrived yet" gives the money; this
   // names the lines, which is what tells apart "it genuinely has not landed" from "it landed and
   // was never attributed" - and on an open month the figure ADDS that money, so which of the two
@@ -4870,7 +4870,7 @@ function monthCloseChecks(){
       const ended = isClosedPeriod(settings.currentMonth);
       out.push({level: ended ? 'warn' : 'ok', key:'incomenotx', short:`${noTx.length} income line${noTx.length===1?'':'s'} unpaid`,
         text: `${noTx.length} income line${noTx.length===1?'':'s'} with no transaction behind ${noTx.length===1?'it':'them'}`,
-        detail: ended ? 'The month has ended, so either it never arrived and the line should come off, or it did arrive and was never attributed to the line.' : '',
+        detail: ended ? 'Never arrived, or not linked yet' : '',
         bits: noTx.slice(0, 6).map(i => chipName(i.name)).concat(noTx.length > 6 ? [`+${noTx.length - 6} more`] : [])});
     } else if(anyIncome){
       out.push({level:'ok', key:'incomenotx', text:'Every income line has a transaction behind it'});
@@ -7616,7 +7616,7 @@ function isCatFolded(catId, items){
     && !(catId !== 'income' && closeRemovedLines(monthData.categories.find(c => c.id === catId) || {}).length);
   const key = `${settings.currentMonth}:${catId}`;
   const prev = catFoldState[key];
-  if(!prev || prev.done !== done) catFoldState[key] = {done, folded: done};
+  if(!prev || prev.done !== done) catFoldState[key] = {done, folded: done, low: done};
   return catFoldState[key].folded;
 }
 function catFoldEl(catId){
@@ -7625,15 +7625,121 @@ function catFoldEl(catId){
 function applyCatFold(catId){
   const el = catFoldEl(catId), items = findList(catId);
   if(el && items) el.classList.toggle('collapsed', isCatFolded(catId, items));
+  scheduleGroupArrange();
 }
 function toggleCatFold(catId){
   const folded = !isCatFolded(catId, findList(catId));
-  catFoldState[`${settings.currentMonth}:${catId}`].folded = folded;
+  const state = catFoldState[`${settings.currentMonth}:${catId}`];
+  state.folded = folded;
+  // A finished group opened for a look stays where it was pressed until the month is next opened.
+  state.low = folded || state.done;
   catFoldEl(catId).classList.toggle('collapsed', folded);
+  scheduleGroupArrange(catId);
 }
-function groupHtml(cat){
+// Open groups first, folded ones under them, the two columns about as tall as each other. Drawn
+// that way only: the stored order is untouched, except that a group moved by hand keeps its place
+// (cat.pin, per layout, as one column and two have different places to be). With nothing folded
+// it is simply the stored order.
+let groupLayout = {sig: null, cols: [[], []]};
+const oneColumn = matchMedia('(max-width:900px)');
+oneColumn.addEventListener('change', () => { if(monthData) renderGroups(); });
+const pinLayout = () => oneColumn.matches ? 'one' : 'two';
+function isGroupLow(cat){
+  isCatFolded(cat.id, cat.items);
+  return catFoldState[`${settings.currentMonth}:${cat.id}`].low;
+}
+function arrangedGroups(){
+  const cats = monthData.categories, mode = pinLayout();
+  const pinOf = c => (c.pin && c.pin[mode]) || null;
+  const low = new Map(cats.map(c => [c.id, isGroupLow(c)]));
+  // Not redone for anything else, or adding a line could send a group to the other column.
+  const sig = JSON.stringify([settings.currentMonth, mode, cats.map(c => [c.id, c.col, low.get(c.id), pinOf(c)])]);
+  if(sig !== groupLayout.sig){
+    const rank = new Map(), cols = [[], []];
+    cats.forEach(c => { const col = c.col === 1 ? 1 : 0; rank.set(c.id, cols[col].length); cols[col].push(c); });
+    const anyLow = cats.some(c => low.get(c.id));
+    const free = cats.filter(c => !pinOf(c));
+    let out = cols.map(list => list.filter(c => !pinOf(c)));
+    if(anyLow && mode === 'one'){
+      const inOrder = [...out[0], ...out[1]];
+      out = [inOrder.filter(c => !low.get(c.id)), inOrder.filter(c => low.get(c.id))];
+      if(!out[0].length) out.reverse();
+    } else if(anyLow){
+      // In rows: a folded group with its gap is about 1.6 of them, an open one's header, add
+      // button and gap 2.5.
+      const size = c => low.get(c.id) ? 1.6 : 2.5 + (c.items || []).length;
+      // From the columns they are in now, so one change doesn't send the rest back and forth.
+      const now = groupLayout.at === settings.currentMonth + mode ? groupLayout.cols : null;
+      const colOf = new Map(free.map(c => [c.id, now && now.flat().includes(c.id) ? (now[1].includes(c.id) ? 1 : 0) : c.col === 1 ? 1 : 0]));
+      const tall = [0, 0];
+      cats.filter(pinOf).forEach(c => { tall[pinOf(c)[0]] += size(c); });
+      // Moves as few as it takes: whichever one move or swap evens things up the most, repeated.
+      const even = group => {
+        group.forEach(c => { tall[colOf.get(c.id)] += size(c); });
+        for(let n = 0; n < 40; n++){
+          const gap = tall[0] - tall[1], from = gap > 0 ? 0 : 1;
+          if(Math.abs(gap) <= 2) break;
+          let best = null, bestGap = Math.abs(gap) - .5;
+          const there = group.filter(c => colOf.get(c.id) !== from);
+          group.filter(c => colOf.get(c.id) === from).forEach(a => [null, ...there].forEach(b => {
+            const g = Math.abs(Math.abs(gap) - 2 * (size(a) - (b ? size(b) : 0))) + (b ? 1 : 0);
+            if(g < bestGap){ bestGap = g; best = [a, b]; }
+          }));
+          if(!best) break;
+          const shift = size(best[0]) - (best[1] ? size(best[1]) : 0);
+          colOf.set(best[0].id, 1 - from);
+          if(best[1]) colOf.set(best[1].id, from);
+          tall[from] -= shift; tall[1 - from] += shift;
+        }
+      };
+      even(free.filter(c => !low.get(c.id)));
+      even(free.filter(c => low.get(c.id)));
+      out = [0, 1].map(col => free.filter(c => colOf.get(c.id) === col)
+        .sort((a, b) => low.get(a.id) - low.get(b.id) || rank.get(a.id) - rank.get(b.id)));
+    }
+    cats.filter(pinOf).sort((a, b) => pinOf(a)[1] - pinOf(b)[1]).forEach(c => { const [col, at] = pinOf(c); out[col].splice(at, 0, c); });
+    groupLayout = {sig, anyLow, at: settings.currentMonth + mode, cols: out.map(list => list.map(c => c.id))};
+  }
+  return groupLayout.cols.map(ids => ids.map(id => cats.find(c => c.id === id)));
+}
+let groupArrangeTimer = null;
+// After the fold has finished: moving an element cuts its transition short.
+function scheduleGroupArrange(followId){
+  clearTimeout(groupArrangeTimer);
+  groupArrangeTimer = setTimeout(() => arrangeGroupsInPlace(followId), 240);
+}
+function arrangeGroupsInPlace(followId){
+  if(!monthData || dragMode) return;
+  const wraps = [0, 1].map(i => document.getElementById('groupsWrap' + i));
+  // Moving a group would take the cursor out of whatever is being typed; focusout tries again.
+  if(wraps.some(w => w.contains(document.activeElement) && document.activeElement.matches('input'))) return;
+  const cols = arrangedGroups();
+  const shown = wraps.map(w => [...w.querySelectorAll(':scope > .group[data-group]')]);
+  if(cols.every((list, i) => list.map(c => c.id).join() === shown[i].map(el => el.dataset.group).join())) return;
+  const els = new Map(shown.flat().map(el => [el.dataset.group, el]));
+  if(cols.some((list, i) => !list.length || !shown[i].length) || cols.flat().some(c => !els.has(c.id))){ renderGroups(); return; }
+  const before = flipCaptureGroups('#view-ledger .group');
+  cols.forEach((list, i) => {
+    let next = wraps[i].firstElementChild;
+    list.forEach(c => {
+      const el = els.get(c.id);
+      el.dataset.col = i;
+      if(el === next) next = next.nextElementSibling;
+      else wraps[i].insertBefore(el, next);
+    });
+  });
+  flipPlayGroups(before);
+  // One just opened can land off screen on a phone, where everything is in one column.
+  const el = followId && !isCatFolded(followId, findList(followId)) && els.get(followId);
+  if(el) setTimeout(() => {
+    const r = el.getBoundingClientRect();
+    if(r.top < 60 || r.top > innerHeight - 80) el.scrollIntoView({block: 'center', behavior: 'smooth'});
+  }, 260);
+}
+document.getElementById('view-ledger').addEventListener('focusout', () => scheduleGroupArrange());
+function groupHtml(cat, col){
   const color = catColor(cat);
-  return `<div class="group${isCatFolded(cat.id, cat.items)?' collapsed':''}" data-group="${cat.id}" data-col="${cat.col===1?1:0}" style="--cat-color:${color}">
+  return `<div class="group${isCatFolded(cat.id, cat.items)?' collapsed':''}" data-group="${cat.id}" data-col="${col}" style="--cat-color:${color}">
     <div class="grow" data-toggle="${cat.id}" data-drag-cat="${cat.id}">
       <span class="grip-handle" title="Drag to reorder">${GRIP_SVG}</span>
       <div class="grow-name"><span class="chev">${CHEV_SVG}</span>${catEmojiHtml(cat, 'data-cat-emoji-picker')}<input class="sh-name-input" data-cat-name="${cat.id}" value="${escapeAttr(cat.name)}"></div>
@@ -7667,6 +7773,7 @@ async function restoreTemplateOrder(){
   let nextCol = newOrder.length;
   monthData.categories.forEach(c => { if(!usedIds.has(c.id)){ c.col = nextCol % 2; nextCol++; newOrder.push(c); } });
   pushUndo('month', monthData, {monthKey: settings.currentMonth});
+  newOrder.forEach(c => { delete c.pin; });
   monthData.categories = newOrder;
   renderGroups(); updateSummary(); scheduleSave();
   toast('Categories reordered to match your template');
@@ -7676,11 +7783,9 @@ function drawGroups(){
   ensureCategoryColumns();
   document.getElementById('groupsWrap0').classList.remove('drag-over-col');
   document.getElementById('groupsWrap1').classList.remove('drag-over-col');
-  const cats = monthData.categories;
-  const cols = [[],[]];
-  cats.forEach(cat => { cols[cat.col === 1 ? 1 : 0].push(cat); });
-  document.getElementById('groupsWrap0').innerHTML = cols[0].map(groupHtml).join('') || '<div style="padding:20px;color:var(--ink-faint);font-size:.85rem;" data-drop-empty="0">No categories</div>';
-  document.getElementById('groupsWrap1').innerHTML = (cols[1].map(groupHtml).join('') + removedCategoriesHtml()) || '<div style="padding:20px;color:var(--ink-faint);font-size:.85rem;" data-drop-empty="1"></div>';
+  const cols = arrangedGroups();
+  document.getElementById('groupsWrap0').innerHTML = cols[0].map(c => groupHtml(c, 0)).join('') || '<div style="padding:20px;color:var(--ink-faint);font-size:.85rem;" data-drop-empty="0">No categories</div>';
+  document.getElementById('groupsWrap1').innerHTML = (cols[1].map(c => groupHtml(c, 1)).join('') + removedCategoriesHtml()) || '<div style="padding:20px;color:var(--ink-faint);font-size:.85rem;" data-drop-empty="1"></div>';
   if(anyInlinePanelsOpen()) renderOpenInlinePanels();
   updateAllCatNameWidths(); updateAllItemNameWidths(); updateAllStrikeWidths();
 }
@@ -8929,6 +9034,7 @@ async function switchToMonth(key){
   const mine = ++monthSwitch;
   pendingNewItemIds.clear();   // "just added" only means in the month you added it in
   settings.currentMonth = key;
+  Object.entries(catFoldState).forEach(([k, s]) => { if(k.startsWith(key + ':')) s.low = s.folded; });
   closeSumOpen = false;
   closeOnlyChanged = false;
   saveSettings();
@@ -9359,17 +9465,25 @@ function liveReorderCategoryDOM(draggedId, targetGroupEl, before, targetColOverr
   flipPlayGroups(oldRects);
   lastCategorySwapTime = performance.now();
 }
-function syncCategoryOrderFromDOM(){
-  const newOrder = [];
-  [0,1].forEach(colIdx => {
-    const wrap = document.getElementById('groupsWrap'+colIdx);
-    Array.from(wrap.children).forEach(el => {
-      if(!el.classList || !el.classList.contains('group')) return;
-      const cat = monthData.categories.find(c=>c.id===el.dataset.group);
-      if(cat){ cat.col = colIdx; newOrder.push(cat); }
-    });
-  });
-  if(newOrder.length === monthData.categories.length) monthData.categories = newOrder;
+function syncCategoryOrderFromDOM(movedId){
+  const mode = pinLayout(), was = groupLayout;
+  const cols = [0, 1].map(col => [...document.querySelectorAll(`#groupsWrap${col} > .group[data-group]`)].map(el => {
+    el.dataset.col = col;
+    return monthData.categories.find(c => c.id === el.dataset.group);
+  }).filter(Boolean));
+  if(cols.flat().length !== monthData.categories.length) return;
+  const moved = cols.some((list, i) => list.map(c => c.id).join() !== was.cols[i].join());
+  if(!moved) return;
+  // With folded groups sunk, the rest of what is on screen is only how it is drawn.
+  if(!was.anyLow){
+    cols.forEach((list, i) => list.forEach(c => { c.col = i; }));
+    monthData.categories = cols.flat();
+  }
+  // Ones placed earlier keep to where they are now, as this may have pushed them along.
+  cols.forEach((list, i) => list.forEach((c, at) => {
+    if(c.id === movedId || (c.pin && c.pin[mode])) c.pin = {...c.pin, [mode]: [i, at]};
+  }));
+  scheduleGroupArrange();
 }
 /* unified pointer-based reordering (mouse + touch + pen) for categories and items.
    Moves the real element live via DOM insertBefore/appendChild, no native drag-ghost. */
@@ -9415,7 +9529,7 @@ function syncItemOrderFromDOM(catId){
 function finishDrag(){
   document.querySelectorAll('.group.dragging, .lrow.leaf.dragging').forEach(el => el.classList.remove('dragging'));
   if(dragMoved){
-    if(dragMode === 'category') syncCategoryOrderFromDOM();
+    if(dragMode === 'category') syncCategoryOrderFromDOM(draggedCategoryId);
     else if(dragMode === 'item') syncItemOrderFromDOM(draggedItemCatId);
     // Deliberately no renderGroups() here: the live drag already moved the real DOM
     // elements into place (FLIP-animated), so they still carry their correct
