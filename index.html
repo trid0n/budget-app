@@ -10616,13 +10616,13 @@ function toggleIncomeFilterActive(){
   upIncomeFilterActive = !upIncomeFilterActive;
   if(!upIncomeFilterActive) upChoosingIncome = false;
   updateIncomeOnlyControls();
-  renderUpTxList();
+  applyUpListFilter();
 }
 function toggleChoosingIncome(){
   upChoosingIncome = !upChoosingIncome;
   upIncomeFilterActive = upChoosingIncome;
   updateIncomeOnlyControls();
-  renderUpTxList();
+  applyUpListFilter();
 }
 function handleTimeframeBtnClick(e){
   const btn = e.target.closest('.timeframe-btn');
@@ -11754,10 +11754,9 @@ function renderUpTxList(){
   // synchronously right after the swap so there's no visible jump.
   const viewSig = [term, upIncomeFilterActive, upUnassignedOnly, upPayCycleFilter, upTxTimeframe].join('|');
   const prevScrollTop = listEl.scrollTop;
-  listEl.innerHTML = (term && upTxSearchPending)
-    ? `<div class="pc-faint" style="padding:12px;">Loading transactions…</div>`
-    : filtered.length ? (isMobilePagerActive() ? renderUpTxGroups(filtered) : renderUpTxFlat(filtered))
-    : `<div class="pc-faint" style="padding:12px;">${upUnassignedOnly ? 'Nothing left to categorise here.' : upIncomeFilterActive ? 'No incoming (+) transactions in this range.' : term ? 'No transactions match your search.' : 'No recent transactions.'}</div>`;
+  listEl.innerHTML = filtered.length ? (isMobilePagerActive() ? renderUpTxGroups(filtered) : renderUpTxFlat(filtered))
+    : upTxSearchPending ? `<div class="pc-faint" style="padding:12px;">Checking the whole timeframe…</div>`
+    : `<div class="pc-faint" style="padding:12px;">${upTxNextUrl && upListNarrowed() ? 'Nothing found in what has loaded so far.' : upUnassignedOnly ? 'Nothing left to categorise here.' : upIncomeFilterActive ? 'No incoming (+) transactions in this range.' : term ? 'No transactions match your search.' : 'No recent transactions.'}</div>`;
   // Replacing innerHTML doesn't reset scrollTop on its own (the element keeps it as long as
   // the new content is tall enough), so both branches are explicit: same view keeps the
   // position, a different view (new search/filter) starts at the top where the first
@@ -11765,7 +11764,7 @@ function renderUpTxList(){
   listEl.scrollTop = (viewSig === lastUpTxViewSig) ? prevScrollTop : 0;
   lastUpTxViewSig = viewSig;
   const loadMoreBtn = document.getElementById('upLoadMoreBtn');
-  loadMoreBtn.style.display = (!term && upTxNextUrl) ? '' : 'none';
+  loadMoreBtn.style.display = (upTxNextUrl && !upTxSearchPending) ? '' : 'none';
   // Deferred a frame - offsetTop/offsetHeight on rows just inserted via the innerHTML
   // swap above can still read 0 in the same synchronous task on some render paths (a
   // real, reproduced timing race, not theoretical), same category of fix already used by
@@ -11954,38 +11953,49 @@ document.getElementById('upLoadMoreBtn').addEventListener('click', loadMoreUpTra
 // a search term is active and more pages remain (upTxNextUrl), pull in the rest of the
 // currently-selected range up front so search results are complete, not just "complete
 // among what happened to be loaded already."
-let upTxLoadingAllForSearch = false;
-// Separate from upTxLoadingAllForSearch above, which is also a concurrency guard
-// (loadAllUpTransactionsForSearch bails out early if it's already true) - this one is
-// purely for renderUpTxList()'s empty-state display, and needs to already be true for
-// the very first render right after a keystroke, before loadAllUpTransactionsForSearch
-// has even been called yet (let alone set its own flag).
+// The Uncategorised and Incoming only filters need the same, for the same reason.
+function upListNarrowed(){ return !!upTxSearchTerm.trim() || upUnassignedOnly || upIncomeFilterActive; }
+// A second caller waits for the load already running, rather than carrying on as if it had
+// finished and reporting nothing found part-way through.
+let upLoadAllPromise = null;
+// Purely for renderUpTxList()'s empty state. Set before the first render after a keystroke or a
+// filter press, so that render never claims there is nothing before the rest has been checked.
 let upTxSearchPending = false;
-async function loadAllUpTransactionsForSearch(){
-  if(upTxLoadingAllForSearch) return;
-  upTxLoadingAllForSearch = true;
+function loadAllUpTransactionsForSearch(){
+  if(!upLoadAllPromise) upLoadAllPromise = loadAllUpPages().finally(() => { upLoadAllPromise = null; });
+  return upLoadAllPromise;
+}
+async function loadAllUpPages(){
   document.getElementById('upTxLoadingBar').style.display = '';
   try{
-    let pagesLoaded = 0;
-    const maxPages = 40;
-    while(upTxNextUrl && pagesLoaded < maxPages){
-      const res = await upFetch(upTxNextUrl);
+    const maxPages = 200;
+    for(let page = 1; upTxNextUrl && page <= maxPages; page++){
+      const url = upTxNextUrl;
+      const res = await upFetch(url);
+      // The timeframe changed while this page was on its way, so it belongs to the old one.
+      if(upTxNextUrl !== url) continue;
       upTransactions = upTransactions.concat((res.data||[]).filter(isValidUpTx));
       upTxNextUrl = (res.links && res.links.next) || null;
-      pagesLoaded++;
+      // Shown as they turn up, since a long range takes a while. Not every page: each is a full redraw.
+      if(upTxNextUrl && page % 5 === 0) renderUpTxList();
     }
   }catch(e){
-    document.getElementById('upError').textContent = e.message || 'Couldn’t load the full range to search.';
+    document.getElementById('upError').textContent = e.isRateLimit ? 'Up asked us to slow down, so some older transactions haven’t loaded. Press Load more to carry on.' : (e.message || 'Couldn’t load the whole timeframe.');
   }
-  upTxLoadingAllForSearch = false;
   document.getElementById('upTxLoadingBar').style.display = 'none';
 }
 async function ensureFullRangeLoadedForSearch(){
-  if(upTxSearchTerm.trim() && upTxNextUrl){
+  if(upListNarrowed() && upTxNextUrl){
+    upTxSearchPending = true;
     await loadAllUpTransactionsForSearch();
   }
   upTxSearchPending = false;
   renderUpTxList();
+}
+function applyUpListFilter(){
+  upTxSearchPending = upListNarrowed() && !!upTxNextUrl;
+  renderUpTxList();
+  if(upTxSearchPending) ensureFullRangeLoadedForSearch();
 }
 document.getElementById('upTxSearch').addEventListener('input', async (e) => {
   upTxSearchTerm = e.target.value;
@@ -12017,7 +12027,7 @@ document.getElementById('upTxSearchToggle').addEventListener('click', () => {
   if(open){ panel.classList.add('open'); btn.classList.add('open'); document.getElementById('upTxSearch').focus({preventScroll: true}); }
 });
 document.getElementById('upChooseIncomeBtn').addEventListener('click', toggleChoosingIncome);
-document.getElementById('upUnassignedToggle').addEventListener('click', () => { setUpUnassignedOnly(!upUnassignedOnly); renderUpTxList(); });
+document.getElementById('upUnassignedToggle').addEventListener('click', () => { setUpUnassignedOnly(!upUnassignedOnly); applyUpListFilter(); });
 document.getElementById('upIncomeOnlyToggle').addEventListener('click', () => {
   toggleIncomeFilterActive();
   document.getElementById('upTxMorePanel').classList.remove('open');

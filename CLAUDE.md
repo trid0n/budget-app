@@ -3192,3 +3192,7 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     figures. The paragraphs explaining levelling are gone (supersedes the wording in items 65 and 66);
     don't bring them back. Each column draws its own stretch of the line, so it survives the phone's
     two-row layout. The "When does this leave?" panel is centred, with plain day numbers.
+173. **Uncategorised and Incoming only load the whole chosen timeframe**, as search already did
+    (`applyUpListFilter`, `upListNarrowed`). Matches show as pages arrive, and "nothing" is only said
+    once every page is in. If loading stops early, Load more comes back. A new filter on the Up list
+    must go in `upListNarrowed`, or it only covers what happens to be loaded.
