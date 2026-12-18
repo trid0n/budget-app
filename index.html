@@ -9885,6 +9885,16 @@ document.getElementById('unusedLinesList').addEventListener('click', e => {
   list.scrollTop = top;
 });
 document.getElementById('unusedLinesCancel').addEventListener('click', closeUnusedLines);
+// Highlighting text and letting go outside the box makes the browser report a click on whatever
+// holds both ends, which is the backdrop, so every box closed under the drag.
+let pressedOn = null;
+window.addEventListener('mousedown', e => { pressedOn = e.target; }, true);
+window.addEventListener('click', e => {
+  const from = pressedOn;
+  pressedOn = null;
+  if(!e.isTrusted || !e.detail || !from || from === e.target) return;
+  if(e.target.classList.contains('modal-overlay') || from.matches('input, textarea, [contenteditable="true"]')) e.stopPropagation();
+}, true);
 document.getElementById('unusedLinesOverlay').addEventListener('click', e => { if(e.target.id === 'unusedLinesOverlay') closeUnusedLines(); });
 document.getElementById('unusedLinesOk').addEventListener('click', () => {
   // Looked up again: a transaction may have landed on one while the list was open.

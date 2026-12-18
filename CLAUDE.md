@@ -3203,3 +3203,7 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     and 148: an empty section that was removed comes back through Settings.
 176. **One edge per Records card.** Tables, fields and the tech fund have no outline of their own; fields
     show a fill instead. The savers sit on their own `--surface` panel, 26px below Load more.
+177. **A drag out of a box no longer closes it.** Letting go outside makes the browser send a click to the
+    backdrop. One `pressedOn` check on `window` covers every `.modal-overlay` and any text field, so new
+    boxes need nothing of their own. **Test with a real drag and log where the press landed**: with an
+    emulated viewport the pane's coordinates were off and missed the field.
