@@ -1333,6 +1333,8 @@ body.saver-dragging-active{user-select:none; -webkit-user-select:none;}
    and is the only thing that writes one - a rule is given, never inferred from a repetition. */
 .tx-always{display:flex; align-items:center; gap:10px; width:100%; text-align:left; font-family:'Inter',sans-serif; font-size:.82rem; font-weight:600; color:var(--ink-soft); background:var(--paper-dim); border:1px solid var(--rule); border-radius:10px; padding:9px 12px; cursor:pointer; transition:background-color .15s, border-color .15s, color .15s;}
 .tx-always:hover{border-color:var(--gold);}
+.tx-always{justify-content:center;}
+.tx-always .tx-always-lbl{flex:0 1 auto; text-align:center;}
 .tx-always.on{background:var(--gold-bg); border-color:var(--gold); color:var(--gold);}
 /* A drawn box rather than <input type="checkbox">, which renders as the browser's own widget
    and reads as a form rather than as part of this app - the same reason the Tech table's date
