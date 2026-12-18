@@ -3161,7 +3161,7 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
       started from the stored columns and sent half the groups across after one drag.
 167. **Closing panel warnings are a few words, centred.** Don't write explanations into `detail`.
 168. **Assign search falls back to the template.** When no line in the open month matches, matching
-    template lines show under a blue "In your template, not in December" header (`data-tpl-line`).
+    template lines show, each tinted with its own "Template" tag (`data-tpl-line`); a heading alone was missed.
     Picking one (`assignToTemplateLine`) puts the line back in the month, and its category if that is
     missing, with the template's budget, then assigns as usual, so it only crosses off once that budget
     is covered. All one undo.
