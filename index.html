@@ -740,39 +740,40 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 .mc-err-sql{margin:8px 0 0; padding:9px 10px; border-radius:8px; background:var(--surface); border:1px solid var(--rule); font-family:ui-monospace, Menlo, Consolas, monospace; font-size:.7rem; color:var(--ink); white-space:pre-wrap; word-break:break-word; user-select:all;}
 .mc-dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--debit); margin-left:7px; vertical-align:middle;}
 /* ---- income smoothing (Template tab) ---- */
-.smooth-card{background:var(--surface); border:1px solid var(--rule); border-radius:14px; padding:18px 20px 20px; margin-top:18px;}
-.smooth-hdr{display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:4px;}
-.smooth-hdr h2{font-size:1rem; margin:0;}
-.smooth-annual{display:flex; align-items:center; gap:6px; font-size:.72rem; color:var(--ink-soft); font-weight:700; text-transform:uppercase; letter-spacing:.04em;}
-.smooth-dollar{color:var(--ink-faint); font-weight:700; margin-left:2px;}
-.smooth-annual input{width:118px; padding:5px 8px; font-size:.84rem; text-align:right; font-weight:700; font-variant-numeric:tabular-nums; border:1px solid var(--rule); border-radius:8px; background:var(--paper-dim); color:var(--ink); text-transform:none; letter-spacing:0;}
-.smooth-annual input::placeholder{font-weight:400; font-size:.72rem; color:var(--ink-faint);}
-.smooth-annual input:focus{outline:none; border-color:var(--gold);}
-.smooth-inputs{display:flex; align-items:center; gap:14px; flex-wrap:wrap;}
-.smooth-annual select{padding:5px 8px; font-size:.78rem; font-weight:700; border:1px solid var(--rule); border-radius:8px; background-color:var(--paper-dim); color:var(--ink); text-transform:none; letter-spacing:0;}
-.smooth-annual select:focus{outline:none; border-color:var(--gold);}
-.smooth-sub{font-size:.76rem; color:var(--ink-soft); line-height:1.5; margin-bottom:16px;}
-.smooth-stats{display:flex; flex-wrap:wrap; gap:10px; margin-top:18px;}
-.smooth-stat{flex:1 1 130px; background:var(--paper-dim); border-radius:10px; padding:10px 12px;}
-.smooth-stat-lbl{font-size:.66rem; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft); font-weight:700;}
-.smooth-stat-val{font-size:1.15rem; font-weight:800; font-variant-numeric:tabular-nums; margin-top:2px;}
-/* overflow-y is set explicitly: leaving it `visible` beside a non-visible overflow-x makes it
-   compute to `auto`, which is how this app grew three separate phantom scroll containers. */
-.smooth-chart{display:flex; align-items:flex-end; gap:5px; overflow-x:auto; overflow-y:hidden; padding-bottom:2px; scrollbar-width:thin;}
-.smooth-col{flex:1 1 0; min-width:52px; display:flex; flex-direction:column; justify-content:flex-end; gap:4px;}
-.smooth-amt{text-align:center; font-size:.68rem; font-weight:700; color:var(--ink-soft); font-variant-numeric:tabular-nums; white-space:nowrap;}
-.smooth-col.is-extra .smooth-amt{color:var(--gold);}
-.smooth-col.is-none .smooth-amt{color:var(--ink-faint); font-weight:400;}
-/* --chip, not --paper-dim: in dark mode that token (#1A1D24) sits two values off the card's own
-   --surface (#181B22), so the bars were all but invisible against it. */
-.smooth-bar{border-radius:4px 4px 2px 2px; background:var(--chip);}
-/* Solid --gold, not --gold-bg: that tint is DARKER than --chip in dark mode, so the bigger month
-   read as recessed rather than emphasised. */
+.smooth-card{background:var(--surface); border:1px solid var(--rule); border-radius:14px; padding:22px 20px; margin-top:18px; text-align:center;}
+.smooth-card h2{font-size:1.15rem; font-weight:800; margin:0 0 12px;}
+.smooth-inputs{display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; font-size:.82rem; color:var(--ink-soft);}
+.smooth-annual{display:inline-flex; align-items:center; height:32px; box-sizing:border-box; padding:0 10px; border:1px solid var(--rule); border-radius:8px; background:var(--paper-dim); color:var(--ink-soft); font-weight:700;}
+.smooth-annual:focus-within{border-color:var(--gold);}
+.smooth-annual input{width:72px; padding:0; border:none; background:none; font-size:.84rem; text-align:center; font-weight:700; font-variant-numeric:tabular-nums; color:var(--ink); appearance:textfield; -moz-appearance:textfield;}
+.smooth-annual input::-webkit-inner-spin-button, .smooth-annual input::-webkit-outer-spin-button{-webkit-appearance:none; margin:0;}
+.smooth-annual input::placeholder{font-weight:400; color:var(--ink-faint);}
+.smooth-annual input:focus{outline:none;}
+.smooth-inputs select{height:32px; box-sizing:border-box; padding:0 10px; font-size:.82rem; font-weight:700; border:1px solid var(--rule); border-radius:8px; background-color:var(--paper-dim); color:var(--ink);}
+.smooth-inputs select:focus{outline:none; border-color:var(--gold);}
+.smooth-sub{font-size:.8rem; color:var(--ink-soft); line-height:1.5; margin-top:12px;}
+.smooth-sub strong{color:var(--ink);}
+/* The dashed line is the levelled month. Each column draws its own stretch of it, so it carries on
+   unbroken when a phone wraps the year onto two rows. Amounts sit inside the bars, because just
+   above them is exactly where the line runs. */
+.smooth-chart{--gap:8px; display:grid; grid-template-columns:repeat(12, minmax(0, 1fr)); gap:18px var(--gap); margin-top:22px;}
+.smooth-plot{position:relative; height:104px;}
+/* --chip, not --paper-dim, which is all but invisible on this card in dark mode. */
+.smooth-bar{position:absolute; left:0; right:0; bottom:0; box-sizing:border-box; border-radius:6px 6px 3px 3px; background:var(--chip);}
+.smooth-plot::after{content:''; position:absolute; left:calc(var(--gap) / -2); right:calc(var(--gap) / -2); bottom:var(--level); border-top:2px dashed var(--credit);}
+.smooth-amt{position:absolute; left:0; right:0; bottom:9px; font-size:.72rem; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; white-space:nowrap;}
 .smooth-col.is-extra .smooth-bar{background:var(--gold);}
+.smooth-col.is-extra .smooth-amt{color:var(--paper);}
 .smooth-col.is-none .smooth-bar{background:none; border:1px dashed var(--rule);}
-.smooth-col-lbl{text-align:center; font-size:.66rem; color:var(--ink-soft); padding-top:5px; white-space:nowrap;}
+.smooth-col-lbl{font-size:.72rem; color:var(--ink-soft); padding-top:7px;}
 .smooth-col.is-extra .smooth-col-lbl{color:var(--ink); font-weight:700;}
-.smooth-note{font-size:.74rem; color:var(--ink-soft); line-height:1.55; margin-top:14px;}
+.smooth-stats{display:flex; justify-content:center; flex-wrap:wrap; gap:14px 48px; margin-top:22px;}
+.smooth-stat-val{font-size:1.25rem; font-weight:800; font-variant-numeric:tabular-nums;}
+.smooth-stat-lbl{font-size:.76rem; color:var(--ink-soft); margin-top:2px;}
+.smooth-key{display:inline-block; width:18px; border-top:2px dashed var(--credit); vertical-align:middle; margin-right:6px;}
+.smooth-note{font-size:.78rem; color:var(--ink-soft); line-height:1.5; margin-top:14px;}
+.smooth-note.bad{color:var(--debit);}
+@media (max-width:700px){ .smooth-chart{grid-template-columns:repeat(6, minmax(0, 1fr)); --gap:6px;} .smooth-stats{gap:14px 32px;} }
 /* Selector must out-specify `.del-cell button`, which otherwise forces this to 24x24 with
    overflow:hidden (clipping the amount to a few characters) and lends it the delete button's
    expanding red disc - so an "update this figure" chip read as a destructive control. Its
@@ -788,7 +789,7 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 /* The badge is uppercase and letter-spaced; the tooltip inherits both and became a wall of
    shouting capitals. Reset on the ::before, not the badge. */
 .tpl-levelled[data-tip]::before{left:auto; right:0; text-transform:none; letter-spacing:normal;}
-.smooth-empty{font-size:.8rem; color:var(--ink-soft); line-height:1.6; background:var(--paper-dim); border-radius:10px; padding:12px 14px;}
+.smooth-empty{font-size:.8rem; color:var(--ink-soft); line-height:1.6; margin-top:12px;}
 .month-close-box .modal-actions{align-items:center; gap:12px;}
 .month-close-box .modal-actions .mini-btn{white-space:nowrap; flex:none;}
 .notes-box-hdr{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; position:relative;}
@@ -1227,14 +1228,17 @@ body.saver-dragging-active{user-select:none; -webkit-user-select:none;}
 /* "When does this money leave?" - one panel replacing the old two-state auto-transfer toggle.
    One button, because .del-cell holds three 24px buttons in 84px and a fourth does not fit
    (see the width note on .template-cats); and because the two answers are the same question. */
-.leaves-panel{min-width:234px; max-width:264px;}
-.leaves-panel .tf-toggle-btn{display:block; width:100%; text-align:left; margin:0 0 5px;}
-.leaves-note{padding:0 2px 7px; font-size:.68rem; line-height:1.45; color:var(--ink-soft);}
-    .leaves-hdr{padding:7px 2px 5px; font-size:.64rem; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-faint);}
-.leaves-days{display:grid; grid-template-columns:repeat(7, 1fr); gap:3px;}
-.leaves-day{font-family:'Inter',sans-serif; font-size:.72rem; font-weight:700; color:var(--ink-soft); background:var(--paper-dim); border:1px solid var(--rule); border-radius:6px; padding:4px 0; cursor:pointer; transition:background-color .12s, color .12s, border-color .12s;}
-.leaves-day:hover{border-color:var(--gold); color:var(--gold);}
-.leaves-day.on{background:var(--gold); border-color:var(--gold); color:#fff;}
+.leaves-panel{width:256px; box-sizing:border-box; padding:14px; text-align:center;}
+.leaves-panel .tf-toggle-btn{display:block; width:100%; height:34px; padding:0 10px; margin:0 0 6px; border-radius:9px; text-align:center;}
+.leaves-note{padding:0 0 10px; font-size:.74rem; line-height:1.45; color:var(--ink-soft);}
+.leaves-panel .overflow-panel-hdr{padding:0 0 10px; font-size:.88rem; font-weight:800; color:var(--ink); text-transform:none; letter-spacing:0;}
+.leaves-or{padding:6px 0 8px; font-size:.74rem; color:var(--ink-soft);}
+.leaves-days{display:grid; grid-template-columns:repeat(7, 1fr); gap:2px;}
+.leaves-day{font-family:'Inter',sans-serif; font-size:.76rem; font-weight:600; font-variant-numeric:tabular-nums; color:var(--ink-soft); background:none; border:none; border-radius:8px; height:30px; padding:0; cursor:pointer; transition:background-color .12s, color .12s;}
+/* These are dates, not weekdays, so the last three sit in the middle rather than under 22-24. */
+.leaves-day[data-when-day="29"]{grid-column-start:3;}
+.leaves-day:hover{background:var(--gold-bg); color:var(--gold);}
+.leaves-day.on{background:var(--gold); color:#fff;}
 .tpl-when-btn{font-size:.78rem; font-weight:800; line-height:1;}
 .tpl-when-btn.set{color:var(--gold);}
 .tpl-when-btn.day{background:var(--gold-bg); border-radius:7px; font-size:.7rem;}
@@ -2220,21 +2224,20 @@ try{
       <!-- The header is static and the body is what re-renders: the annual-income input must
            survive its own keystrokes, which replacing the whole card would not allow. -->
       <div class="smooth-card" id="incomeSmoothing">
-        <div class="smooth-hdr">
-          <h2>How your pay lands across the year</h2>
+          <h2>Your pay across the year</h2>
           <div class="smooth-inputs">
             <!-- "Take-home", not "Annual income": read as gross once, which made every figure on
                  this card and the pay-line chip about a third too high. Everything here is money
                  that lands in the account, because that is what gets budgeted and swept. -->
-            <label class="smooth-annual" title="After tax — what actually lands in your account over a year, not your gross salary">Take-home a year<span class="smooth-dollar">$</span><input type="number" step="1" min="0" id="annualIncomeInput" placeholder="work it out for me"></label>
-            <label class="smooth-annual">Paid<select id="payCadenceSelect">
+            <label class="smooth-annual" title="After tax — what actually lands in your account over a year, not your gross salary">$<input type="number" step="1" min="0" id="annualIncomeInput" placeholder="auto" aria-label="Take-home pay a year"></label>
+            take-home a year, paid
+            <select id="payCadenceSelect" aria-label="How often you are paid">
               <option value="7">Weekly</option>
               <option value="14">Fortnightly</option>
               <option value="28">Every 4 weeks</option>
               <option value="30">Monthly</option>
-            </select></label>
+            </select>
           </div>
-        </div>
         <div id="incomeSmoothingBody"></div>
       </div>
     </div>
@@ -8198,10 +8201,10 @@ function renderTplWhenPanel(){
     .map(n => `<button class="leaves-day${n === day ? ' on' : ''}" data-when-day="${n}">${n}</button>`).join('');
   const rc = recurringByName().get((item.name || '').trim().toLowerCase());
   const rcNext = !item.autoTransfer && !day && rc ? recurringNextCharge(rc, new Date(new Date().setHours(0,0,0,0))) : null;
-  const note = rcNext ? `<div class="leaves-note">Charged ${money(Number(rc.cost)||0)} on ${rcNext.toLocaleDateString('en-AU', {day:'numeric', month:'short'})}, from your recurring costs${rc.saverAccountId ? ' — met from its saver' : ''}. Pick a day only to override it.</div>` : '';
+  const note = rcNext ? `<div class="leaves-note">Charged ${money(Number(rc.cost)||0)} on ${rcNext.toLocaleDateString('en-AU', {day:'numeric', month:'short'})}, from your recurring costs${rc.saverAccountId ? ', paid by its saver' : ''}</div>` : '';
   body.innerHTML = `${note}<button class="tf-toggle-btn${spread ? ' active' : ''}" data-when-mode="spread">Spread over the month</button>
-    <button class="tf-toggle-btn${item.autoTransfer ? ' active' : ''}" data-when-mode="auto">Out to a saver on the 1st</button>
-    <div class="leaves-hdr">Charged on this day</div>
+    <button class="tf-toggle-btn${item.autoTransfer ? ' active' : ''}" data-when-mode="auto">To a saver on the 1st</button>
+    <div class="leaves-or">or on a set day</div>
     <div class="leaves-days">${days}</div>`;
 }
 // The panel is declared at body level, so a listener on #templateCard can never see these clicks
@@ -8638,15 +8641,14 @@ function renderIncomeSmoothing(){
     .map(i => i.name || 'unnamed').join(', ');
 
   if(!s.perPay){
-    el.innerHTML = `<div class="smooth-empty">Enter your take-home above and this will show what lands in each month of the year.</div>`;
+    el.innerHTML = `<div class="smooth-empty">Enter your take-home to see each month.</div>`;
     return;
   }
 
   const normalMonth = s.perPay * (s.typical || Math.floor(s.annualPays / 12)) + otherIncome;
-  const bigMonth = normalMonth + s.perPay;
   const annual = s.perPay * s.annualPays + otherIncome * 12;
-  const spare = annual - normalMonth * 12;
-  const otherBit = otherIncome ? ` plus ${short(otherIncome)} from ${escapeAttr(otherNames || 'your other income')}` : '';
+  const paid = `<div class="smooth-sub"><strong>${short(s.perPay)}</strong> every ${escapeAttr(cadence)}${otherIncome ? ` + <strong>${short(otherIncome)}</strong> a month from ${escapeAttr(otherNames || 'other income')}` : ''}</div>`;
+  const stat = (val, lbl, key) => `<div><div class="smooth-stat-val">${short(val)}</div><div class="smooth-stat-lbl">${key ? '<span class="smooth-key"></span>' : ''}${lbl}</div></div>`;
 
   // No pay has landed yet, so nothing anchors WHICH months carry the extra - every amount is
   // still known, so the card says what it can rather than nothing at all.
@@ -8654,43 +8656,30 @@ function renderIncomeSmoothing(){
     // The LEVELLED figure, like the main branch below. This said "in a normal month" and showed
     // the floor (pays that physically land), which is the model the card moved away from - so
     // before the first pay it quoted one number and after it quoted another.
-    el.innerHTML = `<div class="smooth-sub">You are paid <strong>${money(s.perPay)}</strong> every ${escapeAttr(cadence)}${otherBit}. Levelled out, that is <strong>${short(smoothedMonthlyIncome() || normalMonth)}</strong> to budget with every month, and <strong>${short(annual)}</strong> over the year.</div>
-      <div class="smooth-empty">${upIncomeSourceKey
-        ? 'Which months bring an extra pay depends on your pay dates, so that appears once your first pay lands.'
-        : 'Which months bring an extra pay needs to know which transaction is your pay. On the Up tab, press <strong>Choose income</strong> and tap one — the rest fills in from there.'}</div>`;
+    el.innerHTML = paid
+      + `<div class="smooth-stats">${stat(smoothedMonthlyIncome() || normalMonth, 'to budget each month')}${stat(annual, 'for the year')}</div>`
+      + `<div class="smooth-empty">${upIncomeSourceKey
+        ? 'Each month shows here once your first pay lands.'
+        : 'To see each month, press <strong>Choose income</strong> on the Up tab and tap your pay.'}</div>`;
     return;
   }
 
   const rows = s.months.map(m => ({key: m.key, count: m.count, amt: s.perPay * m.count + otherIncome}));
-  const peak = Math.max(...rows.map(r => r.amt), 1);
-  // Height is proportional to the amount, with a floor so a no-pay month is still a visible bar
-  // rather than a gap. The figure is printed on every bar - the point of the strip is how much
-  // lands in each month, and a bare block made you work that out yourself.
-  const cols = rows.map(r => {
-    const extra = r.count > s.typical;
-    const h = 10 + Math.round(58 * (r.amt / peak));
-    return `<div class="smooth-col${extra ? ' is-extra' : ''}${r.count === 0 ? ' is-none' : ''}">
-      <div class="smooth-amt">${short(r.amt)}</div>
-      <div class="smooth-bar" style="height:${h}px"></div>
-      <div class="smooth-col-lbl">${escapeAttr(monthLabel(r.key).slice(0,3))}</div>
-    </div>`;
-  }).join('');
-
-  const extraNames = s.extraMonths.map(m => monthLabel(m.key).replace(/ \d+$/, '')).join(' and ');
-  const noneMonths = s.months.filter(m => m.count === 0).map(m => monthLabel(m.key).replace(/ \d+$/, ''));
-
   const level = smoothedMonthlyIncome();
   const reserve = smoothingReserve();
-  el.innerHTML = `<div class="smooth-sub">You are paid <strong>${money(s.perPay)}</strong> every ${escapeAttr(cadence)}${otherBit}. Levelled out, that is <strong>${short(level)}</strong> to budget with every month — the same in ${escapeAttr(extraNames || 'every month')} as in any other, even though what lands varies below.</div>`
-    + `<div class="smooth-chart">${cols}</div>`
-    + `<div class="smooth-stats">
-        <div class="smooth-stat"><div class="smooth-stat-lbl">To budget with, every month</div><div class="smooth-stat-val">${short(level)}</div></div>
-        <div class="smooth-stat"><div class="smooth-stat-lbl">Your income for the year</div><div class="smooth-stat-val">${short(annual)}</div></div>
-        ${reserve > 1 ? `<div class="smooth-stat"><div class="smooth-stat-lbl">Held back this month to do that</div><div class="smooth-stat-val">${short(reserve)}</div></div>` : ''}
-      </div>`
-    + `<div class="smooth-note">Nothing is spare: the months that bring more cover the months that bring less. The month-end close keeps ${reserve > 1 ? `${short(reserve)}` : 'whatever is needed'} back for that and sweeps the rest to your savings, so what you transfer stays about the same every month.</div>`
-    + (noneMonths.length ? `<div class="smooth-note">${escapeAttr(noneMonths.join(', '))} brings no pay${otherIncome ? `, just the ${short(otherIncome)} from ${escapeAttr(otherNames || 'your other income')}` : ''}: a pay landing in the last week of a month counts towards the month after it. Levelling cannot conjure money into a month that has none, so this one is genuinely light.</div>` : '')
-    + (unmarked ? `<div class="smooth-note" style="color:var(--debit);">The income above is your job only, and no template line is marked as your pay — so your other income can't be told apart from it and is not counted here. Mark the right line with its <strong>$</strong> button.</div>` : '');
+  const peak = Math.max(...rows.map(r => r.amt), level, 1);
+  const pct = n => (100 * n / peak).toFixed(1) + '%';
+  const cols = rows.map(r => `<div class="smooth-col${r.count > s.typical ? ' is-extra' : ''}${r.count === 0 ? ' is-none' : ''}">
+      <div class="smooth-plot"><div class="smooth-bar" style="height:${pct(r.amt)}"></div><div class="smooth-amt">${short(r.amt)}</div></div>
+      <div class="smooth-col-lbl">${escapeAttr(monthLabel(r.key).slice(0,3))}</div>
+    </div>`).join('');
+  const noneMonths = s.months.filter(m => m.count === 0).map(m => monthLabel(m.key).replace(/ \d+$/, ''));
+
+  el.innerHTML = paid
+    + `<div class="smooth-chart" style="--level:${pct(level)}">${cols}</div>`
+    + `<div class="smooth-stats">${stat(level, 'to budget each month', true)}${stat(annual, 'for the year')}${reserve > 1 ? stat(reserve, 'kept back for smaller months') : ''}</div>`
+    + (noneMonths.length ? `<div class="smooth-note">No pay lands in ${escapeAttr(noneMonths.join(' or '))}</div>` : '')
+    + (unmarked ? `<div class="smooth-note bad">Other income isn’t counted. Mark your pay line with its <strong>$</strong> button.</div>` : '');
 }
 // Same shape as the Tech monthly override: debounced while typing, flushed on blur, and blank
 // means "work it out from my pays" rather than zero.

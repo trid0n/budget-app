@@ -3188,3 +3188,7 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     and counts in the headings to say there is more.
 171. **Price changes need 3 earlier months** (`MIN_PRICE_MONTHS`), in both Biggest price changes and the
     Budget tab arrows. One-offs like a trip were topping the list against a single month.
+172. **The Template tab's pay card is a chart with a dashed line at the levelled month**, plus three
+    figures. The paragraphs explaining levelling are gone (supersedes the wording in items 65 and 66);
+    don't bring them back. Each column draws its own stretch of the line, so it survives the phone's
+    two-row layout. The "When does this leave?" panel is centred, with plain day numbers.
