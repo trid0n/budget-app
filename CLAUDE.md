@@ -3196,3 +3196,10 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     (`applyUpListFilter`, `upListNarrowed`). Matches show as pages arrive, and "nothing" is only said
     once every page is in. If loading stops early, Load more comes back. A new filter on the Up list
     must go in `upListNarrowed`, or it only covers what happens to be loaded.
+174. **Confirm box**: `customConfirm(title, {note, ok, danger})`. A short question, one quiet detail line,
+    and a button named for the action. Don't go back to a paragraph with "Continue".
+175. **Archiving, removing and bringing back a record section can be undone** (`pushRecordUndo`,
+    `undoRecord`, chained with `undoClose`). "+ Add a record type" is gone, superseding items 111, 117
+    and 148: an empty section that was removed comes back through Settings.
+176. **One edge per Records card.** Tables, fields and the tech fund have no outline of their own; fields
+    show a fill instead. The savers sit on their own `--surface` panel, 26px below Load more.

@@ -855,6 +855,17 @@ html:has(.modal-overlay.show){overflow:hidden;}
 .modal-box{background:var(--surface); border:1px solid var(--rule); border-radius:14px; padding:22px 24px; max-width:360px; width:90%; box-shadow:0 12px 40px rgba(0,0,0,.35); animation:modalPop .18s cubic-bezier(.34,1.56,.64,1);}
 @keyframes modalPop{ 0%{transform:scale(.94); opacity:0;} 100%{transform:scale(1); opacity:1;} }
 .modal-msg{font-size:.92rem; color:var(--ink); line-height:1.5; margin-bottom:18px;}
+.confirm-box{max-width:340px; box-sizing:border-box; padding:26px 22px 20px; border-radius:18px; text-align:center;}
+.confirm-title{font-size:1.06rem; font-weight:800; color:var(--ink); line-height:1.35; text-wrap:balance; overflow-wrap:anywhere;}
+.confirm-note{font-size:.82rem; color:var(--ink-soft); line-height:1.5; margin-top:8px; text-wrap:balance; white-space:pre-line;}
+.confirm-note:empty{display:none;}
+.confirm-box .modal-actions{display:grid; grid-template-columns:1fr 1fr; margin-top:22px;}
+.confirm-box .mini-btn{min-height:42px; padding:8px 10px; border-radius:11px; font-size:.86rem; font-weight:700;}
+#customConfirmCancel{background:var(--paper-dim); color:var(--ink-soft);}
+#customConfirmCancel:hover{color:var(--ink);}
+#customConfirmOk{background:var(--gold); border-color:var(--gold); color:var(--paper);}
+#customConfirmOk.danger{background:var(--debit); border-color:var(--debit);}
+#customConfirmOk:hover{filter:brightness(1.08);}
 .custom-prompt-textarea{width:100%; box-sizing:border-box; font-family:'Inter',sans-serif; font-size:.85rem; color:var(--ink); background:var(--paper-dim); border:1px solid var(--rule); border-radius:8px; padding:10px 12px; resize:vertical; margin-bottom:6px;}
 .custom-prompt-textarea:focus{outline:none; border-color:var(--gold); box-shadow:0 0 0 3px var(--gold-bg);}
 .modal-actions{display:flex; justify-content:flex-end; gap:10px;}
@@ -968,13 +979,6 @@ html:has(.modal-overlay.show){overflow:hidden;}
 .rec-card.collapsible .rec-summary:has(.rec-remove-btn) h2{flex:1; min-width:0; background:none; border-bottom:none;}
 .rec-remove-btn{align-self:center; margin-right:12px; flex-shrink:0; width:30px; height:30px; display:flex; align-items:center; justify-content:center; border:none; border-radius:8px; background:none; color:var(--ink-faint); cursor:pointer; transition:color .15s, background-color .15s;}
 .rec-remove-btn:hover{color:var(--debit); background:var(--debit-bg);}
-/* Deliberately quiet: bringing a record type back is rare, so it reads as a footnote rather
-   than competing with the cards above it. Only rendered when something has been removed. */
-.rec-readd{position:relative; display:flex; justify-content:center; margin:-6px 0 22px;}
-.rec-readd-btn{font-family:'Inter',sans-serif; font-size:.78rem; font-weight:600; color:var(--ink-faint); background:none; border:none; padding:6px 10px; cursor:pointer; border-radius:7px;}
-.rec-readd-btn:hover{color:var(--ink-soft); text-decoration:underline;}
-.rec-readd-menu{display:none; position:absolute; top:100%; left:50%; transform:translateX(-50%); min-width:200px; padding:5px; background:var(--surface); border:1px solid var(--rule); border-radius:10px; box-shadow:var(--shadow); z-index:20;}
-.rec-readd.open #recReaddMenu{display:block;}
 /* One colour per record type, the same on its card and in the archive. They are the close strip's
    tokens, already checked to stay apart from each other; the icon is mixed towards the ink so it
    reads on its tint in both themes. */
@@ -985,9 +989,8 @@ html:has(.modal-overlay.show){overflow:hidden;}
 [data-rec="monthlycosts"]{--rec:var(--cv-result);}
 .rec-ic{flex:none; width:38px; height:38px; display:flex; align-items:center; justify-content:center; border-radius:11px; background:color-mix(in srgb, var(--rec) 20%, var(--surface)); color:color-mix(in srgb, var(--rec) 70%, var(--ink));}
 .rec-card[data-rec]{border-left:3px solid var(--rec); margin-bottom:14px;}
-.rec-card.collapsible[data-rec] .rec-summary:has(.rec-remove-btn){align-items:center; gap:12px; padding:12px 14px 12px 16px; background:color-mix(in srgb, var(--rec) 5%, var(--surface)); border-bottom-color:transparent; transition:background-color .15s;}
+.rec-card.collapsible[data-rec] .rec-summary:has(.rec-remove-btn){align-items:center; gap:12px; padding:12px 14px 12px 16px; background:color-mix(in srgb, var(--rec) 5%, var(--surface)); border-bottom:none; transition:background-color .15s;}
 .rec-card.collapsible[data-rec] .rec-summary:has(.rec-remove-btn):hover{background:color-mix(in srgb, var(--rec) 11%, var(--surface));}
-.rec-card.collapsible[data-rec].open .rec-summary:has(.rec-remove-btn){border-bottom-color:var(--rule);}
 .rec-card.collapsible[data-rec] .rec-summary:has(.rec-remove-btn) h2{padding:0; flex-direction:column; align-items:flex-start; justify-content:center; gap:2px;}
 .rec-card[data-rec] h2 .rc-sub{font-size:.74rem; font-weight:500; text-transform:none; letter-spacing:0; text-align:left;}
 .rec-card.collapsible[data-rec] .rec-summary::before{position:static; order:9; transform:none; flex:none;}
@@ -997,6 +1000,7 @@ html:has(.modal-overlay.show){overflow:hidden;}
 .rec-rename{display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; margin-left:4px; padding:0; border:none; background:none; color:var(--ink-faint); cursor:pointer; vertical-align:middle; transition:opacity .15s, color .15s;}
 .rec-title-txt{display:inline-flex; align-items:center; max-width:100%;}
 .rec-title-txt > button{flex:none;}
+@media (max-width:640px){.rec-card.collapsible[data-rec] .rec-summary:has(.rec-remove-btn){gap:7px; padding-left:12px;} .rec-rename{margin-left:0;}}
 .rec-rename{order:1;}
 .rec-rename:hover{color:var(--gold);}
 @media (hover:hover){.rec-rename{opacity:0;} .rec-summary:hover .rec-rename, .rec-rename:focus-visible{opacity:1;}}
@@ -1007,17 +1011,30 @@ html:has(.modal-overlay.show){overflow:hidden;}
 :is(#view-other, #inlinePanelHost) table.rtable :is(th, td):not(:first-child), :is(#view-other, #inlinePanelHost) table.rtable td:not(:first-child) input{text-align:center;}
 :is(#view-other, #inlinePanelHost) .rec-table-wrap input[type=number]{-moz-appearance:textfield; appearance:textfield;}
 :is(#view-other, #inlinePanelHost) .rec-table-wrap input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0;}
-#view-other .rec-table-wrap{border-radius:10px;}
+/* One edge per card. The table, its fields and the panels inside used to draw their own a few
+   pixels in from the card's, which read as boxes overlapping. Fields show a fill instead. */
+#view-other .rec-card[data-rec]{border-width:0 0 0 3px;}
+:is(#view-other, #inlinePanelHost) .rec-table-wrap{border:none;}
+:is(#view-other, #inlinePanelHost) table.rtable tbody tr:last-child > td, :is(#view-other, #inlinePanelHost) table.rtable tr:has(+ .breakdown-row:last-child[style*="none"]) > td{border-bottom:none;}
+:is(#view-other, #inlinePanelHost) .breakdown-panel{background:none;}
+:is(#view-other, #inlinePanelHost) table.rtable select.mc-round-select, :is(#view-other, #inlinePanelHost) .rc-saver-select{border-color:transparent; background-color:transparent;}
+:is(#view-other, #inlinePanelHost) table.rtable select.mc-round-select:hover, :is(#view-other, #inlinePanelHost) .rc-saver-select:hover{background-color:var(--paper-dim); color:var(--gold);}
+#view-other .rec-actions{margin-top:12px;}
+#view-other .rec-actions > .mini-btn{border-color:transparent; background:var(--gold-bg); color:var(--gold); font-weight:700; border-radius:999px;}
+#view-other .rec-actions > .mini-btn:hover{background:var(--gold); color:var(--surface);}
+#view-other .tech-xfer-field, #view-other .grocery-field input{border-color:transparent; background:var(--paper); box-shadow:none;}
+#view-other .tech-xfer-field:focus-within, #view-other .grocery-field input:not([readonly]):focus{border-color:var(--gold);}
+#view-other .grocery-field input[readonly]{background:none;}
+#view-other table.rtable select.mc-round-select{width:auto;}
+#view-other .tech-fund{margin-top:18px; padding:0; border:none; background:none;}
 .rec-arch{margin:26px 0 22px;}
 .rec-arch-hdr{text-align:center; font-size:.86rem; font-weight:800; color:var(--ink-soft); margin-bottom:10px;}
-.rec-arch-row{display:flex; align-items:center; gap:12px; padding:10px 14px 10px 16px; margin-bottom:8px; border:1px dashed var(--rule); border-radius:12px;}
+.rec-arch-row{display:flex; align-items:center; gap:12px; padding:10px 14px 10px 16px; margin-bottom:8px; background:var(--surface); border-radius:12px;}
 .rec-arch-row .rec-ic{width:32px; height:32px; border-radius:9px;}
 .rec-arch-name{flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; font-size:.9rem; font-weight:700; color:var(--ink);}
 .rec-arch-name small{font-size:.74rem; font-weight:500; color:var(--ink-faint);}
 .rec-arch-restore{flex:none; padding:7px 14px; border:none; border-radius:999px; background:var(--gold-bg); color:var(--gold); font-family:'Inter',sans-serif; font-size:.78rem; font-weight:700; cursor:pointer;}
 .rec-arch-restore:hover{background:var(--gold); color:var(--surface);}
-.rec-readd-menu button{display:block; width:100%; text-align:left; font-family:'Inter',sans-serif; font-size:.85rem; font-weight:600; color:var(--ink); background:none; border:none; padding:8px 10px; border-radius:7px; cursor:pointer;}
-.rec-readd-menu button:hover{background:var(--gold-bg); color:var(--gold);}
 .rec-card.collapsible .rec-body{overflow:hidden; max-height:0; padding:0; transition:max-height .45s cubic-bezier(.4,0,.2,1);}
 .rec-card.collapsible .rec-body-inner{padding:14px 16px;}
 .rec-card h2 .rc-sub{font-size:.66rem; text-transform:uppercase; letter-spacing:.07em; color:var(--ink-soft); font-weight:600;}
@@ -1142,10 +1159,13 @@ html:has(.modal-overlay.show){overflow:hidden;}
 .up-connect-row .lb-field-wide{flex:1; min-width:280px;}
 .up-connect-row .lb-field-wide input{width:100%;}
 .up-accounts{margin-bottom:18px;}
-.up-savers-lbl{font-size:1.05rem; color:var(--ink); font-weight:800; text-align:center; margin:4px 0 12px;}
+/* The savers sit on a surface of their own, so they read as a separate place from the transactions
+   above. Their tiles are the page's colour cut into it, with no outline of their own. */
+.up-accounts:has(.up-savers-grid){margin-top:26px; padding:16px 18px 18px; background:var(--surface); border-radius:18px;}
+.up-savers-lbl{font-size:1.05rem; color:var(--ink); font-weight:800; text-align:center; margin:0 0 12px;}
 .up-savers-grid{display:flex; flex-wrap:wrap; justify-content:center; gap:10px;}
 .up-savers-grid .up-account-chip{flex:0 0 150px; width:150px; min-width:0;}
-.up-account-chip{background:var(--paper-dim); border:1px solid var(--rule); border-radius:10px; padding:10px 12px; position:relative;}
+.up-account-chip{background:var(--paper); border:1px solid transparent; border-radius:10px; padding:10px 12px; position:relative;}
 .up-account-chip.clickable{cursor:pointer; transition:border-color .15s;}
 .up-account-chip.clickable:hover{border-color:var(--gold);}
 /* grab only inside the savers grid - the spending hero isn't reorderable. No
@@ -2479,17 +2499,13 @@ try{
         <div class="rec-actions">
           <button class="mini-btn" id="addMonthlyCostRowBtn">+ Add item</button>
         </div>
-        <div class="sync-note">Pick any flat monthly amount here \u2014 e.g. Public Transport \u2014 to have it apportioned by days remaining on the Budget tab.</div>
+        <div class="sync-note">Pick any flat monthly amount here, like Public Transport, to have it apportioned by days remaining on the Budget tab.</div>
       </div></div>
     </div>
 
     <div class="rec-arch" id="recArchived" style="display:none;">
       <div class="rec-arch-hdr">Archived</div>
       <div id="recArchivedList"></div>
-    </div>
-    <div class="rec-readd" id="recReadd" style="display:none;">
-      <button type="button" class="rec-readd-btn" id="recReaddBtn">+ Add a record type</button>
-      <div class="rec-readd-menu" id="recReaddMenu"></div>
     </div>
 
   </div>
@@ -5296,7 +5312,7 @@ async function maybePromptPreviousMonthClose(){
   try{ seen = JSON.parse(localStorage.getItem(CLOSE_PROMPT_KEY) || '{}'); }catch(e){}
   if(seen.userId === authUserId && seen.month === prev) return;
   try{ localStorage.setItem(CLOSE_PROMPT_KEY, JSON.stringify({userId: authUserId, month: prev})); }catch(e){}
-  const ok = await customConfirm(`${monthLabel(prev)} is over and hasn’t been closed yet. Open it now?`);
+  const ok = await customConfirm(`Close ${monthLabel(prev)}?`, {note: 'It’s over and hasn’t been closed yet.', ok: 'Open it'});
   if(!ok) return;
   await switchToMonth(prev);
   openMonthClosePanel();
@@ -5638,7 +5654,7 @@ async function deleteMonthCloseRecord(id){
   const rec = monthCloses.find(c => c.id === id);
   if(!rec) return;
   const when = new Date(rec.closedAt).toLocaleString('en-AU', {day:'numeric', month:'short', hour:'numeric', minute:'2-digit'});
-  if(!await customConfirm(`Delete the ${money(rec.amount)} close recorded ${when}? Nothing else about ${monthLabel(rec.monthKey)} changes. Undo brings it back until you reload the page.`)) return;
+  if(!await customConfirm(`Delete the ${money(rec.amount)} close?`, {note: `Recorded ${when}. Undo brings it back until you reload the page.`, ok: 'Delete', danger: true})) return;
   toast('Deleting…', {loading: true});
   try{
     await writeWithSession(() => db.deleteMonthCloses(rec.monthKey));
@@ -6461,7 +6477,7 @@ function renderFeatureToggle(feature){
 function refreshAllFeatureVisibility(){
   new Set([...Object.keys(FEATURE_COLUMNS), ...Object.keys(FEATURE_CARD_IDS)]).forEach(renderFeatureToggle);
   renderRecordNames();
-  renderRecReadd();
+  renderRecArchived();
   setupPagerViewPositions();
   updatePagerPosition(false);
   cacheHiddenNavViews();
@@ -6512,7 +6528,7 @@ function startRecordRename(f){
     platformHidden.recordNames = names;
     db.saveSettings({platform_hidden: platformHidden}).catch(() => toast('Couldn’t save that name', {error: true}));
     renderRecordNames();
-    renderRecReadd();
+    renderRecArchived();
     renderPlatformVisRows();
     if(monthData) renderGroups();
     if(monthTemplate) renderTemplateEditor();
@@ -6642,13 +6658,8 @@ function renderRecHeads(){
   });
 }
 function recordCountLabel(n){ return `${n} ${n === 1 ? 'item' : 'items'}`; }
-function renderRecReadd(){
-  const wrap = document.getElementById('recReadd');
-  if(!wrap) return;
+function renderRecArchived(){
   const removed = Object.keys(FEATURE_CARD_IDS).filter(f => !isFeatureVisibleNow(f));
-  wrap.style.display = removed.length ? '' : 'none';
-  if(!removed.length) wrap.classList.remove('open');
-  document.getElementById('recReaddMenu').innerHTML = removed.map(f => `<button type="button" data-readd-record="${f}">${escapeAttr(recordLabel(f))}</button>`).join('');
   // A card switched off in Account settings, or removed before archiving existed, still has its
   // data in the live table. It belongs in this list too, or nothing says it is there.
   const rows = [
@@ -6658,43 +6669,48 @@ function renderRecReadd(){
   document.getElementById('recArchived').style.display = rows.length ? '' : 'none';
   document.getElementById('recArchivedList').innerHTML = rows.map(r => `<div class="rec-arch-row" data-rec="${r.kind}"><span class="rec-ic">${recIconSvg(r.kind)}</span><span class="rec-arch-name">${escapeAttr(recordLabel(r.kind))}<small>${escapeAttr(r.what)}</small></span><button type="button" class="rec-arch-restore" ${r.attr}>Bring back</button></div>`).join('');
 }
-document.getElementById('recReaddBtn').addEventListener('click', (e) => {
-  e.stopPropagation();
-  document.getElementById('recReadd').classList.toggle('open');
-});
-document.addEventListener('click', (e) => {
-  const wrap = document.getElementById('recReadd');
-  if(!wrap.contains(e.target)) wrap.classList.remove('open');
-});
 function revealRecordCard(f){
   const card = document.getElementById(FEATURE_CARD_IDS[f]);
   if(card) setTimeout(() => card.scrollIntoView({behavior:'smooth', block:'start'}), 60);
 }
-// Adding a type back always starts it blank. A card removed before archiving existed still has
-// its old data in the live table, so that is archived on the way in rather than resurfacing.
-document.getElementById('recReaddMenu').addEventListener('click', async (e) => {
-  const b = e.target.closest('[data-readd-record]');
-  if(!b) return;
-  const f = b.dataset.readdRecord;
-  document.getElementById('recReadd').classList.remove('open');
-  let note = '';
-  if(recordHasData(f)){
-    if(recordArchivesAvailable && await archiveRecordData(f)){
-      RECORD_DATA[f].set(RECORD_DATA[f].blank());
-      note = ' — what it held before is under Archived';
-    } else if(!recordArchivesAvailable){
-      note = ', with what it held before (archiving needs the database update)';
-    } else return;
+// What a card held, where it was shown and which archives it had, taken before it is archived or
+// brought back. Only pushed once the change has gone through.
+function recordUndoEntry(f){
+  return {type: 'record', extra: {kind: f, state: platformVisStateFor(f)},
+    snapshot: JSON.parse(JSON.stringify({data: RECORD_DATA[f].get(), archives: recordArchives.filter(a => a.kind === f)}))};
+}
+function pushRecordUndo(entry){
+  undoStack.push(entry);
+  if(undoStack.length > 60) undoStack.shift();
+}
+async function undoRecord(action){
+  const {kind: f, state} = action.extra, {data, archives} = action.snapshot;
+  const extra = recordArchives.filter(a => a.kind === f && !archives.some(x => x.id === a.id));
+  // Same order as archiving and restoring: a row goes back before the card's data is replaced, and
+  // a row is dropped only after what it held is back on the card.
+  try{
+    for(const a of archives.filter(x => !recordArchives.some(r => r.id === x.id))){
+      await writeWithSession(() => db.saveRecordArchive(a));
+      recordArchives.push(a);
+    }
+  }catch(e){
+    undoStack.push(action);
+    toast(`Not undone — ${describeDbError(e, 'record_archives').short}.`, {error: true});
+    return;
   }
-  setFeatureVisState(f, 'both');
-  renderRecReadd();
-  toast(`${recordLabel(f)} added${note}`, note ? {wide:true} : undefined);
-  revealRecordCard(f);
-});
-document.getElementById('recArchivedList').addEventListener('click', async (e) => {
+  recordArchives.sort((a, b) => new Date(a.archivedAt) - new Date(b.archivedAt));
+  RECORD_DATA[f].set(data);
+  setFeatureVisState(f, state);
+  for(const a of extra){
+    try{ await writeWithSession(() => db.deleteRecordArchive(a.id)); recordArchives = recordArchives.filter(x => x.id !== a.id); }catch(e){}
+  }
+  renderRecArchived();
+  toast('Undone');
+}document.getElementById('recArchivedList').addEventListener('click', async (e) => {
   const show = e.target.closest('[data-show-record]');
   if(show){
     const f = show.dataset.showRecord;
+    pushRecordUndo(recordUndoEntry(f));
     setFeatureVisState(f, 'both');
     toast(`${recordLabel(f)} is back`);
     revealRecordCard(f);
@@ -6707,17 +6723,18 @@ document.getElementById('recArchivedList').addEventListener('click', async (e) =
   if(!a) return;
   const f = a.kind, label = recordLabel(f);
   const swapping = recordHasData(f) && isFeatureVisibleNow(f);
-  const ok = await customConfirm(swapping
-    ? `Bring back ${label} (${recordArchiveLabel(a)})? What ${label} holds now is archived in its place.`
-    : `Bring back ${label} (${recordArchiveLabel(a)})?`);
+  const ok = await customConfirm(`Bring back ${label}?`, {
+    note: recordArchiveLabel(a) + (swapping ? '\nWhat it holds now is archived in its place.' : ''), ok: 'Bring back'});
   if(!ok) return;
+  const before = recordUndoEntry(f);
   if(!await archiveRecordData(f)) return;
+  pushRecordUndo(before);
   RECORD_DATA[f].set(JSON.parse(JSON.stringify(a.data)));
   // The archive row goes only after the data is back in the live table: if this delete fails the
   // worst left behind is a duplicate archive, never a restore that lost its source.
   try{ await writeWithSession(() => db.deleteRecordArchive(a.id)); recordArchives = recordArchives.filter(x => x.id !== a.id); }catch(err){}
   setFeatureVisState(f, 'both');
-  renderRecReadd();
+  renderRecArchived();
   toast(`${label} is back`);
   revealRecordCard(f);
 });
@@ -6728,15 +6745,16 @@ async function onRecordRemoveClick(btn){
     toast(`Archiving ${label} needs a one-time database update first, so nothing was changed`, {error:true});
     return;
   }
-  const feeds = f !== 'mtg' ? ' and stops feeding your template' : '';
-  const ok = await customConfirm(has
-    ? `Archive ${label}? It’s cleared from Records${feeds}. Its data stays under “Archived” at the bottom of this tab, ready to bring back as it was.`
-    : `Remove ${label} from Records? It’s empty, so there’s nothing to archive.`);
+  const ok = await customConfirm(has ? `Archive ${label}?` : `Remove ${label}?`, {
+    note: has ? `You can bring it back any time.${f !== 'mtg' ? ' Until then it stops feeding your template.' : ''}` : 'It’s empty. You can turn it back on in Settings.',
+    ok: has ? 'Archive' : 'Remove'});
   if(!ok) return;
+  const before = recordUndoEntry(f);
   if(!await archiveRecordData(f)) return;
+  pushRecordUndo(before);
   if(has) RECORD_DATA[f].set(RECORD_DATA[f].blank());
   setFeatureVisState(f, 'neither');
-  renderRecReadd();
+  renderRecArchived();
   toast(has ? `${label} archived` : `${label} removed`);
 }// Applies a feature flag change to the CURRENTLY LOADED session's live UI - shared by the
 // self-toggle switches (Account settings etc, always your own account) and the admin
@@ -7846,7 +7864,7 @@ function ensureCategoryColumns(){
 }
 async function restoreTemplateOrder(){
   if(!monthData || !monthTemplate) return;
-  const ok = await customConfirm('Reorder this month\u2019s categories to match your template\u2019s order?');
+  const ok = await customConfirm('Restore template order?', {note: 'This month’s categories go back to your template’s order.', ok: 'Restore'});
   if(!ok) return;
   const usedIds = new Set();
   const newOrder = [];
@@ -9070,7 +9088,7 @@ document.getElementById('templateCard').addEventListener('click', async (e) => {
   }
   const delCat = e.target.closest('[data-tpl-del-cat]');
   if(delCat){
-    if(await customConfirm('Remove this category from your template?')){
+    if(await customConfirm('Remove this category from your template?', {ok: 'Remove', danger: true})){
       monthTemplate.categories = monthTemplate.categories.filter(c=>c.id!==delCat.dataset.tplDelCat);
       renderTemplateEditor();
       scheduleTemplateSave();
@@ -9195,6 +9213,7 @@ function undo(){
   const action = undoStack.pop();
   if(!action){ toast('Nothing to undo'); return; }
   if(action.type==='close'){ closeUndoChain = closeUndoChain.then(() => undoClose(action)); return; }
+  if(action.type==='record'){ closeUndoChain = closeUndoChain.then(() => undoRecord(action)); return; }
   if(action.type==='month'){
     settings.currentMonth = action.extra.monthKey;
     saveSettings();
@@ -9478,7 +9497,7 @@ document.getElementById('view-ledger').addEventListener('focusout', async (e) =>
   if(!t.value.trim() || !monthData) return;
   const similar = findSimilarPrevItemName(t.value);
   if(!similar) return;
-  const ok = await customConfirm(`Did you mean "${similar}" from last month? Using the same name keeps this item's price tracked correctly from month to month.`);
+  const ok = await customConfirm(`Did you mean “${similar}”?`, {note: 'Using last month’s name keeps its price history together.', ok: 'Use it'});
   if(ok){
     const item = findList(t.dataset.cat)?.find(i=>i.id===t.dataset.item);
     if(item){ item.name = similar; scheduleSave(); }
@@ -9772,7 +9791,7 @@ document.getElementById('view-ledger').addEventListener('click', async (e) => {
     const removedId = delCat.dataset.delCat;
     const cat = monthData.categories.find(c=>c.id===removedId);
     const isEmpty = !cat || cat.items.every(i => !i.name.trim() && !Number(i.amount));
-    const proceed = isEmpty || await customConfirm(`Delete "${cat ? cat.name : 'this category'}" and all its lines?`);
+    const proceed = isEmpty || await customConfirm(`Delete ${cat && cat.name ? `“${cat.name}”` : 'this category'}?`, {note: 'All its lines go too.', ok: 'Delete', danger: true});
     if(proceed){
       pushUndo('month', monthData, {monthKey: settings.currentMonth});
       // A category takes its items with it, so their transactions need releasing too.
@@ -9888,7 +9907,7 @@ document.getElementById('unusedLinesOk').addEventListener('click', () => {
 });
 document.getElementById('restoreFromTemplateBtn').addEventListener('click', async () => {
   if(!monthData) return;
-  const ok = await customConfirm(`Replace everything in ${monthLabel(settings.currentMonth)} with your template? This overwrites all amounts, charged status, and notes for this month with your template's defaults.`);
+  const ok = await customConfirm(`Replace ${monthLabel(settings.currentMonth)}?`, {note: 'Its amounts, crossed-off lines and notes are overwritten with your template.', ok: 'Replace', danger: true});
   if(!ok) return;
   pushUndo('month', monthData, {monthKey: settings.currentMonth});
   monthData = buildFromTemplate();
@@ -9898,7 +9917,7 @@ document.getElementById('restoreFromTemplateBtn').addEventListener('click', asyn
 });
 document.getElementById('clearMonthBtn').addEventListener('click', async () => {
   if(!monthData) return;
-  const ok = await customConfirm(`Clear all data for ${monthLabel(settings.currentMonth)}? This removes every category, amount, and note you've entered for this month. You can undo this with Ctrl+Z right after.`);
+  const ok = await customConfirm(`Clear ${monthLabel(settings.currentMonth)}?`, {note: 'Every category, amount and note goes. You can undo it right after.', ok: 'Clear', danger: true});
   if(!ok) return;
   pushUndo('month', monthData, {monthKey: settings.currentMonth});
   // Back to the same "No entries yet" state an untouched month starts in, rather than a
@@ -9916,7 +9935,7 @@ document.getElementById('clearMonthBtn').addEventListener('click', async () => {
 });
 document.getElementById('useAsTemplateBtn').addEventListener('click', async () => {
   if(!monthData) return;
-  if(!await customConfirm('This replaces your current template with this month\u2019s categories, items, and goal. Continue?')) return;
+  if(!await customConfirm('Replace your template?', {note: 'It takes this month’s categories, lines and goal instead.', ok: 'Replace', danger: true})) return;
   monthTemplate = {
     // The pay-target mark lives only on the template, so carry it across by name or replacing the
     // template would silently switch off pay auto-assignment.
@@ -10691,12 +10710,15 @@ function findUpSpendingAccount(accounts){
       || accounts.find(a => a.attributes.accountType === 'TRANSACTIONAL')
       || null;
 }
-function customConfirm(message){
+function customConfirm(title, {note = '', ok = 'Continue', danger = false} = {}){
   return new Promise((resolve) => {
     const overlay = document.getElementById('customConfirmOverlay');
-    document.getElementById('customConfirmMsg').textContent = message;
+    document.getElementById('customConfirmMsg').textContent = title;
+    document.getElementById('customConfirmNote').textContent = note;
     overlay.classList.add('show');
     const okBtn = document.getElementById('customConfirmOk');
+    okBtn.textContent = ok;
+    okBtn.classList.toggle('danger', danger);
     const cancelBtn = document.getElementById('customConfirmCancel');
     const cleanup = (result) => {
       overlay.classList.remove('show');
@@ -10808,9 +10830,10 @@ async function offerRefileMisfiled(){
   const undatable = moves.undatable ? moves.undatable.length : 0;
   if(!moves.length) return false;
   const ok = await customConfirm(
-    `${moves.length} transaction${moves.length>1?'s':''} now belong${moves.length>1?'':'s'} to a different period. `
-    + `Move ${moves.length>1?'them':'it'} and update both periods' totals?`
-    + (undatable ? `\n\n${undatable} older one${undatable>1?'s are':' is'} from before your earliest loaded pay, so ${undatable>1?'they':'it'} can’t be placed in a cycle — ${undatable>1?'they’ll':'it’ll'} be left alone. Load a wider timeframe on the Up tab first if you want ${undatable>1?'them':'it'} included.` : ''));
+    `Move ${moves.length} transaction${moves.length>1?'s':''}?`, {
+    note: `${moves.length>1?'They now belong to different periods':'It now belongs to a different period'}. The totals on both sides update.`
+      + (undatable ? `\n\n${undatable} older one${undatable>1?'s stay':' stays'} put, from before your earliest loaded pay. Load more on the Up tab first to include ${undatable>1?'them':'it'}.` : ''),
+    ok: 'Move'});
   if(!ok){ dismissToast(); return false; }
   // Stays up with its bar running until the writes land - a re-file touches several months
   // and saves each, so there's a real wait to account for.
@@ -11012,7 +11035,7 @@ document.getElementById('periodModeGroup').addEventListener('click', async (e) =
   }
 });
 document.getElementById('balanceBarAmt').addEventListener('click', async () => {
-  const ok = await customConfirm('Enter this balance manually? It\u2019ll be used instead of your live Up balance until you switch back.');
+  const ok = await customConfirm('Enter this balance yourself?', {note: 'It’s used instead of your live balance until you switch back.', ok: 'Enter it'});
   if(!ok) return;
   const amtEl = document.getElementById('balanceBarAmt');
   const input = document.getElementById('balanceManualInput');
@@ -15367,8 +15390,9 @@ document.getElementById('acctSaveBtn').addEventListener('click', async () => {
 </script>
 
 <div class="modal-overlay" id="customConfirmOverlay">
-  <div class="modal-box">
-    <div class="modal-msg" id="customConfirmMsg"></div>
+  <div class="modal-box confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="customConfirmMsg" aria-describedby="customConfirmNote">
+    <div class="confirm-title" id="customConfirmMsg"></div>
+    <div class="confirm-note" id="customConfirmNote"></div>
     <div class="modal-actions">
       <button class="mini-btn" id="customConfirmCancel">Cancel</button>
       <button class="mini-btn gold" id="customConfirmOk">Continue</button>
