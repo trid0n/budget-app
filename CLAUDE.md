@@ -3131,3 +3131,8 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     still to pay" are plain rows. The two kept-back lines open to a small table: a check's `rows`
     (`{label, sub, value}`) plus `notes`. The runway's rows add up to its figure exactly, so a new term
     in `spendRunwayInfo` needs a row too. Section headings are centred.
+161. **Kept-back details are in one quiet style, and every `.mc-fold` slides.** Item 160's table was
+    still "busy": the date tag, bright values and grey footnote are gone, along with the daily rate, the
+    auto-transfer total and the marked-pay-line note. Only "paid from its saver" survives as a note. The
+    slide is one document click handler animating the `<details>` height, ended by a timer; a press
+    part-way turns round, and reduced motion gets the native open/close.
