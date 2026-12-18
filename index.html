@@ -1447,6 +1447,8 @@ body.saver-dragging-active{user-select:none; -webkit-user-select:none;}
 .tx-assign-item{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 14px; cursor:pointer; font-size:.85rem; border-top:1px solid var(--rule);}
 .tx-assign-item:hover{background:var(--paper-dim);}
 .tx-assign-item.current{background:var(--gold-bg); box-shadow:inset 3px 0 0 var(--gold);}
+.tx-assign-cat-hdr.from-tpl{color:var(--gold); background:var(--gold-bg);}
+.tx-assign-item.from-tpl{box-shadow:inset 3px 0 0 color-mix(in srgb, var(--gold) 45%, transparent);}
 .tx-assign-item-name{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
 .tx-assign-item-amt{color:var(--ink-faint); flex-shrink:0; font-variant-numeric:tabular-nums;}
 .tx-assign-empty{padding:20px 14px; color:var(--ink-faint); font-size:.85rem; text-align:center;}
@@ -12087,8 +12089,23 @@ function renderTxAssignList(filterTerm){
   // them, and picking one recreates it in the same category with the right name rather than
   // leaving you to retype it. Only categories that still exist this month, so there's never a
   // suggestion with nowhere to go.
+  // Nothing in this month fits, so offer the template's own lines: picking one puts it back in
+  // the month, budget and all, and assigns to it.
+  const fromTemplate = new Set();
+  if(term.length >= 2 && !anyShown && monthTemplate){
+    const rows = [{id:'income', name:'Income', items: monthTemplate.income || []}, ...(monthTemplate.categories || [])]
+      .flatMap(c => (c.items || []).filter(i => (i.name||'').trim() && [i.name, c.name].some(n => (n||'').toLowerCase().includes(term))).map(i => ({c, i})));
+    if(rows.length){
+      anyShown = true;
+      html += `<div class="tx-assign-cat-hdr from-tpl"><span>⧉</span> In your template, not in ${escapeAttr(monthLabel(settings.currentMonth).split(' ')[0])}</div>`;
+      html += rows.slice(0, 8).map(({c, i}) => {
+        fromTemplate.add(i.name.trim().toLowerCase());
+        return `<div class="tx-assign-item from-tpl" data-tpl-line="${escapeAttr(i.id)}"><span class="tx-assign-item-name">${escapeAttr(i.name)}</span><span class="tx-assign-item-amt">${escapeAttr(c.name)} · ${money(i.amount||0)}</span></div>`;
+      }).join('');
+    }
+  }
   if(term.length >= 2 && prevMonthCompareData){
-    const here = new Set();
+    const here = new Set(fromTemplate);
     monthData.categories.forEach(c => c.items.forEach(i => here.add((i.name||'').trim().toLowerCase())));
     const fromLast = [];
     prevMonthCompareData.categories.forEach(pc => {
@@ -12504,9 +12521,9 @@ function applyBulkAssignIfSelected(primaryTxId, catId, itemId, itemName){
   });
   return count;
 }
-function completeTxAssignment(catId, itemId, itemName){
+function completeTxAssignment(catId, itemId, itemName, undoTaken){
   if(!txAssignCurrent || !monthData) return;
-  pushUndo('month', monthData, {monthKey: settings.currentMonth});
+  if(!undoTaken) pushUndo('month', monthData, {monthKey: settings.currentMonth});
   if(!assignTxToItem(txAssignCurrent.id, txAssignCurrent.amt, txAssignCurrent.desc, txAssignCurrent.date, catId, itemId, itemName)) return;
   const cat = findCatById(catId);
   // Read before applyBulkAssignIfSelected, which clears the selection below: a month chosen in
@@ -12807,12 +12824,39 @@ document.getElementById('txAssignMonthPick').addEventListener('change', async (e
   await moveTxsToMonth([id], to);
 });
 document.getElementById('txAssignList').addEventListener('click', (e) => {
+  const tplLine = e.target.closest('[data-tpl-line]');
+  if(tplLine){ assignToTemplateLine(tplLine.dataset.tplLine); return; }
   const create = e.target.closest('[data-create-cat]');
   if(create){ createAndAssignItem(create.dataset.createCat, (create.dataset.createName||'').trim()); return; }
   const row = e.target.closest('[data-assign-item]');
   if(!row) return;
   completeTxAssignment(row.dataset.assignCat, row.dataset.assignItem, row.dataset.assignName);
 });
+function assignToTemplateLine(tplItemId){
+  if(!txAssignCurrent || !monthData) return;
+  const isIncome = monthTemplate.income.some(i => i.id === tplItemId);
+  const tplCat = isIncome ? null : monthTemplate.categories.find(c => c.items.some(i => i.id === tplItemId));
+  const tpl = (isIncome ? monthTemplate.income : tplCat ? tplCat.items : []).find(i => i.id === tplItemId);
+  if(!tpl) return;
+  pushUndo('month', monthData, {monthKey: settings.currentMonth});
+  let cat = null;
+  if(!isIncome){
+    const same = s => (s||'').trim().toLowerCase();
+    cat = monthData.categories.find(c => same(c.name) === same(tplCat.name));
+    if(!cat){
+      cat = {id: uid(), name: tplCat.name, col: tplCat.col, ...(tplCat.emoji != null ? {emoji: tplCat.emoji} : {}), items: []};
+      monthData.categories.push(cat);
+    }
+  }
+  const catId = isIncome ? 'income' : cat.id;
+  const item = {id: uid(), name: tpl.name, amount: Number(tpl.amount)||0, planned: Number(tpl.amount)||0, charged: false};
+  // A line a table feeds is worth what its table says now, not the template's flat figure.
+  const now = templateAmountForItem(catId, item);
+  if(now !== null) item.amount = now;
+  (isIncome ? monthData.income : cat.items).push(item);
+  completeTxAssignment(catId, item.id, item.name, true);
+  refreshInsertDropdowns();
+}
 function createAndAssignItem(catId, name){
   if(!txAssignCurrent || !monthData) return;
   if(!name){ toast('Enter a name for the new item'); return; }
