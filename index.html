@@ -4136,16 +4136,43 @@ function flushPendingSaves(){
 window.addEventListener('pagehide', () => { saveLog('pagehide', {pendingMonthSave: !!saveTimer}); flushPendingSaves(); });
 document.addEventListener('visibilitychange', () => {
   if(document.visibilityState === 'hidden'){ hiddenSince = Date.now(); saveLog('hidden', {pendingMonthSave: !!saveTimer}); flushPendingSaves(); }
-  else { refreshFromServerOnReturn(); pullLiveChange(); }
+  else { catchUpOnReturn(); pullLiveChange(); }
 });
 // bfcache restore (the usual way a backgrounded phone browser comes back) doesn't always fire
 // visibilitychange, but always fires this.
-window.addEventListener('pageshow', (e) => { if(e.persisted) refreshFromServerOnReturn(); });
+window.addEventListener('pageshow', (e) => { if(e.persisted) catchUpOnReturn(); });
 // A desktop window sitting behind others is still "visible", so visibilitychange never fires
 // while the phone is being used - and the desktop went on showing what it read at load. Losing
 // and regaining focus is the signal that does fire, under the same 15s rule.
 window.addEventListener('blur', () => { if(document.visibilityState === 'visible') hiddenSince = Date.now(); });
-window.addEventListener('focus', () => refreshFromServerOnReturn());
+window.addEventListener('focus', () => catchUpOnReturn());
+async function catchUpOnReturn(){
+  reloadIfNewVersion(3000);
+  const read = await refreshFromServerOnReturn();
+  checkBank({fresh: read === true});
+}
+// Nothing else ever fetches the app itself again. A phone reopening it from memory went on running
+// whatever was live days ago, and worked its figures out by rules the computer had already dropped.
+let runningVersion = null, versionCheckedAt = 0;
+async function reloadIfNewVersion(quietMs){
+  if(!appReady || Date.now() - versionCheckedAt < 60000) return;
+  versionCheckedAt = Date.now();
+  try{
+    const res = await fetch(location.pathname, {method: 'HEAD', cache: 'no-store'});
+    const v = res.ok && (res.headers.get('etag') || '').replace(/^W\//, '');
+    if(!v) return;
+    if(!runningVersion){ runningVersion = v; return; }
+    if(v === runningVersion) return;
+    const busy = document.querySelector('.modal-overlay.show') || dragMode || monthCloseEditing || Date.now() - lastInputAt < quietMs
+      || saveTimer || templateSaveTimer || monthDirty || templateDirty || txDirty || pendingMonthSaves.size
+      || [...tableSaveChains.values()].some(st => st.busy);
+    if(busy){ versionCheckedAt = 0; return; }
+    // Once per version, so a server that can't settle on an answer is never a reload loop.
+    if(sessionStorage.getItem('reloadedFor') === v) return;
+    sessionStorage.setItem('reloadedFor', v);
+    location.reload();
+  }catch(e){ /* offline - the next check asks again */ }
+}
 // loadEverything() runs exactly once, at init, and nothing else ever re-reads the database - so
 // a tab left open on the desktop showed whatever was true when it was opened, however long ago.
 // A change made on the phone was invisible there until a manual reload, and the first edit on
@@ -4156,7 +4183,7 @@ window.addEventListener('focus', () => refreshFromServerOnReturn());
 // whatever was being typed. Long enough to be someone else's edit, short enough to catch
 // picking the phone up and putting it down.
 const REFRESH_AFTER_HIDDEN_MS = 15000;
-let appReady = false, refreshOnReturnBusy = false, hiddenSince = 0;
+let appReady = false, refreshOnReturnBusy = false, hiddenSince = 0, apportionedOn = null;
 function serverSignature(){
   return JSON.stringify([[...serverMonths].sort(), [...serverTx].sort(), serverTemplate]);
 }
@@ -4206,7 +4233,11 @@ async function refreshFromServerOnReturn(live){
     saveLog('refresh.return', {key: settings.currentMonth});
     applyTheme();
     refreshAllFeatureVisibility();
+    recomputeEffectivePeriod();
     await switchToMonth(settings.currentMonth);
+    // Groceries and the like are a share of the days LEFT, so a screen open since yesterday is a
+    // day out until they are worked out again.
+    if(apportionedOn !== todayIso()){ apportionedOn = todayIso(); updateGroceryTotal(); syncMonthlyCostsToTemplate(); }
     renderTemplateEditor();
     renderTechRows(); renderGroceryRows(); renderMtgRows(); renderMonthlyCostRows();
     const ge = document.getElementById('groceryEatOut'); if(ge) ge.value = grocery.eatOut || 0;
@@ -8401,35 +8432,47 @@ function PAYS_PER_YEAR(days){ return days === 30 ? 12 : Math.round(365.25 / days
 let payScheduleCache = {sig: null, val: null};
 function payScheduleForYear(){
   const payLine = payTargetTemplateItem();
-  const sig = `${upTransactions.length}|${cachedPayDates().length}|${annualIncome}|${payCadenceDays}|${todaysEffectiveMonthKey}|${upIncomeSourceKey}|${settings.periodMode}|${txAssignmentsVersion}|${payLine ? payLine.name : ''}`;
+  const sig = `${upIncomeSourceLabel}|${upTransactions.length}|${cachedPayDates().length}|${annualIncome}|${payCadenceDays}|${todaysEffectiveMonthKey}|${upIncomeSourceKey}|${settings.periodMode}|${txAssignmentsVersion}|${payLine ? payLine.name : ''}`;
   if(payScheduleCache.sig === sig) return payScheduleCache.val;
   const val = computePayScheduleForYear();
   payScheduleCache = {sig, val};
   return val;
 }
-// Fallback anchor for the pay run: the most recent transaction attributed to the template's marked
-// pay line. The ordinary anchor comes from the linked Up income source, which goes quiet the moment
-// the payer changes - a new job pays in under a different name, so isIncomeSourceTx matches nothing
-// and knownPayOccurrences() is empty. With no anchor the schedule has no dates at all, so the close
-// panel could not say when the next pay lands and kept nothing back for it.
-// Read out of txAssignments because item_name IS a column on that table: it survives a reload and
-// spans every month, unlike a month's item id. Assignments to an income line are credits by
-// construction, which is just as well - txAmt is stored absolute, so direction isn't recoverable.
-// Nothing is assumed without the $ mark: there is no way to tell the job's line from a parent's
-// contribution, the same rule incomeSourceTargetForTx already follows.
-function payAnchorFromPayLine(){
-  const line = payTargetTemplateItem();
-  const want = line ? (line.name || '').trim().toLowerCase() : '';
-  if(!want) return [];
-  let best = 0;
+// Pays as the shared budget records them. The schedule has to be built from these rather than from
+// the transactions or cached dates on this device: those depend on the timeframe each one has open,
+// and two devices starting the run from different pays kept back different amounts.
+// `source` is the linked income source, `line` whatever sits on the template's marked pay line.
+// The line takes over once the source goes quiet, which is what a change of employer looks like: the
+// new one pays in under another name. Nothing is assumed without the $ mark, since there is no way
+// to tell the job's line from a parent's contribution.
+let sharedPaysCache = {sig: null, val: null};
+function sharedPays(){
+  const marked = payTargetTemplateItem();
+  const want = marked ? (marked.name || '').trim().toLowerCase() : '';
+  const sig = `${txAssignmentsVersion}|${upIncomeSourceKey}|${upIncomeSourceLabel}|${want}|${payCadenceDays}`;
+  if(sharedPaysCache.sig === sig) return sharedPaysCache.val;
+  const source = [], line = [];
   for(const id in txAssignments){
     const a = txAssignments[id];
-    if(!a || a.excluded || !a.date) continue;
-    if((a.itemName || '').trim().toLowerCase() !== want) continue;
-    const t = new Date(a.date).getTime();
-    if(t > best) best = t;
+    // The amount is stored without its sign, so being on an income line is what says money came in.
+    if(!a || a.excluded || !a.date || a.catId !== 'income') continue;
+    const pay = {t: new Date(a.date).getTime(), amt: Number(a.txAmt) || 0};
+    if(isNaN(pay.t)) continue;
+    if(isIncomeSourcePay(a.desc, a.txAmt)) source.push(pay);
+    if(want && (a.itemName || '').trim().toLowerCase() === want) line.push(pay);
   }
-  return best ? [best] : [];
+  const newest = list => list.reduce((m, p) => Math.max(m, p.t), 0);
+  const quiet = newest(line) - newest(source) > (payCadenceDays || 14) * 1.5 * DAY_MS;
+  const fromLine = line.length > 0 && (!source.length || quiet);
+  // One a day: a pay split in two is still one payday.
+  const days = new Map();
+  (fromLine ? line : source).sort((a, b) => a.t - b.t).forEach(p => {
+    const k = new Date(p.t).toDateString(), had = days.get(k);
+    if(had) had.amt += p.amt; else days.set(k, {...p});
+  });
+  const val = {pays: [...days.values()], source: source.map(p => p.t), fromLine};
+  sharedPaysCache = {sig, val};
+  return val;
 }
 function computePayScheduleForYear(){
   const cadence = [7, 14, 28, 30].includes(payCadenceDays) ? payCadenceDays : 14;
@@ -8438,19 +8481,19 @@ function computePayScheduleForYear(){
   // Observed pays are only a fallback for the AMOUNT now. The cadence is stated, so nothing here
   // waits on a second pay to have something to say - which is what this used to do, and it meant
   // typing your salary in bought you nothing until a fortnight had passed.
-  const observed = upTransactions.filter(t => isValidUpTx(t) && isIncomeSourceTx(t))
-    .map(t => parseFloat(t.attributes.amount.value)).filter(n => n > 0).sort((a, b) => a - b);
+  const shared = sharedPays();
+  const observed = (shared.pays.length ? shared.pays.map(p => p.amt)
+    : upTransactions.filter(t => isValidUpTx(t) && isIncomeSourceTx(t)).map(t => parseFloat(t.attributes.amount.value)))
+    .filter(n => n > 0).sort((a, b) => a - b);
   const perPay = statedAnnual ? statedAnnual / annualPays
     : (observed.length ? observed[Math.floor(observed.length / 2)] : 0);
 
   // One pay is the whole requirement: it anchors the run so the chart can say WHICH months carry
   // the extra. Without any, everything but that is still answerable.
-  let known = knownPayOccurrences().slice().sort((a, b) => a - b);
-  // Only when the income source has nothing to offer, so a linked source stays authoritative.
-  const fromPayLine = known.length ? [] : payAnchorFromPayLine();
-  if(fromPayLine.length) known = fromPayLine;
+  // What this device has loaded only counts while no pay has been filed anywhere.
+  const known = shared.pays.length ? shared.pays.map(p => p.t) : knownPayOccurrences().slice().sort((a, b) => a - b);
   const base = {cadence, annualPays, perPay, stated: !!statedAnnual, observedCount: observed.length,
-    anchorFromPayLine: !!fromPayLine.length};
+    anchorFromPayLine: shared.fromLine};
   if(!known.length) return {...base, enough: false, knownCount: 0};
 
   const startKey = todaysEffectiveMonthKey || dateToKey(new Date());
@@ -10287,7 +10330,9 @@ async function jumpToUpTransaction(txId){
   activateTab('up');
   if(!upToken){ toast('Connect Up Bank first.'); return; }
   let tx = upTransactions.find(t => t.id === txId);
-  if(!tx && (upTxTimeframe !== 'all' || upPayCycleFilter)){
+  // Loaded is not the same as listed: the timeframe on screen may leave it out.
+  const listed = tx && inUpTimeframe(tx) && (!upPayCycleFilter || visibleUpTransactions().includes(tx));
+  if(!listed && (upTxTimeframe !== 'all' || upPayCycleFilter)){
     clearAllTimeframeActive();
     const allBtn = document.querySelector('#upTxMorePanel [data-tf="all"]');
     if(allBtn) allBtn.classList.add('active');
@@ -11131,13 +11176,48 @@ document.getElementById('balanceUseLiveLink').addEventListener('click', () => {
   renderBalanceModeToggle();
   updateSummary();
 });
-async function refreshUpSpendingBalance(){
-  if(!upToken) return;
+// The balance and the transactions behind it only ever change together. Updating the balance alone
+// left an open screen showing a purchase as gone from the account AND still to pay, until it was
+// reloaded - so it disagreed with whichever device had just been opened.
+let bankBusy = false, bankSeenBalance = null, bankCheckedAt = 0;
+async function checkBank(opts){
+  if(!upToken || bankBusy || Date.now() - bankCheckedAt < 5000) return;
+  bankBusy = true; bankCheckedAt = Date.now();
   try{
-    const res = await upFetch('/accounts');
-    const acc = findUpSpendingAccount(res.data);
-    if(acc){ upSpendingBalance = parseFloat(acc.attributes.balance.value); lastKnownUpBalance = upSpendingBalance; db.saveSettings({ last_up_balance: upSpendingBalance }).catch(()=>{}); updateSummary(); }
-  }catch(e){ /* silent here - Dashboard tab surfaces the real error if the user checks there */ }
+    const accounts = (await upFetch('/accounts')).data || [];
+    const acc = findUpSpendingAccount(accounts);
+    if(!acc) return;
+    const balance = parseFloat(acc.attributes.balance.value);
+    accounts.forEach(a => { if(a.attributes.displayName) upAccountNameCache[a.id] = a.attributes.displayName; });
+    const savers = accounts.filter(a => a.id !== acc.id).map(a => ({id: a.id, name: a.attributes.displayName || '', balance: parseFloat(a.attributes.balance.value)}));
+    const saversMoved = JSON.stringify(savers) !== JSON.stringify(upSaverAccounts);
+    if(balance === bankSeenBalance && !saversMoved) return;
+    upSpendingAccountId = acc.id;
+    let recent = null;
+    if(balance !== bankSeenBalance){
+      const now = new Date();
+      recent = await loadTransactionsForRange(new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString(), null, {pageSize: 100, maxPages: 10});
+    }
+    if(!(opts && opts.fresh)){
+      // Filing a new transaction saves the whole month, so what is here has to be current first.
+      // Anything in the way of that (typing, an open dialog) leaves it all for the next check.
+      if(Date.now() - lastTypedAt < 3000 || dragMode || monthCloseEditing) return;
+      if(!await refreshFromServerOnReturn(true)) return;
+    }
+    if(recent){
+      upRecent = recent;
+      upTransactions = mergeUpTx(recent, upTransactions);
+      bankSeenBalance = balance;
+    }
+    upSpendingBalance = lastKnownUpBalance = balance;
+    upSaverAccounts = savers;
+    db.saveSettings({ last_up_balance: balance }).catch(()=>{});
+    syncRecurringBalancesFromSavers();
+    renderTechFund();
+    if(upTransactions.length) renderUpTxList();
+    applyUpDataToAllViews();
+  }catch(e){ /* silent here - the Up tab surfaces the real error if the user checks there */ }
+  finally{ bankBusy = false; }
 }
 let upTokenRowExpanded = false;
 function renderUpConnectState(){
@@ -11183,6 +11263,21 @@ async function upFetch(path){
   return res.json();
 }
 let upTransactions = [];
+// Everything since the start of last month, whatever timeframe the Up tab is showing. The figures
+// and the automatic filing read upTransactions, and that used to hold only what this device
+// happened to have open. inUpTimeframe() keeps the extra ones out of the list itself.
+let upRecent = [];
+function mergeUpTx(list, more){
+  const seen = new Set(), out = [];
+  [...list, ...(more || upRecent)].forEach(t => { if(!seen.has(t.id)){ seen.add(t.id); out.push(t); } });
+  return out.sort((a, b) => new Date(b.attributes.createdAt) - new Date(a.attributes.createdAt));
+}
+function inUpTimeframe(t){
+  if(upPayCycleFilter || upTxTimeframe === 'all') return true;
+  const q = new URLSearchParams(upTxSinceParam()), at = new Date(t.attributes.createdAt);
+  const since = q.get('filter[since]'), until = q.get('filter[until]');
+  return (!since || at >= new Date(since)) && (!until || at <= new Date(until));
+}
 // Ctrl/Cmd-click a transaction row to build a multi-selection - the next assign/confirm/
 // exclude action performed on one of these applies the same outcome to all of them. See
 // applyBulkAssignIfSelected and the exclude handler in the #upTxList click listener.
@@ -11274,7 +11369,7 @@ async function fetchUpTransactionsFresh(){
   try{
     document.getElementById('upTxList').innerHTML = '<div class="pc-faint" style="padding:12px; text-align:center;">Loading transactions\u2026</div>';
     const txRes = await upFetch(`${upSpendingAccountId ? `/accounts/${upSpendingAccountId}/transactions` : '/transactions'}?page[size]=50${upTxSinceParam()}`);
-    upTransactions = (txRes.data||[]).filter(isValidUpTx);
+    upTransactions = mergeUpTx((txRes.data||[]).filter(isValidUpTx));
     upTxNextUrl = (txRes.links && txRes.links.next) || null;
     // Only the short ranges page themselves out in full. The Up tab's "Last month" button is
     // data-tf="1" - the old condition tested for 'lastmonth', which no button actually uses, so
@@ -11287,7 +11382,7 @@ async function fetchUpTransactionsFresh(){
       while(upTxNextUrl && pagesLoaded < maxPages){
         document.getElementById('upTxList').innerHTML = `<div class="pc-faint" style="padding:12px; text-align:center;">Loading transactions\u2026 (${upTransactions.length} so far)</div>`;
         const nextRes = await upFetch(upTxNextUrl);
-        upTransactions = upTransactions.concat((nextRes.data||[]).filter(isValidUpTx));
+        upTransactions = mergeUpTx(upTransactions, (nextRes.data||[]).filter(isValidUpTx));
         upTxNextUrl = (nextRes.links && nextRes.links.next) || null;
         pagesLoaded++;
       }
@@ -11342,7 +11437,7 @@ function getIncomeSourceOccurrences(){
 // rather than firing its own network request, so it's cheap to call liberally.
 function recomputeEffectivePeriod(){
   if(settings.periodMode !== 'paycycle'){ todaysEffectiveMonthKey = dateToKey(new Date()); return; }
-  const occurrences = getIncomeSourceOccurrences();
+  const occurrences = knownPayOccurrences();
   if(!occurrences.length){ todaysEffectiveMonthKey = dateToKey(new Date()); return; }
   todaysEffectiveMonthKey = addMonths(dateToKey(new Date(occurrences[0])), 1);
 }
@@ -11376,7 +11471,7 @@ function cachePayDates(times){
 // way the budget is being kept.
 function knownPayOccurrences(){
   const seen = new Set();
-  return [...getIncomeSourceOccurrences(), ...cachedPayDates()]
+  return [...getIncomeSourceOccurrences(), ...cachedPayDates(), ...sharedPays().source]
     .filter(t => seen.has(t) ? false : (seen.add(t), true))
     .sort((a, b) => b - a);
 }
@@ -11770,7 +11865,8 @@ let upTxOnlyIds = null;
 // Which transactions are on screen right now, after search and filters.
 function visibleUpTransactions(){
   const term = upTxSearchTerm.trim().toLowerCase();
-  let filtered = term ? upTransactions.filter(t => txMatchesSearchTerm(t, term)) : upTransactions;
+  let filtered = upTransactions.filter(inUpTimeframe);
+  if(term) filtered = filtered.filter(t => txMatchesSearchTerm(t, term));
   // First, and before the cover/income/cycle filters: this is an explicit "show me these",
   // and a transaction one of those would otherwise hide still needs assigning.
   if(upTxOnlyIds) return upTransactions.filter(t => upTxOnlyIds.has(t.id));
@@ -12020,7 +12116,7 @@ async function loadMoreUpTransactions(){
   btn.disabled = true; btn.textContent = 'Loading…';
   try{
     const res = await upFetch(upTxNextUrl);
-    upTransactions = upTransactions.concat((res.data||[]).filter(isValidUpTx));
+    upTransactions = mergeUpTx(upTransactions, (res.data||[]).filter(isValidUpTx));
     upTxNextUrl = (res.links && res.links.next) || null;
     renderUpTxList();
   }catch(e){
@@ -12057,7 +12153,7 @@ async function loadAllUpPages(){
       const res = await upFetch(url);
       // The timeframe changed while this page was on its way, so it belongs to the old one.
       if(upTxNextUrl !== url) continue;
-      upTransactions = upTransactions.concat((res.data||[]).filter(isValidUpTx));
+      upTransactions = mergeUpTx(upTransactions, (res.data||[]).filter(isValidUpTx));
       upTxNextUrl = (res.links && res.links.next) || null;
       // Shown as they turn up, since a long range takes a while. Not every page: each is a full redraw.
       if(upTxNextUrl && page % 5 === 0) renderUpTxList();
@@ -12122,6 +12218,11 @@ document.getElementById('upIncomeOnlyToggle').addEventListener('click', () => {
 async function loadTransactionsForRange(sinceIso, untilIso, opts){
   const pageSize = (opts && opts.pageSize) || 50;
   const maxPages = (opts && opts.maxPages) || 20;
+  // Without it this reads every account, so the savers' own sides of each transfer come in as money.
+  if(!upSpendingAccountId){
+    const acc = findUpSpendingAccount((await upFetch('/accounts')).data || []);
+    if(acc) upSpendingAccountId = acc.id;
+  }
   let url = `${upSpendingAccountId ? `/accounts/${upSpendingAccountId}/transactions` : '/transactions'}?page[size]=${pageSize}&filter[since]=${encodeURIComponent(sinceIso)}`;
   if(untilIso) url += `&filter[until]=${encodeURIComponent(untilIso)}`;
   let all = [];
@@ -12164,7 +12265,7 @@ async function applyPayCycleFilter(mode){
     if(occurrences.length < neededCount){
       document.getElementById('upTxList').innerHTML = '<div class="pc-faint" style="padding:12px; text-align:center;">Looking for your pay history\u2026</div>';
       const sixMonthsAgo = new Date(); sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
-      upTransactions = await loadTransactionsForRange(sixMonthsAgo.toISOString());
+      upTransactions = mergeUpTx(await loadTransactionsForRange(sixMonthsAgo.toISOString()));
       upTxNextUrl = null;
       haveBroadWindow = true;
       occurrences = knownPayOccurrences();
@@ -12181,15 +12282,15 @@ async function applyPayCycleFilter(mode){
     const sinceTime = mode === 'since' ? occurrences[0] : occurrences[1];
     const untilTime = mode === 'between' ? occurrences[0] : null;
     if(haveBroadWindow){
-      upTransactions = upTransactions.filter(t => {
+      upTransactions = mergeUpTx(upTransactions.filter(t => {
         const time = new Date(t.attributes.createdAt).getTime();
         return time >= sinceTime && (untilTime == null || time < untilTime);
-      });
+      }));
     } else {
       document.getElementById('upTxList').innerHTML = '<div class="pc-faint" style="padding:12px; text-align:center;">Loading transactions for this period\u2026</div>';
       // Bigger pages and a higher ceiling than the default: a pay cycle is meant to be shown in
       // full, not trailed by a Load more button, and the default 20x50 tops out at 1000.
-      upTransactions = await loadTransactionsForRange(new Date(sinceTime).toISOString(), untilTime ? new Date(untilTime).toISOString() : null, {pageSize: 100, maxPages: 50});
+      upTransactions = mergeUpTx(await loadTransactionsForRange(new Date(sinceTime).toISOString(), untilTime ? new Date(untilTime).toISOString() : null, {pageSize: 100, maxPages: 50}));
     }
     upTxNextUrl = null;
   }catch(e){
@@ -13811,7 +13912,7 @@ document.getElementById('upDisconnectBtn').addEventListener('click', async () =>
   document.getElementById('upError').textContent = '';
   document.getElementById('upTxSearch').value = '';
   document.getElementById('upTxSearchClear').style.display = 'none';
-  upTransactions = [];
+  upTransactions = []; upRecent = []; bankSeenBalance = null;
   upTxNextUrl = null;
   upTxSearchTerm = '';
   upTxSearchPending = false;
@@ -15421,7 +15522,8 @@ document.getElementById('acctSaveBtn').addEventListener('click', async () => {
   setupPagerViewPositions();
   updatePagerPosition(false);
   refreshInsertDropdowns();
-  refreshUpSpendingBalance();
+  apportionedOn = todayIso();
+  checkBank({fresh: true});
   // The close panel these can open reads Up's transactions, so they wait for that load.
   await waitForUpSettled(2500);
   // After the splash, never before: a confirm behind it would be invisible and the app would
@@ -15432,12 +15534,12 @@ document.getElementById('acctSaveBtn').addEventListener('click', async () => {
   // dialogs above, would reload underneath it.
   appReady = true;
   startLiveUpdates();
+  reloadIfNewVersion(60000);
   setInterval(() => {
-    if(!upToken) return;
-    // Only the lightweight balance check runs automatically — refreshUpData() rebuilds
-    // the whole transaction list, which was cancelling in-progress transaction
-    // assignments. Use the Refresh button for that instead.
-    refreshUpSpendingBalance();
+    if(document.visibilityState === 'hidden') return;
+    if(apportionedOn !== todayIso()) refreshFromServerOnReturn(true);
+    checkBank();
+    if(Date.now() - versionCheckedAt > 600000) reloadIfNewVersion(60000);
   }, 30000);
 
   if(document.fonts && document.fonts.ready){

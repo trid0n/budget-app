@@ -3223,3 +3223,19 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     group part-way carries on instead of jumping, and the page follows a group opened from low down.
     Only the focusout route still waits. **To test**: pause the `group-move` animations and set
     `currentTime`, rather than timing a wait.
+182. **Two devices must reach the same figures from the same data.** Reported as "my phone's figures
+    disagree with my computer's". Reproduced on one shared budget: $1,228.46 on one, $1,793.08 on the
+    other. Which of these the live devices hit is NOT confirmed. All four are closed:
+    - The pay schedule started from pays in this device's loaded transactions and its own `payDates`
+      cache. `sharedPays()` reads them from `txAssignments` instead; local ones count only while no pay
+      has been filed. The `$` line takes over once the income source goes quiet (1.5 pay cycles),
+      narrowing item 84's "source always wins".
+    - The 30s poll updated the balance but not the transactions behind it, so a purchase was gone from
+      the account AND still to pay. `checkBank()` changes both together, and re-reads the budget before
+      filing, because filing saves the whole month.
+    - Saver balances, the date and the days-left share of Groceries only moved on a reload.
+    - A phone resumed from memory kept running old code. `reloadIfNewVersion()` compares ETags and
+      reloads when nothing is unsaved, open or being typed, once per version.
+    `upTransactions` now always holds everything since the start of last month (`upRecent`), whatever
+    the Up tab shows. Assign to it only through `mergeUpTx`; `inUpTimeframe` keeps extras off the list.
+    **Rule**: a figure must never depend on localStorage or on what a device happens to have loaded.
