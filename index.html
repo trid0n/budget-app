@@ -1075,7 +1075,8 @@ html:has(.modal-overlay.show){overflow:hidden;}
 .ballet-result-lbl{font-size:.76rem; color:var(--ink-soft); margin-top:2px;}
 .ballet-sub{font-size:.78rem; color:var(--ink-faint); margin-top:10px; text-align:center;}
 .timeframe-row{display:flex; gap:6px; margin-bottom:16px; flex-wrap:wrap;}
-.up-status-row{display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap; margin:16px 0 14px;}
+.up-status-row{display:flex; align-items:center; justify-content:center; gap:8px; margin-left:auto;}
+.up-status-row > .mini-btn, .up-status-row > .up-income-chip{height:34px; box-sizing:border-box;}
 /* Inline in the actions row, not a dropdown - as a position:fixed panel below its button it sat
    over the first transactions, which are exactly what a search is meant to show. Same fix
    #adminSearchInline got for covering the first user rows. */
@@ -1137,10 +1138,7 @@ html:has(.modal-overlay.show){overflow:hidden;}
 .up-connect-row .lb-field-wide{flex:1; min-width:280px;}
 .up-connect-row .lb-field-wide input{width:100%;}
 .up-accounts{margin-bottom:18px;}
-.up-spending-hero{background:linear-gradient(135deg, var(--gold), #5b7fe8); border-radius:14px; padding:22px; margin-bottom:16px; color:#fff; box-shadow:0 6px 20px rgba(59,111,224,.25); text-align:center;}
-.up-spending-hero-lbl{font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; font-weight:700; opacity:.9; margin-bottom:6px;}
-.up-spending-hero-bal{font-size:1.6rem; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-0.01em;}
-.up-savers-lbl{font-size:.66rem; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-faint); font-weight:700; margin-bottom:8px;}
+.up-savers-lbl{font-size:1.05rem; color:var(--ink); font-weight:800; text-align:center; margin:4px 0 12px;}
 .up-savers-grid{display:flex; flex-wrap:wrap; justify-content:center; gap:10px;}
 .up-savers-grid .up-account-chip{flex:0 0 150px; width:150px; min-width:0;}
 .up-account-chip{background:var(--paper-dim); border:1px solid var(--rule); border-radius:10px; padding:10px 12px; position:relative;}
@@ -1160,7 +1158,6 @@ html:has(.modal-overlay.show){overflow:hidden;}
    duration of the drag only - the chips stay selectable normally. */
 body.saver-dragging-active{user-select:none; -webkit-user-select:none;}
 .up-acc-name{font-size:.68rem; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft); font-weight:700; margin-bottom:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-.up-spending-hero-upd{font-size:.64rem; font-weight:600; opacity:.75; margin-top:5px; min-height:1.2em;}
 .up-acc-bal{font-size:1rem; font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums;}
 .up-tx-search-wrap{position:relative;}
 .up-tx-search{width:100%; box-sizing:border-box; border:1px solid var(--rule); border-radius:8px; background:var(--paper-dim); padding:8px 30px 8px 12px; font-family:'Inter',sans-serif; font-size:.85rem; color:var(--ink); margin-bottom:10px;}
@@ -1386,6 +1383,22 @@ body.saver-dragging-active{user-select:none; -webkit-user-select:none;}
 .tx-rules-list{max-height:320px; overflow-y:auto; border:1px solid var(--rule); border-radius:10px; scrollbar-width:thin; scrollbar-color:var(--rule) var(--paper-dim); margin-top:14px;}
 .tx-rule-row{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; border-top:1px solid var(--rule); font-size:.85rem;}
 .tx-rule-row:first-child{border-top:none;}
+/* One fixed height for every row, headings included, and a list that is a whole number of them, so
+   neither end of it ever shows part of a row. */
+.rule-rows{--rule-h:54px; max-height:calc(var(--rule-h) * 5 + 2px); box-sizing:border-box; margin-top:10px; scroll-snap-type:y mandatory; overscroll-behavior:contain; scrollbar-width:none;}
+.rule-rows::-webkit-scrollbar{display:none;}
+.rule-rows > .tx-rule-row, .rule-rows > .tx-rules-subhead{height:var(--rule-h); box-sizing:border-box; scroll-snap-align:start;}
+.rule-rows > .tx-rules-subhead{display:flex; align-items:center; justify-content:center; padding:0 14px; border-top:1px solid var(--rule);}
+.rule-rows .tx-rule-row > div{min-width:0; line-height:1.35;}
+.rule-rows .tx-rule-target{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+@media (max-height:860px){ .rule-rows{max-height:calc(var(--rule-h) * 4 + 2px);} }
+@media (max-height:720px){ .rule-rows{max-height:calc(var(--rule-h) * 3 + 2px);} }
+.rules-box .tx-assign-hdr, .rules-box .tx-assign-sub{text-align:center;}
+.rules-box .tx-assign-hdr + .tx-assign-sub{margin-bottom:0;}
+.rules-box .up-tx-search{margin:12px 0 0; text-align:center;}
+.rules-box .tx-assign-hdr ~ .tx-assign-hdr{margin-top:22px;}
+.rules-box .modal-actions{justify-content:center; margin-top:18px;}
+.rules-box .tx-assign-hdr .rules-n{color:var(--ink-faint); font-weight:600;}
 .unused-list{margin-bottom:16px;}
 .unused-sec{padding:12px 14px 4px; font-size:.78rem; font-weight:700; color:var(--ink-soft);}
 .unused-row{display:flex; align-items:center; gap:10px; width:100%; padding:9px 14px; background:none; border:none; text-align:left; font:inherit; font-size:.85rem; color:var(--ink); cursor:pointer;}
@@ -1903,6 +1916,7 @@ select.mini-select{font-family:'Inter',sans-serif; font-size:.78rem; border:1px 
   .rc-sub{display:none;}
   .dash-running-col{display:none;}
   .up-tx-actions-row{justify-content:center; flex-wrap:wrap;}
+  .up-status-row{width:100%; margin-left:0;}
   /* Four buttons already fill a phone's row, so the box takes a line of its own below them
      rather than wrapping the buttons around itself. */
   .up-search-inline{order:10;}
@@ -2282,15 +2296,24 @@ try{
         <div class="up-tx-actions-row">
           <button class="mini-btn up-refresh-btn" id="upRefreshBtn" title="Refresh"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button>
           <button class="mini-btn month-actions-gear" id="upTxMoreToggle" title="Timeframe"><span class="btn-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2.5"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span></button>
+          <button class="mini-btn month-actions-gear" id="upTxSearchToggle" title="Search"><span class="btn-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span></button>
           <div class="admin-search-inline up-search-inline" id="upTxSearchPanel">
             <div class="up-tx-search-wrap">
               <input type="text" id="upTxSearch" class="up-tx-search" placeholder="Search by name or amount...">
               <button type="button" class="up-tx-search-clear" id="upTxSearchClear" title="Clear" style="display:none;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg></button>
             </div>
           </div>
-          <button class="mini-btn month-actions-gear" id="upTxSearchToggle" title="Search"><span class="btn-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span></button>
           <button class="mini-btn" id="upUnassignedToggle" aria-pressed="false" title="Only show transactions that aren’t on a line yet">Uncategorised</button>
           <button class="mini-btn" id="manageTxRulesBtn">Manage rules</button>
+          <div class="up-status-row" id="upStatusRow" style="display:none;">
+            <button class="mini-btn" id="upChangeTokenBtn">🔑 Connected — change token</button>
+            <button class="mini-btn" id="upChooseIncomeBtn" title="Click, then click a transaction below to set it as your income source">Choose income</button>
+            <div class="up-income-chip" id="upIncomeChip" style="display:none;">
+              <span class="up-income-chip-ic">💵</span>
+              <span class="up-income-chip-lbl" id="upPayCycleLbl"></span>
+              <button class="up-income-chip-clear" id="upPayCycleClearBtn" title="Clear income source">&times;</button>
+            </div>
+          </div>
         </div>
         <div class="month-actions-panel up-tf-menu" id="upTxMorePanel">
           <button class="timeframe-btn" data-tf="1">Last month</button>
@@ -2347,15 +2370,6 @@ try{
         </div>
         <div class="up-tx-list" id="upTxList"></div>
         <div class="up-tx-loadmore-row"><button class="mini-btn" id="upLoadMoreBtn" style="display:none;">Load more</button></div>
-        <div class="up-status-row" id="upStatusRow" style="display:none;">
-          <button class="mini-btn" id="upChangeTokenBtn">🔑 Connected — change token</button>
-          <button class="mini-btn" id="upChooseIncomeBtn" data-tip="Click, then click a transaction below to set it as your income source">Choose income</button>
-          <div class="up-income-chip" id="upIncomeChip" style="display:none;">
-            <span class="up-income-chip-ic">💵</span>
-            <span class="up-income-chip-lbl" id="upPayCycleLbl"></span>
-            <button class="up-income-chip-clear" id="upPayCycleClearBtn" data-tip="Clear income source">&times;</button>
-          </div>
-        </div>
         <div class="up-accounts" id="upAccounts"></div>
       </div>
       <div class="live-balance-error" id="upError"></div>
@@ -2603,14 +2617,14 @@ try{
   </div>
 </div>
 <div class="modal-overlay" id="txRulesOverlay">
-  <div class="modal-box tx-rules-box">
-    <div class="tx-assign-hdr">Merchant rules</div>
-    <div class="tx-assign-sub">Transactions matched to these are auto-attributed without asking</div>
+  <div class="modal-box tx-rules-box rules-box">
+    <div class="tx-assign-hdr">Merchant rules <span class="rules-n" id="txRulesCount"></span></div>
+    <div class="tx-assign-sub">Filed automatically</div>
     <input type="text" id="txRulesSearch" class="up-tx-search" placeholder="Search merchant rules...">
-    <div class="tx-rules-list" id="txRulesList"></div>
-    <div class="tx-assign-hdr" style="margin-top:18px;">Saver transfers</div>
-    <div class="tx-assign-sub">Transfers to these accounts are auto-attributed to their mapped item — set one up by assigning a transfer and ticking "always" on the popup</div>
-    <div class="tx-rules-list" id="transferRulesList"></div>
+    <div class="tx-rules-list rule-rows" id="txRulesList"></div>
+    <div class="tx-assign-hdr">Saver transfers <span class="rules-n" id="transferRulesCount"></span></div>
+    <div class="tx-assign-sub">Each saver goes to its own line</div>
+    <div class="tx-rules-list rule-rows" id="transferRulesList"></div>
     <div class="modal-actions">
       <button class="mini-btn" id="txRulesCloseBtn">Close</button>
     </div>
@@ -2817,6 +2831,11 @@ async function ensureFreshSession(){
 // Retrying is safe precisely because an auth refusal means nothing was written. A network
 // failure is not an auth error and is deliberately not retried here.
 async function writeWithSession(run){
+  const done = await writeOrRefresh(run);
+  announceChange();
+  return done;
+}
+async function writeOrRefresh(run){
   try{ return await run(); }
   catch(e){
     if(!isAuthError(e)) throw e;
@@ -3412,8 +3431,8 @@ let txRules = {};
 // descriptions for these are generic/identical across every saver, so the only thing
 // that reliably tells them apart is which destination account they hit.
 let transferRules = {};
-async function saveTxRules(){ try{ await db.saveTxRules(txRules); }catch(e){} }
-async function saveTransferRules(){ try{ await db.saveTransferRules(transferRules); }catch(e){} }
+async function saveTxRules(){ try{ await db.saveTxRules(txRules); announceChange(); }catch(e){} }
+async function saveTransferRules(){ try{ await db.saveTransferRules(transferRules); announceChange(); }catch(e){} }
 function extractMerchantKey(desc, amt){
   if(!desc) return '';
   const lower = desc.trim().toLowerCase();
@@ -3865,7 +3884,7 @@ async function saveTxAssignments(){
   const run = txSaveChain.then(() => db.saveTxAssignments(txAssignments));
   txSaveChain = run.catch(() => {});
   txSavesWaiting++;
-  try{ await run; if(txSavesWaiting === 1) txDirty = false; clearSaveStashIfClean(); saveLog('tx.save.ok', {n, edit: mine}); }
+  try{ await run; if(txSavesWaiting === 1) txDirty = false; clearSaveStashIfClean(); saveLog('tx.save.ok', {n, edit: mine}); announceChange(); }
   catch(e){ saveLog('tx.save.FAILED', {n, err: String(e && e.message || e)}); }
   finally{ txSavesWaiting--; }
 }
@@ -4088,7 +4107,7 @@ function flushPendingSaves(){
 window.addEventListener('pagehide', () => { saveLog('pagehide', {pendingMonthSave: !!saveTimer}); flushPendingSaves(); });
 document.addEventListener('visibilitychange', () => {
   if(document.visibilityState === 'hidden'){ hiddenSince = Date.now(); saveLog('hidden', {pendingMonthSave: !!saveTimer}); flushPendingSaves(); }
-  else refreshFromServerOnReturn();
+  else { refreshFromServerOnReturn(); pullLiveChange(); }
 });
 // bfcache restore (the usual way a backgrounded phone browser comes back) doesn't always fire
 // visibilitychange, but always fires this.
@@ -4117,10 +4136,13 @@ async function storeTemplate(){
   await db.saveMonthTemplate(sent);
   serverTemplate = templateRowKey(sent);
   if(!templateSaveTimer) templateDirty = false;
+  announceChange();
 }
-async function refreshFromServerOnReturn(){
+// Returns true once this screen holds what the server does. `live` is another screen saying it has
+// just saved, so there is no need to have been away for a while first.
+async function refreshFromServerOnReturn(live){
   if(!appReady || refreshOnReturnBusy || !authUserId) return;
-  if(Date.now() - hiddenSince < REFRESH_AFTER_HIDDEN_MS) return;
+  if(!live && Date.now() - hiddenSince < REFRESH_AFTER_HIDDEN_MS) return;
   // A modal is a decision half made - reloading the data underneath one would either answer it
   // with different numbers or leave it pointing at a row that no longer exists.
   if(document.querySelector('.modal-overlay.show')) return;
@@ -4142,7 +4164,12 @@ async function refreshFromServerOnReturn(){
     // loadEverything() would otherwise drag this one there just for coming back to the tab.
     const viewing = settings.currentMonth;
     const before = serverSignature();
-    if(!await loadEverything({unlessEdited: true})) return;
+    // Cleared before the read, so a change announced while it runs still gets a read of its own.
+    const owed = livePending;
+    livePending = false;
+    let read = false;
+    try{ read = await loadEverything({unlessEdited: true}); } finally { if(!read && owed) livePending = true; }
+    if(!read) return;
     // Each entry is a whole month and every link as they were, so undoing one would take the other
     // device's work back out with it.
     if(serverSignature() !== before) undoStack = [];
@@ -4156,8 +4183,49 @@ async function refreshFromServerOnReturn(){
     const ge = document.getElementById('groceryEatOut'); if(ge) ge.value = grocery.eatOut || 0;
     renderDashboard(); renderInsights();
     if(upTransactions.length) renderUpTxList();
+    return true;
   }catch(e){ console.warn('[budget] could not refresh from the server on return:', e); }
   finally{ refreshOnReturnBusy = false; }
+}
+// Every other open screen on this account is told the moment something saves here, and reads it
+// again. The message carries no data at all: RLS still decides who can read anything.
+let liveChannel = null, livePending = false, livePullTimer = null, liveRetry = 0, announceTimer = null, lastInputAt = 0, lastTypedAt = 0;
+['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, () => { lastInputAt = Date.now(); if(t === 'keydown') lastTypedAt = lastInputAt; }, true));
+function startLiveUpdates(){
+  if(liveChannel || !authUserId) return;
+  let joined = false;
+  liveChannel = sb.channel('budget-' + authUserId, {config: {broadcast: {self: false}}});
+  liveChannel.on('broadcast', {event: 'changed'}, () => { livePending = true; liveRetry = 0; pullLiveChange(); });
+  liveChannel.subscribe(status => {
+    if(status !== 'SUBSCRIBED') return;
+    // Anything announced while the connection was down was missed.
+    if(joined){ livePending = true; pullLiveChange(); }
+    joined = true;
+  });
+}
+function announceChange(){
+  // Only what somebody just did. A screen also saves adjustments it makes by itself after a read,
+  // and two idle screens announcing those would set each other off forever.
+  if(!liveChannel || Date.now() - lastInputAt > 15000) return;
+  clearTimeout(announceTimer);
+  announceTimer = setTimeout(function tell(){
+    // A link and the amount it changes are separate saves. Reading between the two would show half
+    // the change, and the other screen could then save that half back.
+    if(saveTimer || templateSaveTimer || monthDirty || txDirty || templateDirty || pendingMonthSaves.size){
+      if(Date.now() - lastInputAt < 60000) announceTimer = setTimeout(tell, 250);
+      return;
+    }
+    liveChannel.send({type: 'broadcast', event: 'changed', payload: {}}).catch(() => {});
+  }, 150);
+}
+async function pullLiveChange(){
+  clearTimeout(livePullTimer);
+  if(!livePending || document.visibilityState === 'hidden') return;
+  // Redrawing replaces what is being typed into, dragged or altered, so it waits its turn.
+  const busy = Date.now() - lastTypedAt < 3000 || dragMode || monthCloseEditing;
+  if(!busy && await refreshFromServerOnReturn(true)) liveRetry = 0;
+  else if(!busy) liveRetry++;
+  if(livePending) livePullTimer = setTimeout(pullLiveChange, Math.min(30000, 700 * 2 ** liveRetry));
 }
 async function saveMonthIncomeEmoji(){ if(!monthData) return; try{ await noteMonthWrite(settings.currentMonth, monthData, db.saveMonthIncomeEmoji(settings.currentMonth, monthData.incomeEmoji)); }catch(e){} }
 async function saveGoalTransferred(){ if(!monthData) return; try{ await noteMonthWrite(settings.currentMonth, monthData, db.saveMonthGoalTransferred(settings.currentMonth, monthData.goalTransferred)); }catch(e){} }
@@ -4187,6 +4255,7 @@ function queueTableSave(table, run){
       }
     } finally { st.busy = null; }
     if(firstErr) throw firstErr;
+    announceChange();
   })();
   return st.busy;
 }
@@ -7118,7 +7187,8 @@ function getPriceChangeIndicator(item, lookup){
   if(!item.name || !item.name.trim()) return null;
   const nameLower = item.name.trim().toLowerCase();
   const avgEntry = lookup[nameLower];
-  if(!avgEntry) return null;
+  // A line only around for a month or two has no usual price to have changed from.
+  if(!avgEntry || avgEntry.count < MIN_PRICE_MONTHS) return null;
   const curAmt = Number(item.amount)||0;
   const avgAmt = avgEntry.avg;
   if(avgAmt === 0 || curAmt === 0) return null;
@@ -7138,8 +7208,7 @@ function priceChangeHtml(item){
     : '<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="5 12 12 19 19 12"/></svg>';
   const cls = ind.isUp ? 'price-up' : 'price-down';
   const pctStr = Math.abs(ind.pctChange).toFixed(0);
-  const avgLabel = ind.monthsUsed > 1 ? `your ${ind.monthsUsed}-month average` : 'last month';
-  const tip = `${ind.isUp?'Up':'Down'} ${pctStr}% from ${money(ind.prevAmt)} (${avgLabel})`;
+  const tip = `${ind.isUp?'Up':'Down'} ${pctStr}% from ${money(ind.prevAmt)} (your ${ind.monthsUsed}-month average)`;
   return `<span class="price-change-ind ${cls}" data-tip="${escapeAttr(tip)}">${arrowSvg.repeat(ind.arrowCount)}</span>`;
 }
 // Crossed-off rows sink to the bottom so what's still outstanding stays at the top, where the
@@ -9024,6 +9093,7 @@ document.getElementById('tplAddCategoryBtn').addEventListener('click', () => {
 let prevMonthCompareData = null;
 let rollingAvgLookup = {};
 const ROLLING_AVG_MONTHS = 4;
+const MIN_PRICE_MONTHS = 3;
 async function buildRollingAverageLookup(key, monthsBack){
   const keys = [];
   for(let i=1; i<=monthsBack; i++) keys.push(addMonths(key, -i));
@@ -9040,11 +9110,12 @@ async function switchToMonth(key){
   if(saveTimer){ clearTimeout(saveTimer); saveTimer = null; saveCurrentMonth(); }
   monthDirty = false;
   const mine = ++monthSwitch;
+  const leaving = settings.currentMonth;
   pendingNewItemIds.clear();   // "just added" only means in the month you added it in
   settings.currentMonth = key;
   Object.entries(catFoldState).forEach(([k, s]) => { if(k.startsWith(key + ':')) s.low = s.folded; });
-  closeSumOpen = false;
-  closeOnlyChanged = false;
+  // Not when the same month is only being redrawn with another screen's change in it.
+  if(key !== leaving){ closeSumOpen = false; closeOnlyChanged = false; }
   saveSettings();
   renderMonthDropdown();
   // This month, the one before it (for comparison) and the rolling-average months, in one read.
@@ -12376,7 +12447,8 @@ function reverseTxAssignment(txId){
     const before = all.reduce((s,t) => s + (Number(t.amt)||0), 0);
     const after = all.reduce((s,t) => s + (t.txId === txId ? 0 : (Number(t.amt)||0)), 0);
     const met = prev.catId === 'income' ? incomeReceived : budgetUsedUp;
-    if(met(prevItem, before) && !met(prevItem, after)) prevItem.charged = false;
+    const ended = isClosedPeriod(prev.monthKey) && (prev.catId === 'income' || !isSourceSyncedItem(prevItem.name));
+    if(ended ? after <= 0 : (met(prevItem, before) && !met(prevItem, after))) prevItem.charged = false;
   }
 }
 // The month being corrected isn't on screen, so it has to be loaded, decremented and saved on
@@ -12451,17 +12523,20 @@ function applyTxAmountToItem(catId, item, txAmt){
   if(isSourceSyncedItem(item.name) && !isClosedPeriod(settings.currentMonth)) return;
   const amt = Math.abs(Number(txAmt)) || 0;
   const existing = getTxsForItem(catId, item.id);
+  // The rule paidByTransactions applies when the month is opened, so it doesn't wait until then.
+  const doneAtWhatLanded = amt > 0 && !item.uncrossed && isClosedPeriod(settings.currentMonth) && (catId === 'income' || !isSourceSyncedItem(item.name));
   // A line crosses itself off once what has landed meets what was expected of it - its budget
   // for a cost (one charge against Food doesn't mean Food is done), its planned figure for
   // income (a short pay, or the first of two fortnightly ones, isn't the line being paid).
   if(catId === 'income' && existing.length === 0){
     item.amount = Math.round(amt * 100) / 100;
-    if(incomeReceived(item, amt)) item.charged = true;
+    if(incomeReceived(item, amt) || doneAtWhatLanded) item.charged = true;
     return;
   }
   const existingTotal = existing.reduce((s,t) => s + (Number(t.amt)||0), 0);
   item.amount = Math.round((existingTotal + amt) * 100) / 100;
   if(catId === 'income' ? incomeReceived(item, existingTotal + amt) : budgetUsedUp(item, existingTotal + amt)) item.charged = true;
+  if(doneAtWhatLanded) item.charged = true;
 }
 // Core single-transaction exclude, shared by the plain exclude button and its bulk-select
 // caller below - reverses any prior contribution to an item before marking it excluded,
@@ -13035,6 +13110,7 @@ function renderTxRulesList(){
   const allKeys = Object.keys(txRules).filter(k => k[0] !== '!');
   const ruleMerchant = key => key[0] === '=' ? humanizeMerchantKey(key.slice(1).split('|')[0]) : humanizeMerchantKey(key);
   const ruleCondition = (key, r) => key[0] === '=' ? ` — exactly ${money(Number(key.split('|')[1]))}` : (r.threshold!=null ? ` — above ${money(r.threshold)}` : '');
+  document.getElementById('txRulesCount').textContent = allKeys.length || '';
   const blockedKeys = Object.keys(txRules).filter(k => k[0] === '!');
   const blockedHtml = blockedKeys.length ? `<div class="tx-rules-subhead">Never suggested</div>` + blockedKeys.map(key => {
     const r = txRules[key];
@@ -13062,6 +13138,7 @@ function renderTxRulesList(){
 function renderTransferRulesList(){
   const list = document.getElementById('transferRulesList');
   const accountIds = Object.keys(transferRules);
+  document.getElementById('transferRulesCount').textContent = accountIds.length || '';
   if(!accountIds.length){ list.innerHTML = '<div class="tx-assign-empty">No saver transfers mapped yet — tick "always" on the popup after assigning a transfer.</div>'; return; }
   list.innerHTML = accountIds.map(accountId => {
     const r = transferRules[accountId];
@@ -13419,7 +13496,6 @@ async function fetchUpCategories(){
 // True while any Up load is running, so a tab switch doesn't kick off a competing one. Set here
 // and by applyPayCycleFilter, since either can be the load in progress.
 let upLoadInFlight = false;
-let upUpdatedLbl = '';
 // Resolves when the in-flight Up load finishes, or after ms, whichever comes first. Polled
 // rather than promise-chained because either loader can be the one running, and which of them
 // it is isn't known here.
@@ -13466,10 +13542,6 @@ async function refreshUpData(){
     syncRecurringBalancesFromSavers();
     renderTechFund();
     let html = '';
-    if(spendingAcc){
-      const bal = parseFloat(spendingAcc.attributes.balance.value);
-      html += `<div class="up-spending-hero"><div class="up-spending-hero-lbl">${escapeAttr(spendingAcc.attributes.displayName)}</div><div class="up-spending-hero-bal">${money(bal)}</div><div class="up-spending-hero-upd" id="upMeta">${upUpdatedLbl}</div></div>`;
-    }
     if(savers.length){
       html += `<div class="up-savers-lbl">Savers</div><div class="up-savers-grid">${sortSaversForDisplay(savers).map(a => {
         const bal = parseFloat(a.attributes.balance.value);
@@ -13483,9 +13555,7 @@ async function refreshUpData(){
     requestAnimationFrame(sizeUpTxList);
     if(spendingAcc){ upSpendingBalance = parseFloat(spendingAcc.attributes.balance.value); lastKnownUpBalance = upSpendingBalance; upSpendingAccountId = spendingAcc.id; db.saveSettings({ last_up_balance: upSpendingBalance }).catch(()=>{}); updateSummary(); }
     await fetchUpTransactionsFresh();
-    upUpdatedLbl = 'Updated ' + new Date().toLocaleTimeString('en-AU', {hour:'2-digit', minute:'2-digit'});
-    const metaEl = document.getElementById('upMeta');
-    if(metaEl) metaEl.textContent = upUpdatedLbl;
+    document.getElementById('upRefreshBtn').title = 'Refresh (updated ' + new Date().toLocaleTimeString('en-AU', {hour:'2-digit', minute:'2-digit'}) + ')';
   }catch(e){
     errEl.textContent = e.isRateLimit ? 'Checking in a bit too often — Up asked us to slow down. It\u2019ll catch up automatically on the next refresh.' : (e.message || 'Couldn\u2019t reach Up.');
   }finally{
@@ -13690,7 +13760,6 @@ async function renderBiggestMovers(){
   list.innerHTML = top.map(({item, cat, ind}) => {
     const cls = ind.isUp ? 'price-up' : 'price-down';
     const arrow = ind.isUp ? arrowSvgUp : arrowSvgDown;
-    const avgLabel = ind.monthsUsed > 1 ? `${ind.monthsUsed}-mo avg` : 'the month before';
     return `<div class="mover-row">
       <div class="mover-arrow ${cls}">${arrow.repeat(ind.arrowCount)}</div>
       <div class="mover-info">
@@ -13699,7 +13768,7 @@ async function renderBiggestMovers(){
       </div>
       <div class="mover-figures">
         <div class="mover-pct ${cls}">${ind.isUp?'+':'-'}${Math.abs(ind.pctChange).toFixed(0)}%</div>
-        <div class="mover-amts">${money(ind.prevAmt)} \u2192 ${money(ind.curAmt)} (${avgLabel})</div>
+        <div class="mover-amts">${money(ind.prevAmt)} \u2192 ${money(ind.curAmt)} (${ind.monthsUsed}-mo avg)</div>
       </div>
     </div>`;
   }).join('');
@@ -15275,6 +15344,7 @@ document.getElementById('acctSaveBtn').addEventListener('click', async () => {
   // Only now: a refresh-on-return firing while init is still loading, or behind one of the
   // dialogs above, would reload underneath it.
   appReady = true;
+  startLiveUpdates();
   setInterval(() => {
     if(!upToken) return;
     // Only the lightweight balance check runs automatically — refreshUpData() rebuilds

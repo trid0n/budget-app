@@ -3165,3 +3165,26 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     Picking one (`assignToTemplateLine`) puts the line back in the month, and its category if that is
     missing, with the template's budget, then assigns as usual, so it only crosses off once that budget
     is covered. All one undo.
+169. **Every open screen updates when another one saves.** Reported as "when I assign an item, I want
+    that reflected in the budget tab immediately". Every route redraws the ledger on the SAME screen;
+    the gap was a second device or window, which only re-read after 15s away (items 80, 109). A save now
+    sends an empty Supabase Realtime broadcast on `budget-<userId>` (no SQL or policy needed) and other
+    screens re-read through `refreshFromServerOnReturn(true)`. Takes ~0.2s.
+    - `announceChange` waits until nothing is left to save. A link and the amount it changes are separate
+      writes, and a screen reading between them could save the half-change back.
+    - It only announces within 15s of a real tap or key press. Screens also save adjustments of their own
+      after a read, and two idle ones would otherwise set each other off forever.
+    - `pullLiveChange` waits while someone is typing, dragging, altering a close or in a dialog.
+    - A new kind of save must go through `writeWithSession` or call `announceChange()`.
+    - The one same-screen gap: in a finished month a part-paid line was only crossed off when the month
+      was reopened. `applyTxAmountToItem` applies that rule now, and `reverseTxAssignment` mirrors it.
+    **Harness trap**: a line named Groceries has its amount reset by its own table, so a changed amount
+    on it never shows and looks like a failed refresh.
+170. **Up tab**: token and income-source controls sit at the right of the actions row; the Spending
+    balance block is gone (the updated time is the refresh button's tooltip, superseding item 149);
+    search opens to the right of its icon; "Savers" is a centred title. Those controls use `title`, not
+    `data-tip`: the hidden tooltip added 31px of page scroll, the fourth time that has happened.
+    **Manage rules**: `.rule-rows` is a whole number of fixed-height rows with scroll snap, no scrollbar,
+    and counts in the headings to say there is more.
+171. **Price changes need 3 earlier months** (`MIN_PRICE_MONTHS`), in both Biggest price changes and the
+    Budget tab arrows. One-offs like a trip were topping the list against a single month.
