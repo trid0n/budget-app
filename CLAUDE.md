@@ -3123,3 +3123,6 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     - A passing check only joins a term if `why('key')` names it; otherwise it lands in the shared fold.
     - Deductions are in ordinary ink. Red is for things to act on only.
     - Groceries is never asked for a charge day: it trickles out by nature.
+159. **The goal always goes to House and the leftover always to the misc saver** (user's decision), so
+    the closing panel states them instead of offering pickers. A picker appears only if one of the two
+    stored saver ids is unset or no longer matches an Up account. Don't bring the pickers back.

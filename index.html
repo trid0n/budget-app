@@ -706,6 +706,7 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 .mc-split i{min-width:3px;}
 .mc-key{flex:none; width:9px; height:9px; border-radius:3px;}
 .mc-dest-name{flex:none; width:60px;}
+.mc-dest-role{color:var(--ink-faint); font-size:.78rem;}
 .mc-dest-pick{flex:0 1 150px; min-width:0; margin-right:auto; padding:4px 6px; font-size:.78rem; border:1px solid var(--rule); border-radius:7px; background-color:var(--paper-dim); color:var(--ink);}
 .mc-dest-why{padding:0 12px 9px 29px; margin-top:-5px; color:var(--debit); font-size:.75rem;}
 @media (prefers-reduced-motion:reduce){ .mc-caret{transition:none;} }
@@ -5338,6 +5339,9 @@ function renderMonthClosePanel(){
   const warnHtml = c => `<details class="mc-fold"><summary class="mc-row"><span class="mc-mark">!</span><span class="mc-row-lbl">${escapeAttr(c.short || c.text)}</span>${c.action === 'assign' ? `<button class="mini-btn mc-check-btn" data-mc-assign="${checks.indexOf(c)}">Review</button>` : ''}${caret}</summary>${more([c.detail, (c.bits || []).join(', ')].filter(Boolean))}</details>`;
 
   const passed = checks.filter(c => c.level === 'ok' && !used.has(c.key));
+  // The two savers never change, so they are stated. Asked for only if one was never set or no
+  // longer exists, which can't be told until Up's accounts have loaded.
+  const needsSaver = d => d.picker && upSaverAccounts.length && !saverNameById(d.picker === 'goal' ? goalSaverAccountId : excessSaverAccountId);
   const pieces = dests.map(d => ({...d, colour: d.key === 'goal' ? '--cv-goal' : '--cv-result', size: d.claimed != null ? d.claimed : d.amount}))
     .concat(stays > 0 ? [{role:'Stays put', amount: stays, size: stays, colour:'--cv-reserve'}] : []);
 
@@ -5352,8 +5356,7 @@ function renderMonthClosePanel(){
     <div class="mc-sec-lbl">Where it goes</div>
     ${figure > 0 ? `<div class="mc-split" aria-hidden="true">${pieces.filter(p => p.size > 0).map(p => `<i style="flex:${p.size} 1 0; background:var(${p.colour})"></i>`).join('')}</div>` : ''}
     <div class="mc-list">${pieces.map(d => `<div>
-      <div class="mc-row"><span class="mc-key" style="background:var(${d.colour})"></span><span class="${d.picker ? 'mc-dest-name' : 'mc-row-lbl'}">${escapeAttr(d.role)}</span>
-        ${d.picker ? `<select class="mc-dest-pick" aria-label="${escapeAttr(d.role)} saver" data-mc-saver="${d.picker}"><option value="">Pick a saver…</option>${upSaverAccounts.map(a => `<option value="${escapeAttr(a.id)}"${(d.picker === 'goal' ? goalSaverAccountId : excessSaverAccountId) === a.id ? ' selected' : ''}>${escapeAttr(a.name || 'Saver')}</option>`).join('')}</select>` : ''}
+      <div class="mc-row"><span class="mc-key" style="background:var(${d.colour})"></span>${needsSaver(d) ? `<span class="mc-dest-name">${escapeAttr(d.role)}</span><select class="mc-dest-pick" aria-label="${escapeAttr(d.role)} saver" data-mc-saver="${d.picker}"><option value="">Pick a saver…</option>${upSaverAccounts.map(a => `<option value="${escapeAttr(a.id)}">${escapeAttr(a.name || 'Saver')}</option>`).join('')}</select>` : `<span class="mc-row-lbl">${escapeAttr(d.name || d.role)}${d.name ? ` <span class="mc-dest-role">${escapeAttr(d.role.toLowerCase())}</span>` : ''}</span>`}
         <span class="mc-row-val${d.done ? ' done' : ''}">${money(d.amount)}</span></div>
       ${d.why ? `<div class="mc-dest-why">${escapeAttr(d.why)}</div>` : ''}</div>`).join('')}</div>
     <div class="mc-sec-lbl">How it adds up</div>
