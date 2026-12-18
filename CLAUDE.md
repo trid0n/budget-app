@@ -3113,3 +3113,13 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     with no receipt and not crossed off; those missing from the template come ticked, the rest
     unticked. Nothing goes without being chosen, it is one undo, and a line that gained a receipt while
     the list was open is kept. A category it empties goes too, unless the template has it.
+158. **The closing panel is one line per item** ("huge blocks of text that is tough to ingest").
+    Supersedes the tiles, icons, chips and centring of items 81-83. Order: the figure, only the checks
+    that need something ("Check first"), where it goes with a proportional bar, then the sum. Each
+    explanation is folded inside the line it explains (`<details>`); passing checks with no line of
+    their own share "N other checks fine". The whole panel fits a 375x812 screen: keep it that way.
+    - A check's `short` is the panel row and has to fit beside a button at 375; `text` is the sentence
+      the record stores. A new check needs both if `text` is long.
+    - A passing check only joins a term if `why('key')` names it; otherwise it lands in the shared fold.
+    - Deductions are in ordinary ink. Red is for things to act on only.
+    - Groceries is never asked for a charge day: it trickles out by nature.

@@ -670,65 +670,45 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 .only-changed :is(.group, #incomeCard) .lrow:not(.close-changed):is(:hover, :focus-within){opacity:.85;}
 .month-close-box{max-width:560px; width:94%; display:flex; flex-direction:column; gap:10px; position:relative; max-height:calc(100vh - 48px); overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--rule) var(--paper-dim);}
 .mc-exit-btn{position:absolute; top:10px; right:10px;}
-/* The whole panel is centred, so a row's own contents are centred as a GROUP (justify-content)
-   rather than each cell being pinned to an edge of a full-width row. */
 #monthCloseTitle{text-align:center;}
-.mc-figure{background:var(--paper-dim); border-radius:12px; padding:14px 16px; margin-top:4px; text-align:center;}
-.mc-figure-amt{font-size:1.9rem; font-weight:800; color:var(--gold); font-variant-numeric:tabular-nums; line-height:1.1; margin-top:7px;}
+.mc-figure{text-align:center; padding:4px 0 2px;}
+.mc-figure-amt{font-size:2.3rem; font-weight:800; letter-spacing:-.02em; color:var(--gold); font-variant-numeric:tabular-nums; line-height:1.1;}
 /* A negative figure means commitments exceed the balance, so it must not read as an amount to
-   send anywhere - the label changes with it, and so does its pill. */
+   send anywhere - the label changes with it too. */
 .mc-figure-amt.short{color:var(--debit);}
-.mc-figure-lbl{display:inline-block; font-size:.66rem; text-transform:uppercase; letter-spacing:.06em; font-weight:800; color:var(--gold); background:var(--gold-bg); border-radius:999px; padding:3px 10px;}
-.mc-figure-lbl.short{color:var(--debit); background:var(--debit-bg);}
-.mc-terms{margin-top:11px; display:flex; flex-direction:column; gap:4px;}
-/* A bordered tile, not a bare --surface fill: in dark mode --surface sits two values off the
-   figure block's own --paper-dim, so the pill would be invisible without its edge (item 64). */
-.mc-term{display:flex; align-items:center; justify-content:center; gap:8px; font-size:.78rem; background:var(--surface); border:1px solid var(--rule); border-radius:9px; padding:6px 10px;}
-.mc-term-ic{flex:none; display:flex; align-items:center; color:var(--gold);}
-.mc-term-lbl{flex:0 1 auto; min-width:0; color:var(--ink-soft);}
-.mc-term-val{flex:none; font-variant-numeric:tabular-nums; font-weight:700;}
-.mc-term-val.neg{color:var(--debit);}
-/* A heading, not the small-caps eyebrow it used to be: at .72rem uppercase it read as a label
-   belonging to the row under it rather than as the name of the section. */
-.mc-sec-lbl{text-align:center; font-size:1rem; color:var(--ink); font-weight:800; margin:22px 0 11px;}
-.mc-list{border:1px solid var(--rule); border-radius:10px; overflow:hidden;}
-.mc-check{display:flex; align-items:flex-start; gap:10px; padding:10px 12px; font-size:.8rem; border-bottom:1px solid var(--rule);}
-.mc-check:last-child{border-bottom:none;}
-.mc-check-ic{flex:none; width:16px; height:16px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:.62rem; font-weight:800; margin-top:1px;}
-.mc-check.ok .mc-check-ic{background:var(--credit-bg); color:var(--credit);}
-.mc-check.warn .mc-check-ic{background:var(--debit-bg); color:var(--debit);}
-.mc-check-main{flex:1; min-width:0;}
-/* The tick carries the verdict, so the subject icon must not compete with it for that job -
-   hence a tile on the far side rather than a second mark beside it, and --gold rather than a
-   level colour: it says what the row is about, never whether the row is good or bad. */
-.mc-check-tile{flex:none; width:26px; height:26px; border-radius:8px; background:var(--gold-bg); color:var(--gold); display:flex; align-items:center; justify-content:center;}
-.mc-check-detail{display:block; color:var(--ink-faint); font-size:.74rem; margin-top:2px;}
-.mc-chips{display:flex; flex-wrap:wrap; gap:4px; margin-top:5px;}
-.mc-chip{font-size:.7rem; color:var(--ink-soft); background:var(--chip); border-radius:999px; padding:2px 8px; white-space:nowrap;}
-.mc-check-btn{flex:none; align-self:center; font-size:.7rem; padding:3px 9px; white-space:nowrap;}
-/* One line per destination. The second line is kept for the one caption that still exists - the
-   goal's shortfall - which gets the full row width rather than a ~110px column beside the picker. */
-.mc-dest{padding:9px 12px; border-bottom:1px solid var(--rule); font-size:.8rem;}
-/* FIXED tracks, centred as a block. Each row is its own grid, so a track sized from content or
-   from free space resolves per row and the pickers then start at a different x in each - which is
-   exactly what a centred flex row did. Only fixed widths line the columns up without putting every
-   row in one shared grid. The label is right-aligned into its track so it butts against the
-   picker; the labels themselves are deliberately not aligned with each other.
-   The widths are measured, not chosen: the panel is ~360px wide at EVERY size (the box is a
-   percentage of the pager, not of the window, so max-width:560px is never reached), leaving the
-   row 262px at 375 and 274px on a desktop pane. 52 fits "Leftover" at 50, 92 fits a five-figure
-   "$12,345.67" at 92, and the picker takes what is left. Overshoot it and .mc-list's
-   overflow:hidden silently cuts the end off the amount. */
-.mc-dest-top{display:grid; grid-template-columns:52px 104px 92px; gap:6px; align-items:center; justify-content:center;}
-.mc-dest:last-child{border-bottom:none;}
-/* Truncates rather than wrapping: a saver name is a label, so a second line of it buys nothing,
-   and the row's own height is what the section is trying to keep down. */
-.mc-dest-name{min-width:0; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-/* No picker, so the name takes that track too - 70px would otherwise clip "Stays in spending",
-   and its figure still has to sit in the same column as the savers'. */
-.mc-dest-top.no-pick .mc-dest-name{grid-column:1 / 3;}
-.mc-dest-why{display:flex; align-items:center; justify-content:center; gap:6px; color:var(--ink-faint); font-size:.72rem; margin-top:3px;}
-.mc-dest-amt{font-variant-numeric:tabular-nums; font-weight:700; text-align:right;}
+.mc-figure-lbl{font-size:.82rem; color:var(--ink-soft); margin-top:3px;}
+.mc-sec-lbl{font-size:.78rem; color:var(--ink-soft); font-weight:700; margin:14px 2px 5px;}
+.mc-list{border:1px solid var(--rule); border-radius:12px; overflow:hidden;}
+/* One line each: name, then one figure in a shared column. Anything longer waits behind a tap. */
+.mc-row{display:flex; align-items:center; gap:8px; min-height:36px; padding:0 12px; font-size:.85rem; box-sizing:border-box;}
+.mc-list > * + *{border-top:1px solid var(--rule);}
+.mc-row-lbl{flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.mc-row-val{flex:none; font-weight:700; font-variant-numeric:tabular-nums;}
+.mc-row-val.done{color:var(--ink-faint); text-decoration:line-through;}
+.mc-row.total{font-weight:700; background:var(--paper-dim);}
+.mc-row.total .mc-row-val{color:var(--gold);}
+.mc-row.total .mc-row-val.short{color:var(--debit);}
+.mc-fold > summary{list-style:none; cursor:pointer;}
+.mc-fold > summary::-webkit-details-marker{display:none;}
+.mc-fold > summary:hover{background:var(--paper-dim);}
+.mc-fold > summary:focus-visible{outline:2px solid var(--gold); outline-offset:-2px;}
+.mc-caret{flex:none; display:flex; color:var(--ink-faint); transition:transform .15s ease;}
+.mc-fold[open] > summary .mc-caret{transform:rotate(180deg);}
+.mc-more{padding:0 12px 11px; font-size:.78rem; line-height:1.5; color:var(--ink-soft);}
+.mc-more > div + div{margin-top:3px;}
+.mc-more > div::first-letter{text-transform:uppercase;}
+.mc-caret-gap{flex:none; width:13px;}
+.mc-mark{flex:none; width:17px; height:17px; border-radius:50%; display:grid; place-items:center; font-size:.66rem; font-weight:800; background:var(--debit-bg); color:var(--debit);}
+.mc-mark.ok{background:var(--credit-bg); color:var(--credit);}
+.mc-check-btn{flex:none; font-size:.74rem; padding:4px 11px; white-space:nowrap;}
+/* The month's money to scale, its pieces in the closed strip's colours. */
+.mc-split{display:flex; gap:2px; height:10px; border-radius:5px; overflow:hidden; margin-bottom:8px;}
+.mc-split i{min-width:3px;}
+.mc-key{flex:none; width:9px; height:9px; border-radius:3px;}
+.mc-dest-name{flex:none; width:60px;}
+.mc-dest-pick{flex:0 1 150px; min-width:0; margin-right:auto; padding:4px 6px; font-size:.78rem; border:1px solid var(--rule); border-radius:7px; background-color:var(--paper-dim); color:var(--ink);}
+.mc-dest-why{padding:0 12px 9px 29px; margin-top:-5px; color:var(--debit); font-size:.75rem;}
+@media (prefers-reduced-motion:reduce){ .mc-caret{transition:none;} }
 /* 16px is the floor iOS zooms below. The sign and $ live inside the box so every box is the same
    width and starts at the same x, whatever is being taken off. */
 .mc-edit-box{display:flex; align-items:center; gap:2px; width:118px; padding:4px 8px; border:1px solid var(--rule); border-radius:8px; background:var(--paper-dim); color:var(--ink-faint); font-size:.8rem; font-weight:700; box-sizing:border-box;}
@@ -736,8 +716,6 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 .mc-edit{flex:1; width:0; min-width:0; padding:0; border:none; background:none; font-family:'Inter',sans-serif; font-size:16px; font-weight:700; text-align:right; font-variant-numeric:tabular-nums; color:var(--ink); appearance:textfield; -moz-appearance:textfield;}
 .mc-edit::-webkit-inner-spin-button, .mc-edit::-webkit-outer-spin-button{-webkit-appearance:none; margin:0;}
 .mc-edit:focus{outline:none;}
-.mc-dest-amt.done{color:var(--ink-faint); text-decoration:line-through;}
-.mc-dest-pick{width:100%; min-width:0; padding:3px 4px; font-size:.72rem; border:1px solid var(--rule); border-radius:7px; background-color:var(--paper-dim); color:var(--ink);}
 .tx-only-banner{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:var(--gold-bg); border:1px solid var(--gold); border-radius:10px; padding:8px 12px; margin-bottom:10px; font-size:.8rem; color:var(--gold); font-weight:700;}
 .mc-note{text-align:center; font-size:.74rem; color:var(--ink-faint); margin-top:10px; line-height:1.5;}
 /* The toast is gone in eleven seconds; this is the copy you read while typing the SQL into
@@ -4709,28 +4687,18 @@ function txsForClosingPeriod(){
 // none of them blocks a close - a warning you can't proceed past just teaches you to avoid the
 // screen. They're recorded with the close instead, so "I swept with two guesses outstanding" is
 // a fact you can look up rather than a thing you have to remember.
-// A check that says the same thing every month is read once and then skimmed past, so the ones
-// that are always there carry their own picture instead of another tick: the list becomes
-// scannable by shape rather than by reading six lines of prose.
+// `short` is what the panel's one-line row shows; `text` is the full sentence the record keeps.
 function chipName(s){
   const n = (s || 'Unnamed').trim();
   return n.length > 16 ? n.slice(0, 15).trimEnd() + '…' : n;
 }
-const MC_IC = {
-  ledger: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="8" y1="8.5" x2="16" y2="8.5"/><line x1="8" y1="12.5" x2="16" y2="12.5"/><line x1="8" y1="16.5" x2="13" y2="16.5"/></svg>',
-  calendar: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2"/><line x1="3" y1="9.5" x2="21" y2="9.5"/><line x1="8" y1="2.5" x2="8" y2="6.5"/><line x1="16" y1="2.5" x2="16" y2="6.5"/></svg>',
-  sent: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v4.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V14"/><polyline points="8 7.5 12 3.5 16 7.5"/><line x1="12" y1="3.5" x2="12" y2="15"/></svg>',
-  held: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.2"/><path d="M8 10.5V7.2a4 4 0 0 1 8 0v3.3"/></svg>',
-  waiting: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.75"/><polyline points="12 6.75 12 12 15.75 14.25"/></svg>',
-  balance: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><line x1="3" y1="10" x2="21" y2="10"/><circle cx="17" cy="14.5" r="1.1" fill="currentColor" stroke="none"/></svg>',
-};
 function monthCloseChecks(){
   const out = [];
   const fig = monthSweepFigure();
   if(!fig.balanceCounted){
     out.push({level:'warn', key:'balance', text:'No spending balance available', detail:'Connect Up Bank on the Up tab or enter one by hand — without it the figure is only income minus costs, not what is actually in the account.'});
   } else if(fig.balanceSource === 'remembered'){
-    out.push({level:'warn', key:'balance', text:'Balance is a remembered one, not live', detail:'Up has not responded this session, so it may be out of date.'});
+    out.push({level:'warn', key:'balance', short:'Balance may be out of date', text:'Balance is a remembered one, not live', detail:'Up has not responded this session, so it may be out of date.'});
   } else if(fig.balanceSource === 'manual'){
     out.push({level:'warn', key:'balance', text:'Balance was entered by hand', detail:'Check it still matches the account before you transfer.'});
   } else {
@@ -4744,8 +4712,8 @@ function monthCloseChecks(){
     // and which of the two you are looking at changes what the figure means - so it says so.
     // Fragments, not sentences: .mc-list is overflow:hidden, so a chip wider than the row is
     // silently cut off rather than wrapped (item 83). The row is 286px at 375.
-    out.push({level:'ok', key:'duein', icon: MC_IC.waiting, text:`${money(fig.totals.unreceivedIncome)} of income has not arrived yet`,
-      bits: fig.incoming > 0 ? ['counted', 'month-end projection'] : ['not counted', 'cash in the account only']});
+    out.push({level:'ok', key:'duein', text:`${money(fig.totals.unreceivedIncome)} of income has not arrived yet`,
+      bits: fig.incoming > 0 ? ['Expected before the month ends'] : ['Not counted: only money already in the account is']});
   }
   // Names the pay date and the daily rate it used, for the same reason the reserve names its
   // month: a bare "kept back $1,240" cannot be checked, while "11 days at $113 a day, to 12 May"
@@ -4773,9 +4741,9 @@ function monthCloseChecks(){
     // that is an assumption worth seeing: it is only true if the cover transfer actually happens.
     if((r.coveredBySaver || []).length) bits.push(
       `${r.coveredBySaver.slice(0, 2).map(chipName).join(', ')}${r.coveredBySaver.length > 2 ? ` +${r.coveredBySaver.length - 2}` : ''}: from its saver`);
-    out.push({level:'ok', key:'runway', icon: MC_IC.held, text:`${money(fig.runway)} kept back to reach your next pay`, bits});
+    out.push({level:'ok', key:'runway', text:`${money(fig.runway)} kept back to reach your next pay`, bits});
   } else if(fig.balanceCounted && fig.runwayInfo && !fig.runwayInfo.firstPay){
-    out.push({level:'warn', key:'runway', text:'Nothing kept back to reach your next pay',
+    out.push({level:'warn', key:'runway', short:'No pay date known', text:'Nothing kept back to reach your next pay',
       detail:'No pay date is known, so the days to cover cannot be worked out. Mark your pay line with the $ button on the Template tab, or link your income source on the Up tab, and the date comes from your last pay plus your pay cycle.'});
   }
   // The failure this exists to prevent, reported after a real close: a big cost with no charge
@@ -4794,17 +4762,18 @@ function monthCloseChecks(){
     const lumps = [];
     const rcs = recurringByName();
     (monthTemplate.categories || []).forEach(c => (c.items || []).forEach(i => {
-      if(i.autoTransfer || i.spread || Number(i.dueDay) > 0) return;
+      // Groceries trickle out by nature, so there is no charge day to ask for.
+      if(i.autoTransfer || i.spread || Number(i.dueDay) > 0 || tplSourceFor(i.name) === 'grocery') return;
       // A recurring cost with a charge date is already scheduled, whether or not its next charge
       // falls in the coming month, so there is nothing to ask about.
       const rc = rcs.get((i.name || '').trim().toLowerCase());
       if(rc && rc.dateCharged) return;
       if((Number(i.amount) || 0) * missedShare >= SPEND_CUSHION) lumps.push(chipName(i.name));
     }));
-    if(lumps.length) out.push({level:'warn', key:'lumps', icon: MC_IC.calendar,
+    if(lumps.length) out.push({level:'warn', key:'lumps', short: lumps.length === 1 ? `When is ${lumps[0]} charged?` : `${lumps.length} costs with no charge day`,
       text:`${lumps.length} cost${lumps.length === 1 ? '' : 's'} could leave you short if charged early`,
-      detail:`Each is taken to trickle out evenly, so only ${r.days} days of it is kept back. Set the day it is really charged with the calendar button on the Template tab — or say it is spread, and it stops being asked about.`,
-      bits: lumps.slice(0, 6).concat(lumps.length > 6 ? [`+${lumps.length - 6} more`] : [])});
+      detail:`Only ${r.days} days’ worth is kept back. Set its charge day on the Template tab, or mark it as spread over the month.`,
+      bits: lumps.length === 1 ? [] : lumps.slice(0, 6).concat(lumps.length > 6 ? [`+${lumps.length - 6} more`] : [])});
   }
   if(fig.reserve > 0){
     // Names the month it carries you to, so a reserve built on a wrong pay schedule is obvious
@@ -4814,7 +4783,7 @@ function monthCloseChecks(){
     const nextExtra = extras.map(m => m.key).filter(k => k > settings.currentMonth)[0];
     const bits = [`covers each month to ${info.untilKey ? monthLabel(info.untilKey) : 'the next bigger month'}`];
     if(nextExtra && nextExtra !== info.untilKey) bits.push(`next extra pay ${monthLabel(nextExtra)}`);
-    out.push({level:'ok', key:'reserve', icon: MC_IC.held, text:`${money(fig.reserve)} kept back to keep the coming months level`, bits});
+    out.push({level:'ok', key:'reserve', text:`${money(fig.reserve)} kept back to keep the coming months level`, bits});
   }
   // Both of these are terms deliberately left OUT of the figure. Said out loud for the same
   // reason as the income-not-yet-arrived one: a term that silently vanishes is indistinguishable
@@ -4823,7 +4792,7 @@ function monthCloseChecks(){
     out.push({level:'ok', key:'uncrossedout', text:`${money(fig.totals.remaining)} of items not crossed off is being swept, not held back`, detail:`${monthLabel(settings.currentMonth)} has ended, so anything still uncrossed was budgeted for a month that is over and its money is yours to move. Check the list below in case one of them is a charge still to come out.`});
   }
   if(fig.goal > 0 && monthData.goalTransferred){
-    out.push({level:'ok', key:'goaldone', icon: MC_IC.sent, text:`${money(fig.goal)} of goal was already transferred`});
+    out.push({level:'ok', key:'goaldone', text:`${money(fig.goal)} of goal was already transferred`});
   }
   const tplTransfers = templateTransferTotal();
   if(tplTransfers > 0){
@@ -4835,7 +4804,7 @@ function monthCloseChecks(){
     // balanceCountsFor). Any OTHER non-current month stays a warning: reaching back several
     // months, or closing one that hasn't finished, is not the routine case.
     const routine = settings.currentMonth === addMonths(todaysEffectiveMonthKey, -1);
-    out.push({level: routine ? 'ok' : 'warn', key:'period', icon: MC_IC.calendar,
+    out.push({level: routine ? 'ok' : 'warn', key:'period',
       text: routine ? `Closing ${monthLabel(settings.currentMonth)}, the month just gone`
         : `${monthLabel(settings.currentMonth)} is not the current period`});
   }
@@ -4849,12 +4818,12 @@ function monthCloseChecks(){
       (findGuessForTx(t.attributes.description, amt, t) ? guessed : unassigned).push(t);
     });
     const sum = list => Math.round(list.reduce((s,t) => s + Math.abs(parseFloat(t.attributes.amount.value)||0), 0) * 100) / 100;
-    if(unassigned.length) out.push({level:'warn', key:'unassigned', text:`${unassigned.length} transaction${unassigned.length===1?'':'s'} not assigned — ${money(sum(unassigned))}`, detail:'Spending the budget has never seen, so the figure above is overstated by roughly this much.', action:'assign', txs: unassigned});
-    if(guessed.length) out.push({level:'warn', key:'guesses', text:`${guessed.length} guess${guessed.length===1?'':'es'} unconfirmed — ${money(sum(guessed))}`, detail:'Attributed by a guess rather than a decision, so the budget may be holding the money against the wrong line. Confirm or correct them in the Up tab.', action:'assign', txs: guessed});
+    if(unassigned.length) out.push({level:'warn', key:'unassigned', short:`${unassigned.length} to assign`, text:`${unassigned.length} transaction${unassigned.length===1?'':'s'} not assigned — ${money(sum(unassigned))}`, detail:`${money(sum(unassigned))} your budget hasn’t counted, so the figure above may be too high by that much.`, action:'assign', txs: unassigned});
+    if(guessed.length) out.push({level:'warn', key:'guesses', short:`${guessed.length} to confirm`, text:`${guessed.length} guess${guessed.length===1?'':'es'} unconfirmed — ${money(sum(guessed))}`, detail:`${money(sum(guessed))}, not counted until you confirm which line ${guessed.length===1?'it belongs':'they belong'} to.`, action:'assign', txs: guessed});
     // Only once BOTH piles are empty, or this contradicts itself - a guessed transaction is not
     // an assigned one, and saying "all assigned" beside "4 guesses unconfirmed" is worse than
     // saying nothing.
-    if(!unassigned.length && !guessed.length) out.push({level:'ok', key:'unassigned', icon: MC_IC.ledger, text:`All ${considered.length} transaction${considered.length===1?'':'s'} assigned`});
+    if(!unassigned.length && !guessed.length) out.push({level:'ok', key:'unassigned', text:`All ${considered.length} transaction${considered.length===1?'':'s'} assigned`});
   } else {
     out.push({level:'warn', key:'up', text:'Up Bank is not connected', detail:'Transactions cannot be checked against the budget, so only the figures you have typed are being verified.'});
   }
@@ -4867,7 +4836,7 @@ function monthCloseChecks(){
   monthData.categories.forEach(c => c.items.forEach(i => {
     if(!isSourceSyncedItem(i.name) && itemAmountExceedsTxTotal(c.id, i.id, i.amount)) overTx.push({c, i});
   }));
-  if(overTx.length) out.push({level:'warn', key:'overtx', text:`${overTx.length} item${overTx.length===1?'':'s'} budgeted above ${overTx.length===1?'its':'their'} transactions`, detail:'Either more is still to come out, or the amount needs pulling down.', bits: overTx.slice(0, 6).map(x => chipName(x.i.name)).concat(overTx.length > 6 ? [`+${overTx.length - 6} more`] : [])});
+  if(overTx.length) out.push({level:'warn', key:'overtx', short:`${overTx.length} line${overTx.length===1?'':'s'} above ${overTx.length===1?'its':'their'} receipts`, text:`${overTx.length} item${overTx.length===1?'':'s'} budgeted above ${overTx.length===1?'its':'their'} transactions`, detail:'Either more is still to come out, or the amount needs pulling down.', bits: overTx.slice(0, 6).map(x => chipName(x.i.name)).concat(overTx.length > 6 ? [`+${overTx.length - 6} more`] : [])});
   // The income-side mirror of the check above. "Income has not arrived yet" gives the money; this
   // names the lines, which is what tells apart "it genuinely has not landed" from "it landed and
   // was never attributed" - and on an open month the figure ADDS that money, so which of the two
@@ -4885,12 +4854,12 @@ function monthCloseChecks(){
       // warning once the month has ended and the money should have landed - the same
       // routine-case rule the period check above uses.
       const ended = isClosedPeriod(settings.currentMonth);
-      out.push({level: ended ? 'warn' : 'ok', key:'incomenotx', icon: MC_IC.waiting,
+      out.push({level: ended ? 'warn' : 'ok', key:'incomenotx', short:`${noTx.length} income line${noTx.length===1?'':'s'} unpaid`,
         text: `${noTx.length} income line${noTx.length===1?'':'s'} with no transaction behind ${noTx.length===1?'it':'them'}`,
         detail: ended ? 'The month has ended, so either it never arrived and the line should come off, or it did arrive and was never attributed to the line.' : '',
         bits: noTx.slice(0, 6).map(i => chipName(i.name)).concat(noTx.length > 6 ? [`+${noTx.length - 6} more`] : [])});
     } else if(anyIncome){
-      out.push({level:'ok', key:'incomenotx', icon: MC_IC.waiting, text:'Every income line has a transaction behind it'});
+      out.push({level:'ok', key:'incomenotx', text:'Every income line has a transaction behind it'});
     }
   }
   return out;
@@ -5349,48 +5318,50 @@ function renderMonthClosePanel(){
   const dests = sweepDestinations(fig, projecting);
   const stays = Math.round((fig.heldRemaining + fig.reserve + fig.runway) * 100) / 100;
 
-  // Each term carries the same icon as the check that explains it, so the two halves of the
-  // panel read as one thing rather than as a sum and an unrelated list.
-  const terms = [
-    {label:'Spending balance', value: fig.balanceCounted ? money(fig.effectiveBalance) : '—', icon: MC_IC.balance}
-  ];
-  // Only a term while it is actually being held back - on a finished month it isn't, and a
-  // −$0.00 line claiming otherwise is worse than no line.
-  // The other half of "not yet crossed off": while a period is still running both the costs it
-  // has left to pay and the income it has left to receive are ahead of it, and showing one
-  // without the other is what made an ordinary mid-month December read as a disaster.
-  if(projecting && fig.incoming > 0) terms.push({label:'Income still to come', value:'+' + money(fig.incoming), icon: MC_IC.waiting});
-  if(fig.heldRemaining > 0) terms.push({label:'Not yet crossed off', value:'−' + money(fig.heldRemaining), icon: MC_IC.ledger, neg:true});
-  // Only shown when there is any, so an ordinary month's derivation stays four lines.
-  if(fig.laterCredits > 0) terms.push({label:'Already received for a later period', value:'−' + money(fig.laterCredits), icon: MC_IC.waiting, neg:true});
-  if(fig.reserve > 0) terms.push({label:'Kept back to keep next months level', value:'−' + money(fig.reserve), icon: MC_IC.held, neg:true});
-  if(fig.runway > 0) terms.push({label:`Kept back to reach ${fig.runwayInfo && fig.runwayInfo.firstPay ? 'your next pay' : 'the next pay'}`, value:'−' + money(fig.runway), icon: MC_IC.held, neg:true});
+  // Each explanation hangs off the line it explains and stays folded: shown all at once they were
+  // a wall of text, and the few that need acting on were lost in it.
+  const ok = Object.fromEntries(checks.filter(c => c.level === 'ok').map(c => [c.key, c]));
+  const used = new Set();
+  const why = (...keys) => keys.filter(k => ok[k]).map(k => { used.add(k); return ok[k]; });
+  const minus = v => '−' + money(v);
+  const terms = [{label:'In the account now', value: fig.balanceCounted ? money(fig.effectiveBalance) : '—', why: why('balance')}];
+  if(projecting && fig.incoming > 0) terms.push({label:'Income to come', value:'+' + money(fig.incoming), why: why('duein', 'incomenotx')});
+  if(fig.heldRemaining > 0) terms.push({label:'Costs still to pay', value: minus(fig.heldRemaining), why: [{text:'Lines not crossed off yet'}]});
+  if(fig.laterCredits > 0) terms.push({label:'Pay for a later month', value: minus(fig.laterCredits), why: why('latercredits')});
+  if(fig.runway > 0) terms.push({label:'Kept until next pay', value: minus(fig.runway), why: why('runway')});
+  if(fig.reserve > 0) terms.push({label:'Kept for smaller months', value: minus(fig.reserve), why: why('reserve')});
+  const caret = '<span class="mc-caret"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>';
+  // The line's own label already says what a term is, so only what it doesn't say is repeated.
+  const lines = c => c.bits && c.bits.length ? c.bits : [c.detail || c.text];
+  const more = list => `<div class="mc-more">${list.map(l => `<div>${escapeAttr(l)}</div>`).join('')}</div>`;
+  const termHtml = t => !t.why.length ? `<div class="mc-row"><span class="mc-row-lbl">${escapeAttr(t.label)}</span><span class="mc-row-val">${t.value}</span><span class="mc-caret-gap"></span></div>` : `<details class="mc-fold"><summary class="mc-row"><span class="mc-row-lbl">${escapeAttr(t.label)}</span><span class="mc-row-val">${t.value}</span>${caret}</summary>${more(t.why.flatMap(c => lines(c)))}</details>`;
+  const warnHtml = c => `<details class="mc-fold"><summary class="mc-row"><span class="mc-mark">!</span><span class="mc-row-lbl">${escapeAttr(c.short || c.text)}</span>${c.action === 'assign' ? `<button class="mini-btn mc-check-btn" data-mc-assign="${checks.indexOf(c)}">Review</button>` : ''}${caret}</summary>${more([c.detail, (c.bits || []).join(', ')].filter(Boolean))}</details>`;
+
+  const passed = checks.filter(c => c.level === 'ok' && !used.has(c.key));
+  const pieces = dests.map(d => ({...d, colour: d.key === 'goal' ? '--cv-goal' : '--cv-result', size: d.claimed != null ? d.claimed : d.amount}))
+    .concat(stays > 0 ? [{role:'Stays put', amount: stays, size: stays, colour:'--cv-reserve'}] : []);
 
   body.innerHTML = `
     <div class="mc-figure">
-      <div><span class="mc-figure-lbl${figure > 0 ? '' : ' short'}">${figure > 0
-        ? (projecting ? 'Heading out of spending at month end' : 'Safe to transfer out of spending')
-        : (projecting ? 'Not on track to transfer anything' : 'Nothing safe to transfer')}</span></div>
       <div class="mc-figure-amt${figure > 0 ? '' : ' short'}">${money(figure)}</div>
-      <div class="mc-terms">${terms.map(t => `<div class="mc-term"><span class="mc-term-ic">${t.icon || ''}</span><span class="mc-term-lbl">${escapeAttr(t.label)}</span><span class="mc-term-val${t.neg ? ' neg' : ''}">${t.value}</span></div>`).join('')}</div>
+      <div class="mc-figure-lbl">${figure > 0
+        ? (projecting ? 'to move out at month end' : 'safe to move out now')
+        : (projecting ? 'short, so nothing to move at month end' : 'short, so nothing is safe to move')}</div>
     </div>
-    <div class="mc-sec-lbl">Before you transfer</div>
-    <div class="mc-list">${checks.map((c, i) => `<div class="mc-check ${c.level}"><span class="mc-check-ic">${c.level==='ok'?'✓':'!'}</span><span class="mc-check-main">${escapeAttr(c.text)}${c.detail?`<span class="mc-check-detail">${escapeAttr(c.detail)}</span>`:''}${(c.bits||[]).length?`<span class="mc-chips">${c.bits.map(b => `<span class="mc-chip">${escapeAttr(b)}</span>`).join('')}</span>`:''}</span>${c.action === 'assign' ? `<button class="mini-btn mc-check-btn" data-mc-assign="${i}">Assign ${c.txs.length === 1 ? 'it' : 'them'}</button>` : ''}${c.icon ? `<span class="mc-check-tile">${c.icon}</span>` : ''}</div>`).join('')}</div>
+    ${warns ? `<div class="mc-sec-lbl">Check first</div><div class="mc-list">${checks.filter(c => c.level === 'warn').map(warnHtml).join('')}</div>` : ''}
     <div class="mc-sec-lbl">Where it goes</div>
-    <div class="mc-list">
-      ${stays > 0 ? `<div class="mc-dest"><div class="mc-dest-top no-pick"><span class="mc-dest-name">Stays in spending</span><span class="mc-dest-amt">${money(stays)}</span></div></div>` : ''}
-      ${dests.map(d => `<div class="mc-dest">
-        <div class="mc-dest-top">
-          <span class="mc-dest-name">${escapeAttr(d.role || d.name)}</span>
-          ${d.picker ? `<select class="mc-dest-pick" data-mc-saver="${d.picker}"><option value="">Pick a saver…</option>${upSaverAccounts.map(a => `<option value="${escapeAttr(a.id)}"${(d.picker === 'goal' ? goalSaverAccountId : excessSaverAccountId) === a.id ? ' selected' : ''}>${escapeAttr(a.name || 'Saver')}</option>`).join('')}</select>` : ''}
-          <span class="mc-dest-amt${d.done ? ' done' : ''}">${money(d.amount)}</span>
-        </div>
-        ${d.why ? `<div class="mc-dest-why"><span>${escapeAttr(d.why)}</span></div>` : ''}
-      </div>`).join('')}
-    </div>
+    ${figure > 0 ? `<div class="mc-split" aria-hidden="true">${pieces.filter(p => p.size > 0).map(p => `<i style="flex:${p.size} 1 0; background:var(${p.colour})"></i>`).join('')}</div>` : ''}
+    <div class="mc-list">${pieces.map(d => `<div>
+      <div class="mc-row"><span class="mc-key" style="background:var(${d.colour})"></span><span class="${d.picker ? 'mc-dest-name' : 'mc-row-lbl'}">${escapeAttr(d.role)}</span>
+        ${d.picker ? `<select class="mc-dest-pick" aria-label="${escapeAttr(d.role)} saver" data-mc-saver="${d.picker}"><option value="">Pick a saver…</option>${upSaverAccounts.map(a => `<option value="${escapeAttr(a.id)}"${(d.picker === 'goal' ? goalSaverAccountId : excessSaverAccountId) === a.id ? ' selected' : ''}>${escapeAttr(a.name || 'Saver')}</option>`).join('')}</select>` : ''}
+        <span class="mc-row-val${d.done ? ' done' : ''}">${money(d.amount)}</span></div>
+      ${d.why ? `<div class="mc-dest-why">${escapeAttr(d.why)}</div>` : ''}</div>`).join('')}</div>
+    <div class="mc-sec-lbl">How it adds up</div>
+    <div class="mc-list">${terms.map(termHtml).join('')}<div class="mc-row total"><span class="mc-row-lbl">${figure > 0 ? 'To move out' : 'Short by'}</span><span class="mc-row-val${figure > 0 ? '' : ' short'}">${money(Math.abs(figure))}</span><span class="mc-caret-gap"></span></div></div>
+    ${passed.length ? `<div class="mc-list" style="margin-top:10px;"><details class="mc-fold"><summary class="mc-row"><span class="mc-mark ok">✓</span><span class="mc-row-lbl">${passed.length} other check${passed.length === 1 ? '' : 's'} fine</span>${caret}</summary>${more(passed.map(c => c.text))}</details></div>` : ''}
     ${monthClosesAvailable ? '' : `<div class="mc-note" style="color:var(--debit);">The <code>month_closes</code> table does not exist yet, so this cannot be recorded. The figure and the checks above still work — run the SQL from <code>supabase/schema.sql</code> to turn the record on.</div>`}
     ${monthCloseErrorHtml()}
-    <div class="modal-actions" style="margin-top:6px; justify-content:center;">
+    <div class="modal-actions" style="margin-top:16px; justify-content:center;">
       <button class="mini-btn gold" id="monthCloseCommitBtn"${monthClosesAvailable?'':' disabled'}>${warns ? `Record with ${warns} warning${warns===1?'':'s'}` : 'Record the close'}</button>
     </div>
   `;
