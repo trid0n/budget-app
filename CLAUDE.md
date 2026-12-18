@@ -3106,3 +3106,10 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     `assignment.itemName` is what makes this possible: keep it stored.
     The chip's icon now falls back to the line's name, so a folder no longer just means "another month
     is on screen".
+157. **"Remove unused lines"** (Budget tab's gear menu). Reported as December projecting costs never put
+    there, e.g. Uber. The likely source is "Duplicate <last month>" (`duplicateMonth`), which copies
+    every line, one-offs included, with its amount and uncrossed, which also gives new ids (item 156);
+    a template holding Uber would do it too. Neither is confirmed on the live data. The list is lines
+    with no receipt and not crossed off; those missing from the template come ticked, the rest
+    unticked. Nothing goes without being chosen, it is one undo, and a line that gained a receipt while
+    the list was open is kept. A category it empties goes too, unless the template has it.
