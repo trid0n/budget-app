@@ -3138,3 +3138,5 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     part-way turns round, and reduced motion gets the native open/close.
 162. **"Kept for smaller months" opens to phrases, not a table**: "Tops up January to March", "Extra pay
     in April". The year appears only from 12 months ahead, where a month name alone is ambiguous.
+163. **"Where it goes" is three fixed columns**: what it is (Goal, Leftover, Stays put), where it goes,
+    how much. A grey tag after the saver's name started at a different place on every row.
