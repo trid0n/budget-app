@@ -3255,3 +3255,7 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     has its running total and a full-width chart. The Up timeframe and folded Dashboard cards are shared
     through `platform_hidden.view` (`saveSharedView`), applied only when the app opens.
     Different on purpose: group positions per layout, the phone's date headings, Settings as a tab.
+185. **The goal ticks itself as sent** (`detectGoalSent`, `goalSentByMonth`) once transfers to the goal saver
+    add up to it. A transfer in the first week, or within 3 days of a close being recorded, counts for the
+    month before until that month's goal is met. Transfers on a budget line don't count. It never unticks;
+    one unticked by hand stays so until a new transfer arrives (`platform_hidden.goalUnticked`).

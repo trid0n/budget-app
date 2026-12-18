@@ -4733,7 +4733,7 @@ function updateSummary(){
   sentBtn.innerHTML = sent ? '<span class="goal-sent-tick">✓</span>sent' : 'mark sent';
   sentBtn.title = sent
     ? 'Marked as already transferred — the close sends it to your misc saver instead. Tap to undo.'
-    : 'Tick this once you have moved the goal to its saver yourself';
+    : 'Ticks itself once the transfer to your goal saver shows up in Up';
   renderMonthCloseBar();
   recalcTotalsInPlace();
 }
@@ -5840,6 +5840,12 @@ document.addEventListener('click', e => {
     if(!monthData) return;
     monthData.goalTransferred = !monthData.goalTransferred;
     saveGoalTransferred();
+    const unticked = {...platformHidden.goalUnticked}, seen = monthData.goalTransferred ? 0 : goalSentByMonth()[settings.currentMonth] || 0;
+    if(seen) unticked[settings.currentMonth] = seen; else delete unticked[settings.currentMonth];
+    if(JSON.stringify(unticked) !== JSON.stringify(platformHidden.goalUnticked || {})){
+      platformHidden.goalUnticked = unticked;
+      db.saveSettings({platform_hidden: platformHidden}).catch(() => {});
+    }
     renderMonthClosePanel();
     // The Budget tab's headline is sweepDestinations(...).excess on the current period, so it
     // moves by the goal the moment this is ticked - see updateSummary's showingSweep branch.
@@ -11972,6 +11978,7 @@ function txMatchesSearchTerm(t, term){
 let lastUpTxViewSig = null;
 function renderUpTxList(){
   autoApplyTxRules();
+  detectGoalSent();
   renderUpTxOnlyBanner();
   renderPayCycleRow();
   const prevEffectiveMonthKey = todaysEffectiveMonthKey;
@@ -13461,6 +13468,46 @@ function settleSaverTransfer(t, amt, target){
 // For when the month on screen changes without the Up list being redrawn.
 function applyUpToOpenMonth(){
   if(monthData && autoApplyTxRules() && upTransactions.length) renderUpTxList();
+  detectGoalSent();
+}
+// How much has gone to the goal's saver for each month. A month is closed early in the next one,
+// so a transfer in the first week, or within three days of that close being recorded, belongs to
+// the month before until that month's goal is met. Otherwise last month's goal would tick this one.
+// A transfer already on a budget line is that line's money, not the goal.
+const GOAL_LATE_DAYS = 7;
+function goalSentByMonth(){
+  const sent = {};
+  const owed = key => {
+    if(!closeInScope(key)) return 0;
+    const m = key === settings.currentMonth ? monthData : cachedMonth(key), rec = latestCloseFor(key);
+    const goal = Number(m && m.goal) || 0;
+    const due = rec && !(rec.breakdown || {}).goalAlreadyTransferred ? Math.min(goal, Math.max(0, Number(rec.amount) || 0)) : goal;
+    return due - (sent[key] || 0);
+  };
+  upTransactions.filter(t => {
+    const a = txAssignments[t.id], amt = parseFloat(t.attributes.amount.value);
+    return amt < 0 && isInternalTransfer(t) && t.relationships.transferAccount.data.id === goalSaverAccountId
+      && (a ? !a.catId : !inStartOfMonthTransferWindow(t));
+  }).sort((a, b) => new Date(a.attributes.createdAt) - new Date(b.attributes.createdAt)).forEach(t => {
+    const key = periodKeyForTx(t), before = addMonths(key, -1), at = new Date(t.attributes.createdAt), rec = latestCloseFor(before);
+    const late = at - keyToDate(key) < GOAL_LATE_DAYS * DAY_MS || (rec && at - new Date(rec.closedAt) < 3 * DAY_MS);
+    const to = late && owed(before) > 0.005 ? before : key;
+    sent[to] = Math.round(((sent[to] || 0) + Math.abs(parseFloat(t.attributes.amount.value))) * 100) / 100;
+  });
+  return sent;
+}
+// Ticks the goal as sent once the transfers add up to it. Only ever ticks. What had already gone
+// when it was unticked by hand is ignored from then on, or it would tick straight back.
+function detectGoalSent(){
+  const key = settings.currentMonth, goal = Number(monthData && monthData.goal) || 0;
+  if(!goalSaverAccountId || !(goal > 0) || monthData.goalTransferred || monthOpening || latestCloseFor(key)) return;
+  const got = (goalSentByMonth()[key] || 0) - ((platformHidden.goalUnticked || {})[key] || 0);
+  if(got < goal - 0.005) return;
+  monthData.goalTransferred = true;
+  saveGoalTransferred();
+  updateSummary();
+  if(document.getElementById('monthCloseOverlay').classList.contains('show')) renderMonthClosePanel();
+  toast(`${monthLabel(key).split(' ')[0]}’s goal went to ${saverNameById(goalSaverAccountId) || 'its saver'}, so it’s marked sent`);
 }
 // A link whose line is no longer in the month on screen. It counts towards nothing.
 function linkIsBroken(a){
