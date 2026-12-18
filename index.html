@@ -677,7 +677,7 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
    send anywhere - the label changes with it too. */
 .mc-figure-amt.short{color:var(--debit);}
 .mc-figure-lbl{font-size:.82rem; color:var(--ink-soft); margin-top:3px;}
-.mc-sec-lbl{font-size:.78rem; color:var(--ink-soft); font-weight:700; margin:14px 2px 5px;}
+.mc-sec-lbl{text-align:center; font-size:.78rem; color:var(--ink-soft); font-weight:700; margin:14px 2px 5px;}
 .mc-list{border:1px solid var(--rule); border-radius:12px; overflow:hidden;}
 /* One line each: name, then one figure in a shared column. Anything longer waits behind a tap. */
 .mc-row{display:flex; align-items:center; gap:8px; min-height:36px; padding:0 12px; font-size:.85rem; box-sizing:border-box;}
@@ -696,6 +696,12 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 .mc-fold[open] > summary .mc-caret{transform:rotate(180deg);}
 .mc-more{padding:0 12px 11px; font-size:.78rem; line-height:1.5; color:var(--ink-soft);}
 .mc-more > div + div{margin-top:3px;}
+/* Values end where the line's own figure ends: its caret and gap are 21px. */
+.mc-sub{display:flex; align-items:baseline; gap:7px; padding-right:21px;}
+.mc-sub-lbl{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.mc-sub-on{flex:none; font-size:.72rem; color:var(--ink-faint);}
+.mc-sub-val{flex:none; margin-left:auto; color:var(--ink); font-variant-numeric:tabular-nums;}
+.mc-more > .mc-sub-note{margin-top:8px; font-size:.72rem; color:var(--ink-faint);}
 .mc-more > div::first-letter{text-transform:uppercase;}
 .mc-caret-gap{flex:none; width:13px;}
 .mc-mark{flex:none; width:17px; height:17px; border-radius:50%; display:grid; place-items:center; font-size:.66rem; font-weight:800; background:var(--debit-bg); color:var(--debit);}
@@ -4722,27 +4728,20 @@ function monthCloseChecks(){
   if(fig.runway > 0 && fig.runwayInfo){
     const r = fig.runwayInfo;
     const when = r.firstPay ? r.firstPay.toLocaleDateString('en-AU', {day:'numeric', month:'short'}) : 'your next pay';
-    const bits = [`${r.days} day${r.days===1?'':'s'} to ${when}`, `${money(r.rate)} a day`, `${money(r.cushion)} spare`];
-    if(r.autoTransferred > 0) bits.push(`${money(r.autoTransferred)} of auto-transfers left out`);
-    // Where the dates came from, when they came from the fallback anchor rather than a linked
-    // income source - same reasoning as the reserve's check below: a figure built on the wrong
-    // pay schedule looks exactly like one built on the right schedule.
-    if(payScheduleForYear().anchorFromPayLine) bits.push('dates from your marked pay line');
-    // The dated charges are named, and first: they are the reason this figure can be several
-    // times the daily rate, so a reader who does not see rent in here cannot tell whether it was
-    // kept back. Fragments and capped at two - .mc-list is overflow:hidden and silently cuts a
-    // chip wider than the row (items 83, 90, 95).
-    if(r.datedDue > 0){
-      const named = r.dated.slice(0, 2).map(d =>
-        `${chipName(d.name)} ${money(d.amount)} on ${d.date.toLocaleDateString('en-AU', {day:'numeric', month:'short'})}`);
-      if(r.dated.length > 2) named.push(`+${r.dated.length - 2} more dated`);
-      bits.unshift(...named);
-    }
+    const on = d => d.toLocaleDateString('en-AU', {day:'numeric', month:'short'});
+    // A sum that comes to the figure. Dated charges are named, and first: they are why it can be
+    // several times the daily rate. The days take whatever is left, so rounding can't break it.
+    const rows = [
+      ...(r.dated || []).map(d => ({label: d.name, sub: on(d.date), value: money(d.amount)})),
+      {label:`${r.days} day${r.days===1?'':'s'} at ${money(r.rate)}`, value: money(Math.round((r.amount - r.datedDue - r.cushion) * 100) / 100)},
+      {label:'Buffer', value: money(r.cushion)}
+    ];
+    const notes = [`Next pay ${when}${payScheduleForYear().anchorFromPayLine ? ', worked out from your marked pay line' : ''}.`];
+    if(r.autoTransferred > 0) notes.push(`${money(r.autoTransferred)} of auto-transfers not included.`);
     // A recurring cost whose own saver already holds the charge has NOTHING kept back for it, and
     // that is an assumption worth seeing: it is only true if the cover transfer actually happens.
-    if((r.coveredBySaver || []).length) bits.push(
-      `${r.coveredBySaver.slice(0, 2).map(chipName).join(', ')}${r.coveredBySaver.length > 2 ? ` +${r.coveredBySaver.length - 2}` : ''}: from its saver`);
-    out.push({level:'ok', key:'runway', text:`${money(fig.runway)} kept back to reach your next pay`, bits});
+    if((r.coveredBySaver || []).length) notes.push(`${r.coveredBySaver.join(', ')}: paid from ${r.coveredBySaver.length === 1 ? 'its saver' : 'their savers'}.`);
+    out.push({level:'ok', key:'runway', text:`${money(fig.runway)} kept back to reach your next pay`, rows, notes});
   } else if(fig.balanceCounted && fig.runwayInfo && !fig.runwayInfo.firstPay){
     out.push({level:'warn', key:'runway', short:'No pay date known', text:'Nothing kept back to reach your next pay',
       detail:'No pay date is known, so the days to cover cannot be worked out. Mark your pay line with the $ button on the Template tab, or link your income source on the Up tab, and the date comes from your last pay plus your pay cycle.'});
@@ -4782,9 +4781,9 @@ function monthCloseChecks(){
     const info = smoothingReserveInfo();
     const extras = payScheduleForYear().extraMonths || [];
     const nextExtra = extras.map(m => m.key).filter(k => k > settings.currentMonth)[0];
-    const bits = [`covers each month to ${info.untilKey ? monthLabel(info.untilKey) : 'the next bigger month'}`];
-    if(nextExtra && nextExtra !== info.untilKey) bits.push(`next extra pay ${monthLabel(nextExtra)}`);
-    out.push({level:'ok', key:'reserve', text:`${money(fig.reserve)} kept back to keep the coming months level`, bits});
+    const rows = [{label:'Covers each month to', value: info.untilKey ? monthLabel(info.untilKey) : 'the next bigger month'}];
+    if(nextExtra && nextExtra !== info.untilKey) rows.push({label:'Next extra pay', value: monthLabel(nextExtra)});
+    out.push({level:'ok', key:'reserve', text:`${money(fig.reserve)} kept back to keep the coming months level`, rows});
   }
   // Both of these are terms deliberately left OUT of the figure. Said out loud for the same
   // reason as the income-not-yet-arrived one: a term that silently vanishes is indistinguishable
@@ -5325,9 +5324,11 @@ function renderMonthClosePanel(){
   const used = new Set();
   const why = (...keys) => keys.filter(k => ok[k]).map(k => { used.add(k); return ok[k]; });
   const minus = v => '−' + money(v);
-  const terms = [{label:'In the account now', value: fig.balanceCounted ? money(fig.effectiveBalance) : '—', why: why('balance')}];
-  if(projecting && fig.incoming > 0) terms.push({label:'Income to come', value:'+' + money(fig.incoming), why: why('duein', 'incomenotx')});
-  if(fig.heldRemaining > 0) terms.push({label:'Costs still to pay', value: minus(fig.heldRemaining), why: [{text:'Lines not crossed off yet'}]});
+  // "Live" only when it is: a typed or remembered balance carries a warning above instead.
+  const terms = [{label: fig.balanceCounted && fig.balanceSource === 'live' ? 'Live spending balance' : 'Spending balance', value: fig.balanceCounted ? money(fig.effectiveBalance) : '—', why: []}];
+  why('balance');
+  if(projecting && fig.incoming > 0){ terms.push({label:'Income yet to arrive', value:'+' + money(fig.incoming), why: []}); why('duein', 'incomenotx'); }
+  if(fig.heldRemaining > 0) terms.push({label:'Costs still to pay', value: minus(fig.heldRemaining), why: []});
   if(fig.laterCredits > 0) terms.push({label:'Pay for a later month', value: minus(fig.laterCredits), why: why('latercredits')});
   if(fig.runway > 0) terms.push({label:'Kept until next pay', value: minus(fig.runway), why: why('runway')});
   if(fig.reserve > 0) terms.push({label:'Kept for smaller months', value: minus(fig.reserve), why: why('reserve')});
@@ -5335,7 +5336,8 @@ function renderMonthClosePanel(){
   // The line's own label already says what a term is, so only what it doesn't say is repeated.
   const lines = c => c.bits && c.bits.length ? c.bits : [c.detail || c.text];
   const more = list => `<div class="mc-more">${list.map(l => `<div>${escapeAttr(l)}</div>`).join('')}</div>`;
-  const termHtml = t => !t.why.length ? `<div class="mc-row"><span class="mc-row-lbl">${escapeAttr(t.label)}</span><span class="mc-row-val">${t.value}</span><span class="mc-caret-gap"></span></div>` : `<details class="mc-fold"><summary class="mc-row"><span class="mc-row-lbl">${escapeAttr(t.label)}</span><span class="mc-row-val">${t.value}</span>${caret}</summary>${more(t.why.flatMap(c => lines(c)))}</details>`;
+  const termHtml = t => !t.why.length ? `<div class="mc-row"><span class="mc-row-lbl">${escapeAttr(t.label)}</span><span class="mc-row-val">${t.value}</span><span class="mc-caret-gap"></span></div>` : `<details class="mc-fold"><summary class="mc-row"><span class="mc-row-lbl">${escapeAttr(t.label)}</span><span class="mc-row-val">${t.value}</span>${caret}</summary>${t.why.map(c => c.rows ? table(c) : more(lines(c))).join('')}</details>`;
+  const table = c => `<div class="mc-more">${c.rows.map(r => `<div class="mc-sub"><span class="mc-sub-lbl">${escapeAttr(r.label)}</span>${r.sub ? `<span class="mc-sub-on">${escapeAttr(r.sub)}</span>` : ''}<span class="mc-sub-val">${escapeAttr(r.value)}</span></div>`).join('')}${(c.notes || []).length ? `<div class="mc-sub-note">${c.notes.map(escapeAttr).join(' ')}</div>` : ''}</div>`;
   const warnHtml = c => `<details class="mc-fold"><summary class="mc-row"><span class="mc-mark">!</span><span class="mc-row-lbl">${escapeAttr(c.short || c.text)}</span>${c.action === 'assign' ? `<button class="mini-btn mc-check-btn" data-mc-assign="${checks.indexOf(c)}">Review</button>` : ''}${caret}</summary>${more([c.detail, (c.bits || []).join(', ')].filter(Boolean))}</details>`;
 
   const passed = checks.filter(c => c.level === 'ok' && !used.has(c.key));

@@ -3126,3 +3126,8 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
 159. **The goal always goes to House and the leftover always to the misc saver** (user's decision), so
     the closing panel states them instead of offering pickers. A picker appears only if one of the two
     stored saver ids is unset or no longer matches an Up account. Don't bring the pickers back.
+160. **Closing panel: only lines with something to explain open up.** The balance ("Live spending
+    balance", or just "Spending balance" when typed or remembered), "Income yet to arrive" and "Costs
+    still to pay" are plain rows. The two kept-back lines open to a small table: a check's `rows`
+    (`{label, sub, value}`) plus `notes`. The runway's rows add up to its figure exactly, so a new term
+    in `spendRunwayInfo` needs a row too. Section headings are centred.
