@@ -1447,7 +1447,7 @@ body.saver-dragging-active{user-select:none; -webkit-user-select:none;}
 .tx-assign-item{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 14px; cursor:pointer; font-size:.85rem; border-top:1px solid var(--rule);}
 .tx-assign-item:hover{background:var(--paper-dim);}
 .tx-assign-item.current{background:var(--gold-bg); box-shadow:inset 3px 0 0 var(--gold);}
-.tx-assign-cat-hdr.from-tpl{color:var(--gold); background:var(--gold-bg);}
+.tx-assign-item.from-tpl:first-child{border-top:none;}
 .tx-assign-item.from-tpl{background:color-mix(in srgb, var(--gold) 9%, var(--surface)); border-top:1px dashed color-mix(in srgb, var(--gold) 45%, transparent);}
 .tx-assign-item.from-tpl:hover{background:color-mix(in srgb, var(--gold) 17%, var(--surface));}
 .tx-tpl-text{min-width:0; display:flex; flex-direction:column; gap:1px;}
@@ -12101,7 +12101,6 @@ function renderTxAssignList(filterTerm){
       .flatMap(c => (c.items || []).filter(i => (i.name||'').trim() && [i.name, c.name].some(n => (n||'').toLowerCase().includes(term))).map(i => ({c, i})));
     if(rows.length){
       anyShown = true;
-      html += `<div class="tx-assign-cat-hdr from-tpl">Not in ${escapeAttr(monthLabel(settings.currentMonth).split(' ')[0])} yet</div>`;
       html += rows.slice(0, 8).map(({c, i}) => {
         fromTemplate.add(i.name.trim().toLowerCase());
         return `<div class="tx-assign-item from-tpl" data-tpl-line="${escapeAttr(i.id)}"><span class="tx-tpl-text"><span class="tx-assign-item-name">${escapeAttr(i.name)}</span><span class="tx-tpl-sub">${escapeAttr(c.name)} · ${money(i.amount||0)}</span></span><span class="tx-tpl-tag"><span>⧉</span>Template</span></div>`;
