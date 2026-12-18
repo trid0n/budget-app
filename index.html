@@ -668,7 +668,11 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 /* Still editable, so whatever is being used comes back to full. */
 .only-changed .group:not(:has(.close-changed, .lrow-removed)):is(:hover, :focus-within), .only-changed #incomeCard:not(:has(.close-changed)):is(:hover, :focus-within),
 .only-changed :is(.group, #incomeCard) .lrow:not(.close-changed):is(:hover, :focus-within){opacity:.85;}
-.month-close-box{max-width:560px; width:94%; display:flex; flex-direction:column; gap:10px; position:relative; max-height:calc(100vh - 48px); overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--rule) var(--paper-dim);}
+.month-close-box{max-width:560px; width:94%; display:flex; flex-direction:column; gap:10px; position:relative; max-height:calc(100vh - 48px); overflow-y:auto; overflow-x:hidden; scrollbar-width:none; box-sizing:border-box;}
+.month-close-box::-webkit-scrollbar{display:none;}
+/* Stays at the foot while the rest scrolls behind it. */
+.month-close-box .mc-foot{position:sticky; bottom:0; background:var(--surface); padding-top:12px; margin-top:4px; justify-content:center;}
+.mc-foot::after{content:''; position:absolute; left:0; right:0; top:100%; height:22px; background:var(--surface);}
 .mc-exit-btn{position:absolute; top:10px; right:10px;}
 #monthCloseTitle{text-align:center;}
 .mc-figure{text-align:center; padding:4px 0 2px;}
@@ -694,7 +698,7 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 .mc-fold > summary:focus-visible{outline:2px solid var(--gold); outline-offset:-2px;}
 .mc-caret{flex:none; display:flex; color:var(--ink-faint); transition:transform .24s ease;}
 .mc-fold[open]:not(.closing) > summary .mc-caret{transform:rotate(180deg);}
-.mc-more{padding:0 12px 11px; font-size:.78rem; line-height:1.5; color:var(--ink-soft);}
+.mc-more{cursor:pointer; padding:0 12px 11px; font-size:.78rem; line-height:1.5; color:var(--ink-soft);}
 .mc-more > div + div{margin-top:5px;}
 /* Values end where the line's own figure ends: its caret and gap are 21px. */
 .mc-sub{display:flex; align-items:baseline; gap:12px; padding-right:21px; line-height:1.6;}
@@ -5307,10 +5311,17 @@ function monthCloseErrorHtml(){
 // round from wherever it had got to.
 const FOLD_MS = 240;
 document.addEventListener('click', e => {
-  const head = e.target.closest('.mc-fold > summary');
-  if(!head || e.target.closest('button') || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  // Anywhere in an open one closes it, not only its top line - unless text is being selected.
+  const fold = e.target.closest('.mc-fold');
+  if(!fold || e.target.closest('button')) return;
+  const head = fold.querySelector('summary'), onHead = head.contains(e.target);
+  if(!onHead && String(getSelection())) return;
+  // Opened inside the panel at the size it already was, rather than growing it.
+  const box = head.closest('.month-close-box');
+  if(!box.style.height) box.style.height = box.offsetHeight + 'px';
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches){ if(!onHead) fold.open = false; return; }
   e.preventDefault();
-  const fold = head.parentElement, from = fold.offsetHeight;
+  const from = fold.offsetHeight;
   const opening = !fold.open || fold.classList.contains('closing');
   if(fold.slide) fold.slide.cancel();
   clearTimeout(fold.slideTimer);
@@ -5319,8 +5330,16 @@ document.addEventListener('click', e => {
   const to = opening ? fold.offsetHeight : head.offsetHeight;
   fold.style.overflow = 'hidden';
   fold.slide = fold.animate([{height: from + 'px'}, {height: to + 'px'}], {duration: FOLD_MS, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards'});
+  // Keeps the end of what is opening in view, in step with the slide.
+  const follow = () => {
+    const over = fold.getBoundingClientRect().bottom - box.querySelector('.mc-foot').getBoundingClientRect().top;
+    if(over > 0) box.scrollTop += Math.ceil(over);
+  };
+  const step = () => { if(fold.slide && opening && !fold.classList.contains('closing')){ follow(); requestAnimationFrame(step); } };
+  if(opening) requestAnimationFrame(step);
   // On a timer, as an animation never reports finishing in a background tab.
   fold.slideTimer = setTimeout(() => {
+    if(opening) follow();
     if(!opening) fold.open = false;
     fold.classList.remove('closing');
     fold.style.overflow = '';
@@ -5335,6 +5354,7 @@ function renderMonthClosePanel(){
   document.getElementById('monthCloseTitle').textContent = `${monthLabel(settings.currentMonth)} closing totals`;
   // A closed month is explained in the month itself (closeBarHtml), so there is nothing to show here.
   if(past){ document.getElementById('monthCloseOverlay').classList.remove('show'); return; }
+  body.closest('.month-close-box').style.height = '';   // back to fitting what is about to be drawn
   const fig = monthSweepFigure();
   const checks = monthCloseChecks();
   const warns = checks.filter(c => c.level === 'warn').length;
@@ -5396,7 +5416,7 @@ function renderMonthClosePanel(){
     ${passed.length ? `<div class="mc-list" style="margin-top:10px;"><details class="mc-fold"><summary class="mc-row"><span class="mc-mark ok">✓</span><span class="mc-row-lbl">${passed.length} other check${passed.length === 1 ? '' : 's'} fine</span>${caret}</summary>${more(passed.map(c => c.text))}</details></div>` : ''}
     ${monthClosesAvailable ? '' : `<div class="mc-note" style="color:var(--debit);">The <code>month_closes</code> table does not exist yet, so this cannot be recorded. The figure and the checks above still work — run the SQL from <code>supabase/schema.sql</code> to turn the record on.</div>`}
     ${monthCloseErrorHtml()}
-    <div class="modal-actions" style="margin-top:16px; justify-content:center;">
+    <div class="modal-actions mc-foot">
       <button class="mini-btn gold" id="monthCloseCommitBtn"${monthClosesAvailable?'':' disabled'}>${warns ? `Record with ${warns} warning${warns===1?'':'s'}` : 'Record the close'}</button>
     </div>
   `;

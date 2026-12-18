@@ -3140,3 +3140,7 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     in April". The year appears only from 12 months ahead, where a month name alone is ambiguous.
 163. **"Where it goes" is three fixed columns**: what it is (Goal, Leftover, Stays put), where it goes,
     how much. A grey tag after the saver's name started at a different place on every row.
+164. **Opening a dropdown never resizes the closing panel.** The first press fixes the box at its current
+    height (`renderMonthClosePanel` clears it), the content scrolls inside with no visible scrollbar and
+    follows the slide, and `.mc-foot` keeps the Record button pinned. Pressing anywhere in an open
+    `.mc-fold` closes it, except on a button or while text is selected.
