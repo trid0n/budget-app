@@ -3144,3 +3144,7 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     height (`renderMonthClosePanel` clears it), the content scrolls inside with no visible scrollbar and
     follows the slide, and `.mc-foot` keeps the Record button pinned. Pressing anywhere in an open
     `.mc-fold` closes it, except on a button or while text is selected.
+165. **The closing panel no longer asks to cross lines off when it opens** (supersedes item 81a). A
+    finished month with uncrossed costs gets a warning instead, "2 not crossed off", with a Cross off
+    button (`crossOffRemaining`, costs only, one undo). It used to be a passing check. A running month
+    gets no warning: those are just "Costs still to pay".

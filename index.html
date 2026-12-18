@@ -4797,8 +4797,13 @@ function monthCloseChecks(){
   // Both of these are terms deliberately left OUT of the figure. Said out loud for the same
   // reason as the income-not-yet-arrived one: a term that silently vanishes is indistinguishable
   // from a term nobody thought of.
-  if(fig.heldRemaining === 0 && fig.totals.remaining > 0){
-    out.push({level:'ok', key:'uncrossedout', text:`${money(fig.totals.remaining)} of items not crossed off is being swept, not held back`, detail:`${monthLabel(settings.currentMonth)} has ended, so anything still uncrossed was budgeted for a month that is over and its money is yours to move. Check the list below in case one of them is a charge still to come out.`});
+  // Only once the month is over: before that they are simply costs still to pay.
+  const uncrossed = isClosedPeriod(settings.currentMonth) ? uncrossedCosts() : [];
+  if(uncrossed.length){
+    const n = uncrossed.length;
+    out.push({level:'warn', key:'uncrossedout', short:`${n} not crossed off`, text:`${n} line${n===1?'':'s'} not crossed off`,
+      detail:`${fig.totals.remaining > 0 ? money(fig.totals.remaining) + ' isn’t held back for ' + (n===1?'it':'them') + '. ' : ''}Check nothing is still to come out.`,
+      bits: uncrossed.slice(0, 6).map(i => chipName(i.name)).concat(n > 6 ? [`+${n - 6} more`] : []), action:'cross'});
   }
   if(fig.goal > 0 && monthData.goalTransferred){
     out.push({level:'ok', key:'goaldone', text:`${money(fig.goal)} of goal was already transferred`});
@@ -5228,30 +5233,20 @@ function openMonthClosePanel(){
   if(!monthData || latestCloseFor(settings.currentMonth)) return;
   renderMonthClosePanel();
   document.getElementById('monthCloseOverlay').classList.add('show');
-  // After .show, so the question arrives over a panel that is already on screen rather than
-  // in front of nothing. Not awaited - it re-renders the panel itself once answered.
-  offerCrossOffRemaining();
 }
-// By the 1st every cost in the month that just ended has been paid, and crossing them off one
-// at a time is the tedious half of closing. Income is deliberately left alone: an income line is
-// crossed when the pay lands, which is a different fact about a different thing.
-// Asked once per month per session, because the panel reopens on every trip back from assigning
-// transactions (returnToMonthClose) and a prompt on each of those is a nag rather than an offer.
-const closeCrossOffAsked = new Set();
-async function offerCrossOffRemaining(){
-  const key = settings.currentMonth;
-  if(!monthData || closeCrossOffAsked.has(key) || latestCloseFor(key)) return;
-  const pending = [];
-  monthData.categories.forEach(c => (c.items||[]).forEach(i => { if(!i.charged && (i.name||'').trim()) pending.push(i); }));
+// Costs only: an income line is crossed when the pay lands, which is a different fact.
+function uncrossedCosts(){
+  return monthData.categories.flatMap(c => c.items || []).filter(i => !i.charged && (i.name||'').trim());
+}
+// Pressed from the warning about them. Never asked when the panel opens.
+function crossOffRemaining(){
+  const pending = uncrossedCosts();
   if(!pending.length) return;
-  closeCrossOffAsked.add(key);
-  const ok = await customConfirm(`Cross off the ${pending.length} cost${pending.length===1?'':'s'} still outstanding in ${monthLabel(key)}? Income lines are left as they are.`);
-  if(!ok) return;
-  pushUndo('month', monthData, {monthKey: key});
-  pending.forEach(i => { i.charged = true; });
+  pushUndo('month', monthData, {monthKey: settings.currentMonth});
+  pending.forEach(i => { i.charged = true; delete i.uncrossed; delete i.handUncrossed; });
   scheduleSave();
   renderGroups(); updateSummary();
-  toast(`Crossed off ${pending.length} item${pending.length===1?'':'s'}`);
+  toast(`Crossed off ${pending.length} line${pending.length===1?'':'s'}`);
   renderMonthClosePanel();
 }
 function saverNameById(id){
@@ -5388,7 +5383,7 @@ function renderMonthClosePanel(){
   const more = list => `<div class="mc-more">${list.map(l => `<div>${escapeAttr(l)}</div>`).join('')}</div>`;
   const termHtml = t => !t.why.length ? `<div class="mc-row"><span class="mc-row-lbl">${escapeAttr(t.label)}</span><span class="mc-row-val">${t.value}</span><span class="mc-caret-gap"></span></div>` : `<details class="mc-fold"><summary class="mc-row"><span class="mc-row-lbl">${escapeAttr(t.label)}</span><span class="mc-row-val">${t.value}</span>${caret}</summary>${t.why.map(c => c.rows ? table(c) : more(lines(c))).join('')}</details>`;
   const table = c => `<div class="mc-more">${c.rows.map(r => `<div class="mc-sub"><span class="mc-sub-lbl">${escapeAttr(r.label)}</span><span class="mc-sub-val">${escapeAttr(r.value)}</span></div>`).join('')}${(c.notes || []).length ? `<div class="mc-sub-note">${c.notes.map(escapeAttr).join(' ')}</div>` : ''}</div>`;
-  const warnHtml = c => `<details class="mc-fold"><summary class="mc-row"><span class="mc-mark">!</span><span class="mc-row-lbl">${escapeAttr(c.short || c.text)}</span>${c.action === 'assign' ? `<button class="mini-btn mc-check-btn" data-mc-assign="${checks.indexOf(c)}">Review</button>` : ''}${caret}</summary>${more([c.detail, (c.bits || []).join(', ')].filter(Boolean))}</details>`;
+  const warnHtml = c => `<details class="mc-fold"><summary class="mc-row"><span class="mc-mark">!</span><span class="mc-row-lbl">${escapeAttr(c.short || c.text)}</span>${c.action === 'assign' ? `<button class="mini-btn mc-check-btn" data-mc-assign="${checks.indexOf(c)}">Review</button>` : c.action === 'cross' ? '<button class="mini-btn mc-check-btn" data-mc-cross>Cross off</button>' : ''}${caret}</summary>${more([c.detail, (c.bits || []).join(', ')].filter(Boolean))}</details>`;
 
   const passed = checks.filter(c => c.level === 'ok' && !used.has(c.key));
   // The two savers never change, so they are stated. Asked for only if one was never set or no
@@ -5684,6 +5679,7 @@ document.addEventListener('click', e => {
   if(e.target.closest('#smoothMatchBtn')){ matchTemplatePayLine(); return; }
   const delBtn = e.target.closest('[data-close-del]');
   if(delBtn){ deleteMonthCloseRecord(delBtn.getAttribute('data-close-del')); return; }
+  if(e.target.closest('[data-mc-cross]')){ crossOffRemaining(); return; }
   const assignBtn = e.target.closest('[data-mc-assign]');
   if(assignBtn){
     const check = monthCloseChecks()[Number(assignBtn.getAttribute('data-mc-assign'))];
