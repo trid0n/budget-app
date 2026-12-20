@@ -653,8 +653,8 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 .balance-bar-amt{font-size:1.5rem; font-weight:800; color:var(--gold); font-variant-numeric:tabular-nums;}
 .balance-bar-sub{font-size:.74rem; color:var(--ink-faint); margin-top:2px;}
 /* ---- month close ---- */
-.month-close-bar{display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:10px; margin:-6px 0 18px;}
-.month-close-bar.closed{background:var(--surface); border:1px solid var(--rule); border-radius:12px; padding:4px 18px; margin-top:-8px;}
+.month-close-bar{display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:10px; margin:0 0 18px;}
+.month-close-bar.closed{background:var(--surface); border:1px solid var(--rule); border-radius:12px; padding:4px 18px;}
 .month-close-edited{position:relative; font-family:'Inter',sans-serif; font-size:.74rem; color:var(--debit); background:var(--debit-bg); border:1px solid transparent; border-radius:999px; padding:2px 10px; cursor:pointer; transition:background-color .15s, color .15s, border-color .15s;}
 .month-close-edited::after{content:''; position:absolute; inset:-8px -4px;}
 .month-close-edited:hover{border-color:var(--debit);}
@@ -1100,6 +1100,7 @@ html:has(.modal-overlay.show){overflow:hidden;}
 .timeframe-row{display:flex; gap:6px; margin-bottom:16px; flex-wrap:wrap;}
 .up-status-row{display:flex; align-items:center; justify-content:center; gap:8px; margin-left:auto;}
 .up-status-row > .mini-btn, .up-status-row > .up-income-chip{height:34px; box-sizing:border-box;}
+.up-status-row > .mini-btn{display:inline-flex; align-items:center; justify-content:center; padding-top:0; padding-bottom:0; line-height:1.15;}
 /* Inline in the actions row, not a dropdown - as a position:fixed panel below its button it sat
    over the first transactions, which are exactly what a search is meant to show. Same fix
    #adminSearchInline got for covering the first user rows. */
@@ -1723,6 +1724,9 @@ select.mini-select{font-family:'Inter',sans-serif; font-size:.78rem; border:1px 
   .sidebar .side-icon.active{color:#fff; font-weight:700; background:none;}
   .sidebar .side-icon .ic, .sidebar .sidebar-link-btn .ic{font-size:.85rem;}
   .sidebar .side-spacer{display:none;}
+  /* Blank room at either end, sized by sizeTabStripEnds, so the first and last tabs can sit in the
+     middle of the strip like the rest. */
+  .sidebar::after{content:''; flex:0 0 var(--strip-end, 0px);}
   .sidebar .logout-row{display:none;}
   /* Dark mode + Settings sit at the end of the same scrollable strip (not swipeable
      pages themselves - visibleTabOrder() only ever looks at [data-view] elements) so
@@ -1806,6 +1810,10 @@ select.mini-select{font-family:'Inter',sans-serif; font-size:.78rem; border:1px 
      #viewPagerViewport auto-sizes to match that same height, so there's never actually
      anything left over for hidden to clip in normal operation. */
   #viewPagerViewport{position:relative; overflow-x:hidden; overflow-y:hidden; width:calc(100% + 16px); margin:0 -8px;}
+  /* hidden still lets CODE scroll the box, and the taller tabs parked beside the one on screen
+     give it somewhere to go. Opening a Records card (scrollIntoView) slid this box instead of the
+     page, and no finger could slide it back, so everything above the card was gone until a reload. */
+  @supports (overflow:clip){ #viewPagerViewport{overflow:clip;} }
   #viewPagerTrack{position:relative;}
   #viewPagerTrack .view{position:absolute; top:0; width:100vw; max-width:100vw; box-sizing:border-box; padding:0 8px; display:block !important;}
   #viewPagerTrack.pager-animate{transition:transform .28s cubic-bezier(.22,.61,.36,1);}
@@ -1958,8 +1966,19 @@ select.mini-select{font-family:'Inter',sans-serif; font-size:.78rem; border:1px 
   .up-status-row{width:100%; margin-left:0;}
   /* Four buttons already fill a phone's row, so the box takes a line of its own below them
      rather than wrapping the buttons around itself. */
-  .up-search-inline{order:10;}
+  #upRefreshBtn{display:none;}
+  .up-tx-actions-row{gap:7px;}
+  .up-tx-actions-row > .mini-btn{padding-left:10px; padding-right:10px; white-space:nowrap;}
+  /* The open search takes the buttons' own place. On a line of its own it pushed the list down, and
+     closing it would have moved the rows from under the tap that closed it. */
+  .up-search-inline{transition:none;}
   .up-search-inline.open{width:100%;}
+  .up-search-inline.open .up-tx-search{height:34px; padding-top:0; padding-bottom:0;}
+  .up-tx-actions-row:has(.up-search-inline.open) > .mini-btn{display:none;}
+  .up-tx-date-hdr{text-align:center;}
+  .inline-source-panel[data-saver-panel-for] .tx-assign-hdr{padding:0 28px; text-align:center;}
+  .inline-source-panel[data-saver-panel-for] .tx-assign-sub{text-align:center;}
+  .add-line-btn{text-align:center;}
 }
 /* The live/manual balance only belongs to a period it counts towards (balanceCountsFor: the
    current one, or a finished one not yet closed). Anywhere else the math already leaves it out,
@@ -1997,6 +2016,12 @@ body.dark .auth-box{box-shadow:0 24px 60px -20px rgba(0,0,0,.6), var(--shadow);}
 #authSubmit.auth-submit{background:var(--gold); color:#fff; border:none;}
 .auth-submit:hover{transform:translateY(-1px); opacity:.92; box-shadow:0 8px 18px -8px color-mix(in srgb, var(--gold) 70%, transparent);}
 .auth-submit:disabled{opacity:.6; transform:none; cursor:default;}
+.auth-theme{position:absolute; top:calc(14px + env(safe-area-inset-top, 0px)); right:14px; width:44px; height:44px; display:flex; align-items:center; justify-content:center; border:1px solid var(--rule); border-radius:50%; background:var(--surface); color:var(--ink-soft); cursor:pointer;}
+.auth-theme:hover{color:var(--gold); border-color:var(--gold);}
+.auth-theme .sun, body.dark .auth-theme .moon{display:none;}
+body.dark .auth-theme .sun{display:block;}
+.auth-link{display:block; margin:14px auto 0; padding:4px 8px; background:none; border:none; font:inherit; font-size:.82rem; font-weight:600; color:var(--gold); cursor:pointer;}
+.auth-link:hover{text-decoration:underline;}
 .auth-hint{margin-top:16px; font-size:.78rem; color:var(--ink-soft); text-align:center; line-height:1.5;}
 .logout-row{padding:10px 14px; border-top:1px solid var(--rule);}
 .logout-row button{width:100%; background:none; border:none; color:var(--ink-soft); font-size:.8rem; font-weight:600; cursor:pointer; padding:6px 0; text-align:left;}
@@ -2033,7 +2058,8 @@ body.dark .auth-box{box-shadow:0 24px 60px -20px rgba(0,0,0,.6), var(--shadow);}
 // synchronously before first paint, so cache the last-known theme there and apply it
 // immediately; applyTheme() below still runs once real settings load, correcting this
 // if it was ever wrong (e.g. changed on another device) and keeping the cache in sync.
-try{ if(localStorage.getItem('theme') === 'dark') document.body.classList.add('dark'); }catch(e){}
+// Dark until someone has chosen: that is the sign-in page on a new device, and a new account.
+try{ if(localStorage.getItem('theme') !== 'light') document.body.classList.add('dark'); }catch(e){ document.body.classList.add('dark'); }
 // The splash must ALWAYS lift - one that sticks is far worse than a moment of half-drawn app,
 // because it locks you out of a budget that doesn't need the bank to be useful. So it's armed
 // with a hard deadline the moment the page parses, independent of whether init gets that far or
@@ -2067,21 +2093,23 @@ try{
 }catch(e){}
 </script>
 <div class="auth-overlay hidden" id="authOverlay">
+  <button type="button" class="auth-theme" id="authThemeBtn" title="Switch between dark and light" aria-label="Switch between dark and light"><svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
   <div class="auth-box">
     <div class="auth-badge">$</div>
     <div class="auth-brand">Budget</div>
-    <div class="auth-subtitle">Track your household budget, together.</div>
-    <div class="auth-tabs">
+    <div class="auth-subtitle" id="authSubtitle">Track your household budget, together.</div>
+    <div class="auth-tabs" id="authTabs">
       <button type="button" class="auth-tab active" id="authTabLogin">Log in</button>
       <button type="button" class="auth-tab" id="authTabSignup">Sign up</button>
     </div>
     <form id="authForm">
       <label class="auth-field" id="authNameField" style="display:none;">Your name<input type="text" id="authName" autocomplete="name" maxlength="60"></label>
-      <label class="auth-field">Email<input type="email" id="authEmail" autocomplete="username" required></label>
-      <label class="auth-field">Password<input type="password" id="authPassword" autocomplete="current-password" required minlength="6"></label>
-      <label class="auth-remember"><input type="checkbox" id="authRemember" checked> Remember me on this device</label>
+      <label class="auth-field" id="authEmailField">Email<input type="email" id="authEmail" autocomplete="username" required></label>
+      <label class="auth-field" id="authPasswordField"><span id="authPasswordLbl">Password</span><input type="password" id="authPassword" autocomplete="current-password" required minlength="6"></label>
+      <label class="auth-remember" id="authRememberRow"><input type="checkbox" id="authRemember" checked> Remember me on this device</label>
       <div class="auth-error" id="authError"></div>
       <button type="submit" class="mini-btn gold auth-submit" id="authSubmit">Log in</button>
+      <button type="button" class="auth-link" id="authForgotBtn">Forgot password?</button>
     </form>
     <div class="auth-hint" id="authHint" style="display:none;"></div>
   </div>
@@ -2342,7 +2370,7 @@ try{
             </div>
           </div>
           <button class="mini-btn" id="upUnassignedToggle" aria-pressed="false" title="Only show transactions that aren’t on a line yet">Uncategorised</button>
-          <button class="mini-btn" id="manageTxRulesBtn">Manage rules</button>
+          <button class="mini-btn" id="manageTxRulesBtn"><span class="m-full">Manage rules</span><span class="m-short">Rules</span></button>
           <button class="mini-btn" id="upSelectToggle" aria-pressed="false" title="Pick several transactions, then deal with them all at once">Select</button>
           <div class="up-status-row" id="upStatusRow" style="display:none;">
             <button class="mini-btn" id="upChangeTokenBtn">🔑 Connected — change token</button>
@@ -2702,6 +2730,11 @@ const authStorage = {
   setItem(key, value){ (rememberMeEnabled() ? localStorage : sessionStorage).setItem(key, value); },
   removeItem(key){ localStorage.removeItem(key); sessionStorage.removeItem(key); },
 };
+// Read before the client exists, because it clears the address once it has read it. A reset link
+// comes back either signed in, with type=recovery, or with the reason it was refused.
+const authLinkParams = new URLSearchParams(location.hash.slice(1));
+let choosingNewPassword = authLinkParams.get('type') === 'recovery' && authLinkParams.has('access_token');
+const authLinkError = authLinkParams.get('error_description') || '';
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { storage: authStorage } });
 let authUserId = null;
 // What the server was last known to hold, so a save sends only what changed here and a stash left
@@ -2752,19 +2785,43 @@ function showAuthOverlay(){ dismissSplash(); document.getElementById('authOverla
 function hideAuthOverlay(){ document.getElementById('authOverlay').classList.add('hidden'); }
 
 let authMode = 'login';
-function setAuthMode(mode){
+const AUTH_MODES = {
+  login:  {submit: 'Log in', email: true, password: 'Password', remember: true, link: 'Forgot password?', sub: 'Track your household budget, together.'},
+  signup: {submit: 'Sign up', email: true, password: 'Password', remember: true, sub: 'Track your household budget, together.',
+           hint: 'Anyone can create an account here, but Row Level Security means every account only ever sees its own budget — never anyone else’s.'},
+  forgot: {submit: 'Email me a link', email: true, link: 'Back to log in', sub: 'We’ll email you a link to choose a new password.'},
+  reset:  {submit: 'Save new password', password: 'New password', sub: 'Choose a new password.'},
+};
+function setAuthMode(mode, hint){
   authMode = mode;
-  document.getElementById('authTabLogin').classList.toggle('active', mode==='login');
-  document.getElementById('authTabSignup').classList.toggle('active', mode==='signup');
-  document.getElementById('authSubmit').textContent = mode==='login' ? 'Log in' : 'Sign up';
-  document.getElementById('authError').textContent = '';
-  document.getElementById('authNameField').style.display = mode==='signup' ? '' : 'none';
-  document.getElementById('authName').required = mode === 'signup';
-  const hint = document.getElementById('authHint');
-  if(mode==='signup'){ hint.style.display='block'; hint.textContent = 'Anyone can create an account here, but Row Level Security means every account only ever sees its own budget — never anyone else’s.'; }
-  else hint.style.display='none';
+  const m = AUTH_MODES[mode], el = id => document.getElementById(id), show = (id, on) => { el(id).style.display = on ? '' : 'none'; };
+  el('authTabLogin').classList.toggle('active', mode==='login');
+  el('authTabSignup').classList.toggle('active', mode==='signup');
+  show('authTabs', mode==='login' || mode==='signup');
+  el('authSubtitle').textContent = m.sub;
+  el('authSubmit').textContent = m.submit;
+  el('authError').textContent = '';
+  show('authNameField', mode==='signup');
+  el('authName').required = mode === 'signup';
+  show('authEmailField', m.email);
+  el('authEmail').required = !!m.email;
+  show('authPasswordField', m.password);
+  el('authPassword').required = !!m.password;
+  el('authPassword').autocomplete = mode==='login' ? 'current-password' : 'new-password';
+  if(m.password) el('authPasswordLbl').textContent = m.password;
+  show('authRememberRow', m.remember);
+  show('authForgotBtn', m.link);
+  el('authForgotBtn').textContent = m.link || '';
+  const note = hint || m.hint;
+  el('authHint').style.display = note ? 'block' : 'none';
+  el('authHint').textContent = note || '';
 }
-document.getElementById('authTabLogin').addEventListener('click', () => setAuthMode('login'));
+document.getElementById('authForgotBtn').addEventListener('click', () => setAuthMode(authMode === 'forgot' ? 'login' : 'forgot'));
+document.getElementById('authThemeBtn').addEventListener('click', () => {
+  const theme = document.body.classList.toggle('dark') ? 'dark' : 'light';
+  // Carried into the app by loadEverything, or the account's own setting would undo the choice.
+  try{ localStorage.setItem('theme', theme); sessionStorage.setItem('themeChosenAtLogin', theme); }catch(e){}
+});document.getElementById('authTabLogin').addEventListener('click', () => setAuthMode('login'));
 document.getElementById('authTabSignup').addEventListener('click', () => setAuthMode('signup'));
 
 document.getElementById('authForm').addEventListener('submit', async (e) => {
@@ -2780,6 +2837,15 @@ document.getElementById('authForm').addEventListener('submit', async (e) => {
     if(authMode === 'login'){
       const { error } = await sb.auth.signInWithPassword({ email, password });
       if(error) throw error;
+    } else if(authMode === 'forgot'){
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+      if(error) throw error;
+      setAuthMode('login', `If ${email} has an account, a link is on its way. Check your spam folder too.`);
+    } else if(authMode === 'reset'){
+      const { error } = await sb.auth.updateUser({ password });
+      if(error) throw error;
+      document.getElementById('authPassword').value = '';
+      newPasswordSaved();
     } else {
       const name = document.getElementById('authName').value.trim();
       const { data, error } = await sb.auth.signUp({ email, password });
@@ -2788,10 +2854,13 @@ document.getElementById('authForm').addEventListener('submit', async (e) => {
       // so this can't be saved via db.saveSettings yet — loadEverything() picks it up
       // from here once a session (this one or, after email confirmation, a later login) exists.
       if(name){ try{ localStorage.setItem('pendingDisplayName', name); }catch(e){} }
-      if(data && !data.session){ errEl.textContent = ''; document.getElementById('authHint').style.display='block'; document.getElementById('authHint').textContent = 'Check your email to confirm your account, then log in.'; setAuthMode('login'); }
+      if(data && !data.session) setAuthMode('login', 'Check your email to confirm your account, then log in.');
     }
   }catch(err){
-    errEl.textContent = err.message || 'Something went wrong.';
+    // Supabase's own mail service only writes to members of the project's team, two an hour.
+    errEl.textContent = err.code === 'email_address_not_authorized' || /not authorized/i.test(err.message || '') ? 'The app isn’t set up to email that address yet.'
+      : err.code === 'over_email_send_rate_limit' ? 'Too many emails have gone out. Try again in an hour.'
+      : err.message || 'Something went wrong.';
   }finally{
     btn.disabled = false;
   }
@@ -2814,18 +2883,32 @@ function captureAuthUser(session){
   authUserEmail = session.user.email || '';
   authEmailConfirmed = !!session.user.email_confirmed_at;
 }
+let newPasswordSaved = () => {};
 function waitForAuth(){
   return new Promise((resolve) => {
     sb.auth.getSession().then(({ data: { session } }) => {
-      if(session){ captureAuthUser(session); hideAuthOverlay(); resolve(session); return; }
+      const enter = s => { captureAuthUser(s); hideAuthOverlay(); resolve(s); };
+      if(session && choosingNewPassword){
+        // The link has already signed them in. The new password comes first, then the app.
+        newPasswordSaved = () => { choosingNewPassword = false; enter(session); toast('Your new password is saved.'); };
+        setAuthMode('reset');
+        showAuthOverlay();
+        return;
+      }
+      if(session){ enter(session); return; }
+      if(choosingNewPassword || authLinkError){
+        choosingNewPassword = false;
+        setAuthMode('forgot');
+        document.getElementById('authError').textContent = 'That link has expired or has already been used. Send yourself a new one.';
+        history.replaceState(null, '', location.pathname);
+      }
       showAuthOverlay();
       const { data: sub } = sb.auth.onAuthStateChange((event, session) => {
-        if(session){ captureAuthUser(session); sub.subscription.unsubscribe(); hideAuthOverlay(); resolve(session); }
+        if(session){ sub.subscription.unsubscribe(); enter(session); }
       });
     });
   });
-}
-/* ---- keeping the session alive across a write -------------------------------------------
+}/* ---- keeping the session alive across a write -------------------------------------------
    waitForAuth runs once, at init, and unsubscribes the moment it resolves - so nothing after
    that point ever notices the session dying. supabase-js does refresh on a timer and on tab
    focus, but a laptop that slept through the window, or a refresh that failed while nobody was
@@ -4480,6 +4563,11 @@ async function loadEverything(opts){
   recordArchives = recordArchivesRes || [];
   monthClosesAvailable = monthClosesRes !== null;
   monthCloses = monthClosesRes || [];
+  // Chosen on the sign-in page a moment ago, so it beats what the account had. Used once.
+  let chosenTheme = null;
+  try{ chosenTheme = sessionStorage.getItem('themeChosenAtLogin'); sessionStorage.removeItem('themeChosenAtLogin'); }catch(e){}
+  if(chosenTheme && settingsRow && settingsRow.theme !== chosenTheme){ settingsRow.theme = chosenTheme; db.saveSettings({ theme: chosenTheme }).catch(() => {}); }
+  if(!settingsRow) settings.theme = document.body.classList.contains('dark') ? 'dark' : 'light';
   if(settingsRow){
     settings = { currentMonth: settingsRow.current_month || settings.currentMonth, theme: settingsRow.theme || 'light', lastGoal: Number(settingsRow.last_goal)||0, balanceMode: settingsRow.balance_mode || 'live', manualBalance: Number(settingsRow.manual_balance)||0, periodMode: settingsRow.period_mode || 'calendar' };
     upToken = settingsRow.up_token || '';
@@ -10198,11 +10286,23 @@ function updateSideHighlight(){
 // Brings the active tab strip button into view - on a phone the strip is intentionally
 // too narrow to show every tab at once (see the mobile CSS), same as the Up app's own
 // top nav, so switching tabs has to be able to scroll the strip itself too.
-function scrollActiveTabIntoStrip(){
-  const active = document.querySelector('.side-icon.active');
-  if(active && active.scrollIntoView) active.scrollIntoView({behavior:'smooth', inline:'center', block:'nearest'});
+function tabStripCentre(btn, sidebar){ return btn.offsetLeft + btn.offsetWidth/2 - sidebar.clientWidth/2; }
+// The tab you're on always sits in the middle of the strip, the first and last included, so every
+// swipe moves the strip the same way. That takes blank room at both ends.
+function sizeTabStripEnds(){
+  const sidebar = document.querySelector('.sidebar');
+  const btns = [...document.querySelectorAll('.side-icon')].filter(b => b.offsetParent !== null);
+  if(!isMobilePagerActive() || !btns.length){ sidebar.style.paddingLeft = ''; return; }
+  const last = btns[btns.length-1], toggle = sidebar.querySelector('.dark-toggle');
+  const half = sidebar.clientWidth / 2, style = getComputedStyle(sidebar);
+  sidebar.style.paddingLeft = Math.max(0, half - btns[0].offsetWidth/2) + 'px';
+  const afterLast = toggle.offsetLeft + toggle.offsetWidth - (last.offsetLeft + last.offsetWidth/2);
+  sidebar.style.setProperty('--strip-end', Math.max(0, half - afterLast - parseFloat(style.columnGap) - parseFloat(style.paddingRight)) + 'px');
 }
-// Mid-drag equivalent of the .active class's mobile text style (see .sidebar .side-icon.
+function scrollActiveTabIntoStrip(animate){
+  const active = document.querySelector('.side-icon.active'), sidebar = document.querySelector('.sidebar');
+  if(active) sidebar.scrollTo({left: tabStripCentre(active, sidebar), behavior: animate ? 'smooth' : 'auto'});
+}// Mid-drag equivalent of the .active class's mobile text style (see .sidebar .side-icon.
 // active) - blends each tab's colour/weight by its distance from the drag's current
 // fractional position, so the tab you're leaving fades out and the one you're arriving at
 // fades in together as you drag, instead of the highlight just jumping over on release.
@@ -10257,7 +10357,21 @@ function updatePagerPosition(animate){
   track.style.transform = `translateX(${-idx * window.innerWidth}px)`;
   const activeEl = activeView && document.getElementById('view-' + activeView);
   observePagerActiveHeight(activeEl);
-  scrollActiveTabIntoStrip();
+  sizeTabStripEnds();
+  scrollActiveTabIntoStrip(animate);
+}
+// All the tabs share one scroll position on a phone, so a tab used to open as far down as the last
+// one had been left. While a swipe is under way the neighbours are drawn from their own top, and
+// arriving puts the page back to the top with the tab being left held where it was.
+function showNeighboursFromTop(order, idx){
+  order.forEach((v, i) => { if(i !== idx) document.getElementById('view-' + v).style.top = wrapEl.scrollTop + 'px'; });
+}
+function startTabAtTop(from, to){
+  const was = wrapEl.scrollTop;
+  document.querySelectorAll('#viewPagerTrack .view').forEach(v => { v.style.top = ''; });
+  if(from && was) from.style.top = -was + 'px';
+  to.style.top = '';
+  wrapEl.scrollTop = 0;
 }
 // Each view's left offset is its position in visibleTabOrder() (0vw, 100vw, 200vw...),
 // NOT raw HTML source order - the .view divs' order in the file has never had to match
@@ -10325,6 +10439,8 @@ function activateTab(view){
   const btn = document.querySelector(`.side-icon[data-view="${view}"]`);
   if(!btn) return;
   closeFloatingMenus();
+  const leaving = document.querySelector('.view.active'), arriving = document.getElementById('view-'+view);
+  if(isMobilePagerActive() && leaving !== arriving) startTabAtTop(leaving, arriving);
   document.querySelectorAll('.side-icon').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
   updateSideHighlight();
@@ -10551,7 +10667,7 @@ document.addEventListener('touchstart', (e) => {
   const tabCenters = tabOrder.map(v => {
     const btn = document.querySelector(`.side-icon[data-view="${v}"]`);
     if(!btn) return 0;
-    return Math.min(Math.max(0, btn.offsetLeft + btn.offsetWidth/2 - sidebar.clientWidth/2), Math.max(0, maxScroll));
+    return Math.min(Math.max(0, tabStripCentre(btn, sidebar)), Math.max(0, maxScroll));
   });
   pagerDrag = { startX: e.touches[0].clientX, startY: e.touches[0].clientY, baseOffsetPx: -idx * window.innerWidth, axis: null, tabOrder, idx, sidebar, tabCenters };
 }, {passive:true});
@@ -10575,6 +10691,7 @@ document.addEventListener('touchmove', (e) => {
     if(pagerDrag.axis === 'y'){ pagerDrag = null; return; } // a normal vertical scroll - hands off entirely
     viewPagerTrack.classList.remove('pager-animate');
     topRightEl.classList.remove('pager-animate');
+    showNeighboursFromTop(pagerDrag.tabOrder, pagerDrag.idx);
     // Undo/month-nav/Today are display:none whenever Ledger isn't the ACTIVE tab (see
     // syncLedgerHeaderVisibility), normally only flipped back on by activateTab() once a
     // drag has already committed. If Ledger is reachable from here (the current tab, or
@@ -11338,7 +11455,7 @@ function updateTxSelectionVisuals(){
     row.classList.toggle('tx-selected', selectedTxIds.has(row.dataset.txRowId));
   });
   const btn = document.getElementById('upSelectToggle');
-  btn.textContent = selectedTxIds.size ? `${selectedTxIds.size} selected ×` : upSelecting ? 'Done' : 'Select';
+  btn.textContent = selectedTxIds.size ? `${selectedTxIds.size}${isMobilePagerActive() ? '' : ' selected'} ×` : upSelecting ? 'Done' : 'Select';
   btn.classList.toggle('gold', upSelecting || selectedTxIds.size > 0);
   btn.setAttribute('aria-pressed', upSelecting);
   document.getElementById('upTxList').classList.toggle('selecting', upSelecting);
@@ -12266,7 +12383,21 @@ document.getElementById('upTxSearchClear').addEventListener('click', () => {
   const input = document.getElementById('upTxSearch');
   input.value = '';
   input.dispatchEvent(new Event('input'));
-  input.focus();
+  if(isMobilePagerActive()) closeUpSearch(); else input.focus();
+});
+// On a phone the box goes away once you tap out of it. What it found stays, with the magnifying
+// glass lit, so a result can be tapped. Not left to the page's own click handler: iPhones don't send
+// a click for a tap on something that isn't a button.
+function closeUpSearch(){
+  document.getElementById('upTxSearchPanel').classList.remove('open');
+  document.getElementById('upTxSearchToggle').classList.remove('open');
+  document.getElementById('upTxSearch').blur();
+}
+document.getElementById('upTxSearch').addEventListener('blur', () => { if(isMobilePagerActive()) closeUpSearch(); });
+// Keeps the box focused, or that blur would take the × away before the tap on it landed.
+document.getElementById('upTxSearchClear').addEventListener('mousedown', e => e.preventDefault());
+document.addEventListener('pointerdown', e => {
+  if(isMobilePagerActive() && document.querySelector('#upTxSearchPanel.open') && !e.target.closest('#upTxSearchPanel, #upTxSearchToggle')) closeUpSearch();
 });
 document.getElementById('upTxSearchToggle').addEventListener('click', () => {
   const panel = document.getElementById('upTxSearchPanel');
@@ -13676,6 +13807,7 @@ document.getElementById('upSelectToggle').addEventListener('click', () => {
   upSelecting = !(upSelecting || selectedTxIds.size);
   selectedTxIds.clear();
   updateTxSelectionVisuals();
+  if(upSelecting) toast('Tap the transactions you want, then assign or leave out any one of them to do them all.');
 });
 document.getElementById('upTxList').addEventListener('click', (e) => {
   // A completed hold already did the work; the browser fires click on release regardless, and

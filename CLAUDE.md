@@ -3259,3 +3259,18 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     add up to it. A transfer in the first week, or within 3 days of a close being recorded, counts for the
     month before until that month's goal is met. Transfers on a budget line don't count. It never unticks;
     one unticked by hand stays so until a new transfer arrives (`platform_hidden.goalUnticked`).
+186. **Phone: content above a Records card or Manage users vanished until a reload.** `overflow:hidden` still
+    lets CODE scroll a box, so `scrollIntoView` slid `#viewPagerViewport` and no finger could slide it back.
+    It is `overflow:clip` now. If content ever "disappears" again, check that element's `scrollTop` first.
+    - The active tab is always centred in the strip (`sizeTabStripEnds` adds blank room at both ends).
+    - Every tab opens at its top. They share `.wrap`'s scroll position, so `showNeighboursFromTop` and
+      `startTabAtTop` offset the views, or a swipe would jump.
+    - Up tab: one row of buttons, no refresh (the 30s bank check covers it), and the search box takes the
+      buttons' place so closing it never moves the list. It closes on blur, on a tap outside and on ×; a term
+      stays applied with the icon lit. iPhones send no `click` for a tap on plain content, hence `pointerdown`.
+187. **Forgot password, and a dark sign-in page with a toggle.** `AUTH_MODES` has login, signup, forgot and
+    reset. A reset link is recognised from the address BEFORE `createClient`, which clears it. A theme picked
+    on the sign-in page overrides the account's once (`themeChosenAtLogin`).
+    **Needs Supabase settings only the user can change, NOT confirmed done**: the live address under
+    Authentication → URL Configuration, and custom SMTP, since the built-in mail only reaches members of the
+    project's team, 2 an hour.
