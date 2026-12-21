@@ -4983,6 +4983,8 @@ function monthCloseChecks(){
     // A recurring cost whose own saver already holds the charge has NOTHING kept back for it, and
     // that is an assumption worth seeing: it is only true if the cover transfer actually happens.
     if((r.coveredBySaver || []).length) notes.push(`${r.coveredBySaver.join(', ')}: paid from ${r.coveredBySaver.length === 1 ? 'its saver' : 'their savers'}.`);
+    r.afterPay.slice(0, 3).forEach(d => notes.push(`${chipName(d.name)}, ${on(d.date)}: from your ${on(d.pay)} pay.`));
+    if(r.afterPay.length > 3) notes.push(`${r.afterPay.length - 3} more from later pays.`);
     if(r.fromRecords.length) notes.push(`Includes ${r.fromRecords.slice(0, 3).map(chipName).join(', ')}${r.fromRecords.length > 3 ? ` and ${r.fromRecords.length - 3} more` : ''} from Records.`);
     out.push({level:'ok', key:'runway', text:`${money(fig.runway)} kept back to reach your next pay`, rows, notes});
   } else if(fig.balanceCounted && fig.runwayInfo && !fig.runwayInfo.firstPay){
@@ -5572,12 +5574,12 @@ document.addEventListener('click', e => {
   if(opening) requestAnimationFrame(step);
   // On a timer, as an animation never reports finishing in a background tab.
   fold.slideTimer = setTimeout(() => {
-    if(opening) follow();
     if(!opening) fold.open = false;
     fold.classList.remove('closing');
     fold.style.overflow = '';
     fold.slide.cancel();
     fold.slide = null;
+    if(opening) follow();   // last, once it is at its full height
   }, FOLD_MS);
 });
 function renderMonthClosePanel(){
@@ -5620,7 +5622,7 @@ function renderMonthClosePanel(){
   const lines = c => c.bits && c.bits.length ? c.bits : [c.detail || c.text];
   const more = list => `<div class="mc-more">${list.map(l => `<div>${escapeAttr(l)}</div>`).join('')}</div>`;
   const termHtml = t => !t.why.length ? `<div class="mc-row"><span class="mc-row-lbl">${escapeAttr(t.label)}</span><span class="mc-row-val">${t.value}</span><span class="mc-caret-gap"></span></div>` : `<details class="mc-fold"><summary class="mc-row"><span class="mc-row-lbl">${escapeAttr(t.label)}</span><span class="mc-row-val">${t.value}</span>${caret}</summary>${t.why.map(c => c.rows ? table(c) : more(lines(c))).join('')}</details>`;
-  const table = c => `<div class="mc-more">${c.rows.map(r => `<div class="mc-sub"><span class="mc-sub-lbl">${escapeAttr(r.label)}</span><span class="mc-sub-val">${escapeAttr(r.value)}</span></div>`).join('')}${(c.notes || []).length ? `<div class="mc-sub-note">${c.notes.map(escapeAttr).join(' ')}</div>` : ''}</div>`;
+  const table = c => `<div class="mc-more">${c.rows.map(r => `<div class="mc-sub"><span class="mc-sub-lbl">${escapeAttr(r.label)}</span><span class="mc-sub-val">${escapeAttr(r.value)}</span></div>`).join('')}${(c.notes || []).length ? `<div class="mc-sub-note">${c.notes.map(escapeAttr).join('<br>')}</div>` : ''}</div>`;
   const warnHtml = c => `<details class="mc-fold"><summary class="mc-row"><span class="mc-mark">!</span><span class="mc-row-lbl">${escapeAttr(c.short || c.text)}</span>${c.action === 'assign' ? `<button class="mini-btn mc-check-btn" data-mc-assign="${checks.indexOf(c)}">Review</button>` : c.action === 'cross' ? '<button class="mini-btn mc-check-btn" data-mc-cross>Cross off</button>' : ''}${caret}</summary>${more([c.detail, (c.bits || []).join(', ')].filter(Boolean))}</details>`;
 
   const passed = checks.filter(c => c.level === 'ok' && !used.has(c.key));
@@ -8797,7 +8799,7 @@ function spendRunwayInfo(reserve){
   const autoTransferred = round(lines.reduce((t, l) => t + (l.autoTransfer ? l.amount : 0), 0));
   const transfersDue = transfersToGo ? round(lines.reduce((t, l) => t + (l.autoTransfer ? l.amount - l.paid : 0), 0)) : 0;
   const base = {days: 0, firstPay: null, runway: 0, dated: [], datedDue: 0, transfersDue: 0, laterDue: 0,
-    coveredBySaver: [], fromRecords: [], cushion: SPEND_CUSHION, amount: 0, autoTransferred, nextKey};
+    coveredBySaver: [], fromRecords: [], afterPay: [], cushion: SPEND_CUSHION, amount: 0, autoTransferred, nextKey};
   const first = (s.dates || []).map(t => new Date(t)).find(d => d >= start);
   if(!first || !lines.length) return base;
   const dated = datedCharges(nextKey, lines, transfersToGo);
@@ -8828,6 +8830,9 @@ function spendRunwayInfo(reserve){
   const due = dated.filter(d => dayOf(d.date) <= days);
   return {...base, days, firstPay: first, runway, datedDue, transfersDue, laterDue,
     dated: due.filter(d => d.amount > 0), coveredBySaver: [...new Set(due.filter(d => d.coveredBySaver).map(d => d.name))],
+    // Nothing is kept back for these by name, so without saying so they look forgotten.
+    afterPay: dated.filter(d => dayOf(d.date) > days && d.amount > 0).map(d => ({...d,
+      pay: s.dates.map(t => new Date(t)).filter(p => dayOf(p) < dayOf(d.date)).pop()})),
     fromRecords: lines.filter(l => l.fromRecords && (spread.includes(l) || due.some(d => d.line === l))).map(l => l.name), amount: round(runway + SPEND_CUSHION)};
 }
 // The same walk, but keeping WHICH month the high-water mark falls on. A bare reserve figure is

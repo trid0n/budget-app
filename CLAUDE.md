@@ -3271,6 +3271,10 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
 187. **Forgot password, and a dark sign-in page with a toggle.** `AUTH_MODES` has login, signup, forgot and
     reset. A reset link is recognised from the address BEFORE `createClient`, which clears it. A theme picked
     on the sign-in page overrides the account's once (`themeChosenAtLogin`).
-    **Needs Supabase settings only the user can change, NOT confirmed done**: the live address under
+    **Supabase settings only the user can change** (reset confirmed working for them 2026-12-21; custom SMTP, needed for anyone off the project team, not confirmed): the live address under
     Authentication → URL Configuration, and custom SMTP, since the built-in mail only reaches members of the
     project's team, 2 an hour.
+188. **The kept-back dropdown names dated costs that a pay covers**: "Rent, 7 Jan: from your 6 Jan pay."
+    (`afterPay` in `spendRunwayInfo`). Rent was counted all along, but with the pay landing the day before
+    it nothing was kept back by name, so it looked missed. Wording only: the user was offered keeping the
+    full rent back when it falls just after a payday, and chose not to.
