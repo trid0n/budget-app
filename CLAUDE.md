@@ -3278,3 +3278,6 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     (`afterPay` in `spendRunwayInfo`). Rent was counted all along, but with the pay landing the day before
     it nothing was kept back by name, so it looked missed. Wording only: the user was offered keeping the
     full rent back when it falls just after a payday, and chose not to.
+189. **Home screen icon**: `apple-touch-icon.png` and `icon-192.png`, the sidebar's coin on its #1C2230,
+    named "Budget". Phones need a PNG; the SVG favicon is ignored there. Redraw both if the logo changes.
+    No manifest on purpose: it still opens in the browser, so nobody has to sign in again.
