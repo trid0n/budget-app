@@ -3281,3 +3281,12 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
 189. **Home screen icon**: `apple-touch-icon.png` and `icon-192.png`, the sidebar's coin on its #1C2230,
     named "Budget". Phones need a PNG; the SVG favicon is ignored there. Redraw both if the logo changes.
     No manifest on purpose: it still opens in the browser, so nobody has to sign in again.
+190. **How December got uncrossed and de-linked (items 153, 156, 157): November was saved over it.** Read
+    from the live rows on 2026-12-26: December's lines share November's line ids and carry its `uncrossed`
+    marks, and neither duplicating a month nor the template copies either. The likely route is the old
+    `switchToMonth`, which set `settings.currentMonth`, then waited on a read with the OLD month still in
+    `monthData`; anything that saved in that gap wrote it under the new key. Item 146 closed that by
+    drawing from memory in the same step. **Never put an `await` between changing `settings.currentMonth`
+    and replacing `monthData`.** No code changed here.
+    A line that is fully paid but open usually has `uncrossed: true`: nothing but a tap, or a new receipt,
+    crosses it again. `handUncrossed` beside it means it was uncrossed after 18 Dec.
