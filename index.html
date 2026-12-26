@@ -717,7 +717,9 @@ input.amt-input:hover, input.amt-input:focus{outline:none;}
 .mc-caret-gap{flex:none; width:13px;}
 .mc-mark{flex:none; width:17px; height:17px; border-radius:50%; display:grid; place-items:center; font-size:.66rem; font-weight:800; background:var(--debit-bg); color:var(--debit);}
 .mc-mark.ok{background:var(--credit-bg); color:var(--credit);}
-.mc-check-btn{flex:none; font-size:.74rem; padding:4px 11px; white-space:nowrap;}
+/* Words, not a second outlined box inside the row's own. */
+.mini-btn.mc-check-btn{flex:none; font-size:.8rem; font-weight:600; padding:8px 6px; white-space:nowrap; border:0; background:none; color:var(--gold);}
+.mini-btn.mc-check-btn:hover{background:none; text-decoration:underline; text-underline-offset:3px;}
 /* The month's money to scale, its pieces in the closed strip's colours. */
 .mc-split{display:flex; gap:2px; height:10px; border-radius:5px; overflow:hidden; margin-bottom:8px;}
 .mc-split i{min-width:3px;}

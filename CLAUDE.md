@@ -3296,3 +3296,5 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     merchant rules and covers find their line by name, so without it the next receipt would go unfiled.
     `reverseTxAssignment` only notes the line; anything new that calls it must call `dropEmptiedLines()`
     once finished, before it renders.
+192. **Closing panel actions (Review, Cross off) are blue words, not outlined buttons.** The row already
+    has an edge, so a second one inside it read as overlapping boxes.
