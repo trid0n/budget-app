@@ -11165,6 +11165,7 @@ async function refileAssignmentsToCurrentMode(moves, opts){
   }
   let moved = 0, skipped = 0, created = 0;
   const touched = new Set();
+  const left = [];
   for(const mv of moves){
     const src = months[mv.from], dst = months[mv.to];
     if(!dst){ skipped++; continue; }
@@ -11251,9 +11252,11 @@ async function refileAssignmentsToCurrentMode(moves, opts){
     // overwritten below, since the source row is identified by the assignment's OLD ids.
     if(mv.from === settings.currentMonth && srcItem) touched.add(mv.a.catId + ':' + mv.a.itemId);
     if(mv.to === settings.currentMonth) touched.add(dstCatId + ':' + dstItem.id);
+    if(srcItem) left.push([mv.from, src, mv.a.catId, mv.a.itemId]);
     mv.a.monthKey = mv.to; mv.a.catId = dstCatId; mv.a.itemId = dstItem.id; mv.a.itemName = dstItem.name;
     moved++;
   }
+  left.forEach(l => dropLineIfEmptied(...l));
   for(const k of keys){ if(k !== settings.currentMonth && months[k]) await putMonth(k, months[k]); }
   await saveTxAssignments();
   await saveCurrentMonth();
@@ -11949,6 +11952,7 @@ function autoApplyTxRules(){
     changed = true;
   });
   if(changed){
+    dropEmptiedLines();
     saveTxAssignments();
     if(monthData){ scheduleSave(); renderIncome(); renderGroups(); updateSummary(); }
   }
@@ -12842,6 +12846,7 @@ function reverseTxAssignment(txId){
   // subtracted from when the transaction moves away or gets excluded.
   if(prevItem && (!isSourceSyncedItem(prevItem.name) || isClosedPeriod(prev.monthKey))){
     prevItem.amount = Math.round(((Number(prevItem.amount)||0) - prev.txAmt) * 100) / 100;
+    emptiedLines.add(prev.catId + '|' + prev.itemId);
     // The mirror of applyTxAmountToItem crossing a line off once what was expected of it has
     // landed. Keyed on the reversal being what takes it back under, so a line crossed off BY HAND
     // while still under is left exactly as the user set it. This transaction is still in
@@ -12858,6 +12863,29 @@ function reverseTxAssignment(txId){
 // its own. Deliberately not awaited by its caller: it repairs a month the user isn't looking at
 // and must not make the click that triggered it wait on a round trip. Failing leaves that month
 // exactly as it already was, which is no worse than before.
+// A line whose last transaction has just left it (covered, excluded, moved or unlinked) and that is
+// worth nothing now is removed. Only lines a reversal touched are looked at: one sitting at 0 because
+// it was never filled in is somebody's to fill. While a month is still running its template lines
+// stay, since merchant rules and covers find their line by name and would have nowhere to go.
+const emptiedLines = new Set();
+function dropLineIfEmptied(key, m, catId, itemId){
+  const list = catId === 'income' ? m.income : (m.categories.find(c => c.id === catId) || {}).items;
+  const at = list ? list.findIndex(i => i.id === itemId) : -1;
+  if(at < 0 || Math.abs(Number(list[at].amount) || 0) >= 0.005) return;
+  if(Object.values(txAssignments).some(a => !a.excluded && a.monthKey === key && a.catId === catId && a.itemId === itemId)) return;
+  if(!isClosedPeriod(key)){
+    const lc = s => (s || '').trim().toLowerCase(), t = monthTemplate;
+    const regular = !t ? [] : catId === 'income' ? t.income : t.categories.flatMap(c => c.items || []);
+    if(regular.some(i => lc(i.name) === lc(list[at].name)) || (catId !== 'income' && isSourceSyncedItem(list[at].name))) return;
+  }
+  list.splice(at, 1);
+}
+// Called once the whole action is done, not from the reversal: re-picking the line a transaction is
+// already on takes it off first.
+function dropEmptiedLines(){
+  if(monthData) emptiedLines.forEach(k => dropLineIfEmptied(settings.currentMonth, monthData, ...k.split('|')));
+  emptiedLines.clear();
+}
 async function reverseTxAssignmentInOtherMonth(prev){
   try{
     await monthSaveChain;
@@ -12872,6 +12900,7 @@ async function reverseTxAssignmentInOtherMonth(prev){
     // That month may not have been opened since it closed, so its amount can still be the goal.
     item.amount = settled ? Math.round((linkedTotalsForMonth(prev.monthKey).get(prev.catId + '|' + prev.itemId) || 0) * 100) / 100
       : Math.round(((Number(item.amount)||0) - prev.txAmt) * 100) / 100;
+    dropLineIfEmptied(prev.monthKey, other, prev.catId, prev.itemId);
     await putMonth(prev.monthKey, other);
     saveLog('tx.reverse.otherMonth', {key: prev.monthKey, item: item.name, by: prev.txAmt});
   }catch(e){
@@ -13017,6 +13046,7 @@ function completeTxAssignment(catId, itemId, itemName, undoTaken){
   // Read before the modal is closed below, and before the renders, so the checkbox is still
   // the one the choice was made on.
   const ruleNote = applyAlwaysRuleFromModal(txAssignCurrent.merchantKey, cat.name, itemName);
+  dropEmptiedLines();
   saveTxAssignments();
   scheduleSave();
   renderIncome(); renderGroups(); updateSummary(); renderUpTxList();
@@ -13354,6 +13384,7 @@ function createAndAssignItem(catId, name){
   const merchantKey = extractMerchantKey(txAssignCurrent.desc, txAssignCurrent.amt);
   txAssignments[txAssignCurrent.id] = {monthKey: settings.currentMonth, catId, itemId: newItem.id, itemName: name, categoryName: cat.name, merchantKey, txAmt: Math.abs(txAssignCurrent.amt), desc: txAssignCurrent.desc, date: txAssignCurrent.date};
   const ruleNote = applyAlwaysRuleFromModal(txAssignCurrent.merchantKey, cat.name, name);
+  dropEmptiedLines();
   saveTxAssignments();
   scheduleSave();
   renderIncome(); renderGroups(); updateSummary(); renderUpTxList();
@@ -13408,6 +13439,7 @@ document.body.addEventListener('click', (e) => {
     pushUndo('month', monthData, {monthKey: settings.currentMonth});
     reverseTxAssignment(txId);
     txAssignments[txId] = {monthKey: settings.currentMonth, unassignedManually: true};
+    dropEmptiedLines();
     saveTxAssignments();
     scheduleSave();
     renderIncome(); renderGroups(); updateSummary(); renderUpTxList();
@@ -13448,6 +13480,7 @@ document.getElementById('txAssignExcludeBtn').addEventListener('click', () => {
     selectedTxIds.forEach(id => { if(id !== txId){ excludeTx(id); bulkCount++; } });
     selectedTxIds.clear();
   }
+  dropEmptiedLines();
   scheduleSave();
   renderIncome(); renderGroups(); updateSummary();
   saveTxAssignments();
@@ -13470,6 +13503,7 @@ function confirmTxGuess(txId, amt, desc, categoryName, itemName, reason, date, t
     if(src) noteOverflowed(src, txId);
   }
   const bulkCount = applyBulkAssignIfSelected(txId, found.cat.id, found.item.id, found.item.name);
+  dropEmptiedLines();
   const merchantKey = extractMerchantKey(desc, amt);
   saveTxAssignments();
   scheduleSave();
@@ -13869,6 +13903,7 @@ document.getElementById('upTxList').addEventListener('click', (e) => {
       selectedTxIds.forEach(id => { if(id !== txId){ excludeTx(id); bulkCount++; } });
       selectedTxIds.clear();
     }
+    dropEmptiedLines();
     scheduleSave();
     renderIncome(); renderGroups(); updateSummary();
     saveTxAssignments();

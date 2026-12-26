@@ -3290,3 +3290,9 @@ all — sweep the live DOM for elements with real `scrollHeight > clientHeight` 
     and replacing `monthData`.** No code changed here.
     A line that is fully paid but open usually has `uncrossed: true`: nothing but a tap, or a new receipt,
     crosses it again. `handUncrossed` beside it means it was uncrossed after 18 Dec.
+191. **A line that drops to $0 because its last transaction left is removed** (`dropEmptiedLines`,
+    `dropLineIfEmptied`): covers, excludes, unlinking, re-assigning and moving to another month. Lines
+    nobody has filled in yet are left alone. While a month is running its template lines stay even at $0:
+    merchant rules and covers find their line by name, so without it the next receipt would go unfiled.
+    `reverseTxAssignment` only notes the line; anything new that calls it must call `dropEmptiedLines()`
+    once finished, before it renders.
